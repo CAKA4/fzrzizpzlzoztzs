@@ -1190,6 +1190,7 @@ try{ (function(){
 
       <details class="mgroup" id="mgExport"><summary>📤 Export data</summary>
         <button type="button" onclick="closeMore();gxOpen_()">🗂 Geodatabase for ArcGIS — with photos<span class="msub">Every layer and the plot photos, for one property or all</span></button>
+        <button type="button" onclick="closeMore();areaXlsxOpen_()">📐 Compartment areas → Excel<span class="msub">Every compartment's area to 4 decimals (m², ha, ac, adjusted ac) — any property, with or without plots</span></button>
         <button type="button" onclick="closeMore();openMap().then(()=>openMapExport())">📍 Shapefile or CSV…<span class="msub">Plots or compartments, with or without the analysis — you choose</span></button>
         <button type="button" onclick="closeMore();openMapFiles()">📁 Map files saved on Drive<span class="msub">Tracks, routes and areas</span></button>
         <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:6px 2px 8px">Files download to this device; shapefiles then offer to email them to you once they are in Drive.</div>
@@ -1452,7 +1453,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-11-30 · v522";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-11-30 · v524";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -6698,12 +6699,52 @@ function openReportModal(){
   // Only list tracts that still have plots in the Sheet — filled by fetchTractList_ below. (A tract whose
   // plots were all deleted drops off the list until plots exist for it again.)
   sel.innerHTML=`<option value="">All properties</option>`;
+  /* v523: properties with compartments are offered at once; those the Sheet has plots for are replaced by its list below */
+  try{ areaTracts_().forEach(t=>sel.insertAdjacentHTML("beforeend",`<option value="${esc(AREA_ONLY_+t)}">${esc(t)} — compartment areas only (no plots)</option>`)); }catch(e){}
   $("reportModal").style.display="flex";
   _repInfo=null; const _ro=$("reportOpts"); if(_ro) _ro.innerHTML="";
   fetchTractList_(curT);   // preselect the current tract only if it still has plots
   repOptsLoad_();
 }
 function closeReportModal(){ $("reportModal").style.display="none"; }
+/* v523 (Chris, 2026-11-30: "when i export data, i want to be able to export the excel file of the compartments for a particular
+   property even if it does not contain plots … the Enbridge property has no plots and is not listed but i have created the
+   compartments for it. I want the areas … for a map label 2 points is fine but for info in the excel i need more points").
+   A workbook made on the device from the property's compartments: each compartment's area in m² (1 decimal), ha and ac (4), where
+   it came from, and its adjusted acres (4) — shared out unrounded when MPAC acres are entered (the screen and labels keep 2) —
+   with totals by class and for the property. */
+const AREA_ONLY_="__areas__:";
+function areaTracts_(){ try{ return propTracts_().filter(t=>propCompsGeo_(t).some(c=>!c.unassigned&&(c.polygons||[]).some(pg=>pg&&pg[0]&&pg[0].length>=3))); }catch(e){ return []; } }
+function areaRowsFull_(t){ const comps=propCompsGeo_(t).filter(c=>!c.unassigned), S=propSummary_(t, comps), p=propGet_(t)||{};
+  const raw=comps.map(c=>{ const a=propCompArea_(t,c), r=(S.rows||[]).find(x=>x.name===c.name)||{}; return {name:c.name, cls:r.cls||"", ha:+a.ha||0, ac:+a.ac||0, haSrc:a.haSrc, adjSrc:r.adjSrc||"acres", fix:a.fix}; });
+  const fixed=raw.filter(r=>r.adjSrc==="typed"||r.adjSrc==="layer"), free=raw.filter(r=>!(r.adjSrc==="typed"||r.adjSrc==="layer"));
+  const fixSum=fixed.reduce((a,r)=>a+(+r.fix||0),0), freeAc=free.reduce((a,r)=>a+r.ac,0), mp=S.mpac;
+  raw.forEach(r=>{ if(r.adjSrc==="typed"||r.adjSrc==="layer") r.adj=+r.fix||0; else if(r.adjSrc==="auto"&&mp!=null&&freeAc>0) r.adj=(mp-fixSum)*r.ac/freeAc; else r.adj=r.ac; });
+  return {rows:raw, S, p}; }
+function areaXlsxSheets_(t){ const {rows, S, p}=areaRowsFull_(t), r4=v=>Math.round(v*1e4)/1e4, r1=v=>Math.round(v*10)/10, M2=10000;
+  const how={typed:"typed in the compartment",layer:"from the file's adjusted field",auto:"shared out to match the MPAC acres",acres:"= acres (nothing to share out)"};
+  const body=rows.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true})).map(r=>[r.name, r.cls||"—", r1(r.ha*M2), r4(r.ha), r4(r.ac), r.haSrc==="layer"?"from the file":"measured from the shape", r4(r.adj), r4(r.adj/HA_AC), how[r.adjSrc]||r.adjSrc]);
+  const tot=f=>rows.reduce((a,r)=>a+f(r),0), cls=["MFTIP","CLTIP","INELIGIBLE",""].filter(k=>rows.some(r=>(r.cls||"")===k));
+  const sums=cls.map(k=>{ const R=rows.filter(r=>(r.cls||"")===k); return ["Total — "+(k||"no class"), R.length+" compartment"+(R.length===1?"":"s"), r1(R.reduce((a,r)=>a+r.ha,0)*M2), r4(R.reduce((a,r)=>a+r.ha,0)), r4(R.reduce((a,r)=>a+r.ac,0)), "", r4(R.reduce((a,r)=>a+r.adj,0)), r4(R.reduce((a,r)=>a+r.adj,0)/HA_AC), ""]; });
+  const all=["Total — property", rows.length+" compartments", r1(tot(r=>r.ha)*M2), r4(tot(r=>r.ha)), r4(tot(r=>r.ac)), "", r4(tot(r=>r.adj)), r4(tot(r=>r.adj)/HA_AC), ""];
+  let oHa=null; try{ const b=(Array.isArray(p.boundary)&&p.boundary.length)?bndShow_(t,p.boundary):(ovAutoOutline_(t)||[]); if(b&&b.length) oHa=propOutlineHa_(b); }catch(e){}
+  return [
+    {name:"Compartment areas", widths:[16,12,14,13,13,24,16,16,36], rows:[["Compartment","Class","Area (m²)","Area (ha)","Area (ac)","Area from","Adjusted (ac)","Adjusted (ha)","Adjusted area from"]].concat(body, [[""]], sums, [all])},
+    {name:"Property", widths:[30,50], rows:[["Field","Value"],["Property",t],["Owner",p.owner||""],["Roll number",p.roll||""],["MPAC assessed acres",S.mpac!=null?S.mpac:""],
+      ["Property outline (ha)",oHa!=null?r4(oHa):""],["Property outline (ac)",oHa!=null?r4(oHa*HA_AC):""],["Compartments",rows.length],["Note",S.msg||""],
+      ["Areas","Measured on the ground plane (UTM) from the compartment shapes on this device; ha and ac to 4 decimals, m² to 1. Map labels and the screen round to 2."],
+      ["Exported",new Date().toLocaleString()],["App",APP_BUILD]]} ]; }
+async function areaXlsx_(t){ if(!t){ toast("Choose a property",true); return; }
+  if(!areaTracts_().some(x=>propK_(x)===propK_(t))){ toast(t+" has no compartments on this device",true); return; }
+  const blob=nurXlsxBlob_(areaXlsxSheets_(t)), name=("Compartment areas "+t+" "+new Date().toISOString().slice(0,10)).replace(/[\\/:*?"<>|]+/g,"-").replace(/\s+/g," ").trim().slice(0,90)+".xlsx";
+  try{ if(fileShareFirst_()){ const f=new File([blob],name,{type:blob.type}); if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:name}); return name; } } }catch(e){ if(e&&e.name==="AbortError") return name; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); toast("📗 "+name+" — saved to Downloads"); return name; }
+function areaXlsxOpen_(){ const ts=areaTracts_(), cur=propActiveTract_();
+  if(!ts.length){ toast("No property has compartments on this device yet",true); return; }
+  showInfoSheet_("📐 Compartment areas → Excel",
+    `<div style="font-size:13px;line-height:1.45;color:#cfe6d4;margin-bottom:10px">Every compartment's area — m² (1 decimal), hectares and acres (4 decimals), and adjusted acres — with totals by class and for the property. Works for a property with no plots.</div>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="areaXT" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${ts.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("")}</select>`+
+    `<button type="button" class="btn submit" style="width:100%" onclick="areaXlsx_(($('areaXT')||{}).value)">📗 Download the workbook</button>`); }
 /* v461 — what the export is for (Chris, 2026-11-06). Every plot counts in the inventory summaries; this panel
    adds (1) which years' plots to use — an earlier survey of the same property can be left out — and (2) a
    survival report for the compartments ticked, against the prescribed density typed beside each. The densities
@@ -6712,6 +6753,7 @@ let _repInfo=null, _repSeq=0;
 function repPrescLocal_(t){ try{ return JSON.parse((STORE&&STORE.getItem("fi_presc_"+String(t).toLowerCase()))||"{}")||{}; }catch(e){ return {}; } }
 function repOptsLoad_(){
   const box=$("reportOpts"); if(!box) return; const t=$("reportTractSel").value, seq=++_repSeq;
+  if(String(t).indexOf(AREA_ONLY_)===0){ _repInfo=null; box.innerHTML=`<div class="hint" style="padding:6px 0;line-height:1.45">No plots yet — <b>📊 Excel</b> downloads its compartment areas (m², ha, ac and adjusted ac, to 4 decimals) to this device.</div>`; return; }
   box.innerHTML=`<div class="hint" style="padding:4px 0">Reading ${t?esc(t)+"'s":"the"} plots…</div>`; _repInfo=null;
   jsonpAction_("exportinfo"+(t?"&tract="+encodeURIComponent(t):""), r=>{ if(seq!==_repSeq) return; _repInfo=(r&&r.ok)?r:{years:{},stands:[],presc:{}}; repOptsRender_(); });
 }
@@ -6756,11 +6798,13 @@ function fetchTractList_(preselect){
   window[cb]=resp=>{ try{ const sel=$("reportTractSel"), keep=preselect||sel.value;
       ((resp&&resp.tracts)||[]).forEach(t=>{ if(t && ![...sel.options].some(o=>o.value.toLowerCase()===String(t).toLowerCase()))
         sel.insertAdjacentHTML("beforeend",`<option value="${esc(t)}">${esc(t)}</option>`); });
+      /* v523: a property with plots after all is listed as such, not as "compartment areas only" */
+      try{ const has=new Set(((resp&&resp.tracts)||[]).map(t=>propK_(t))); [...sel.options].forEach(o=>{ if(String(o.value).indexOf(AREA_ONLY_)===0&&has.has(propK_(o.value.slice(AREA_ONLY_.length)))) o.remove(); }); }catch(e){}
       if(keep && [...sel.options].some(o=>o.value.toLowerCase()===String(keep).toLowerCase())){ setSel(sel,keep); repOptsLoad_(); } }catch(e){} cleanup(); };
   sc.onerror=cleanup; sc.src=SCRIPT_URL+sep+tokQ_()+"action=tractlist&callback="+cb; document.body.appendChild(sc);
 }
-function runReport(){ const t=$("reportTractSel").value, q=repOptsParams_(); if(q===null) return; closeReportModal(); emailReport(t,q); }
-function runReportPdf(){ const t=$("reportTractSel").value, q=repOptsParams_(); if(q===null) return; closeReportModal(); emailSummaryPdf(t,q); }
+function runReport(){ const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParams_(); if(q===null) return; closeReportModal(); emailReport(t,q); }
+function runReportPdf(){ const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q=repOptsParams_(); if(q===null) return; closeReportModal(); emailSummaryPdf(t,q); }
 // Email the workbook (data + all summary tabs) to the person's own address. A tract analyses that property alone.
 /* ---------- v496: the export's progress, with "Send as is" ----------
    Chris (2026-11-24): pressing export gave no sign it was working or how far along it was, and no way to have the file
@@ -9992,7 +10036,9 @@ function cornerImageOverlay_(url, corners){
   img.src=url; img.style.position="absolute"; img.style.transformOrigin="0 0";
   img.style.pointerEvents="none"; img.style.opacity="0.85"; img.decoding="async";
   layer._img=img; layer._corners=corners; layer._opacity=0.85;
-  layer.onAdd=function(map){ this._map=map; map.getPanes().overlayPane.appendChild(img);
+  /* v524 (Chris: "The imported georeferenced pdf or image must be behind all layers, except aerial photo"): its own pane just above
+     the base map (tiles 200), under the provincial layers (350) and every other layer (400+) — it sat in the overlay pane, on top */
+  layer.onAdd=function(map){ this._map=map; let pane=map.getPane("pdfPane"); if(!pane){ pane=map.createPane("pdfPane"); pane.style.zIndex=250; pane.style.pointerEvents="none"; } pane.appendChild(img);
     const redraw=()=>positionCornerImg_(map,img,corners);
     this._redraw=redraw; img.onload=redraw;
     map.on("move zoom zoomanim viewreset resize moveend",redraw); redraw(); };
@@ -18482,6 +18528,23 @@ function spDeleteGrid_(gid, quiet){ const G=spGrids_().find(x=>x.gid===gid); if(
   try{ if(!spGrids_().length) _spRmOpen=false; renderLayerVis_(); }catch(e){} }
 /* ---- on the map: like reference points (white, dark ring); the number shows when zoomed in ---- */
 var _spSigLbl="";
+/* v524 (Chris, 2026-11-30: "make it so they can be manually moved to a crosshair on the map … remove 'nursery plot here' from the
+   popup … Only show that if the system is in nursery plots mode"). 🌱 Nursery plot here shows only when ☰ → What are you
+   sampling? is set to nursery stock; ⌖ Move this point to the cross-hair puts the cross-hair on the point, you move the map, ✓ moves it
+   (its number and grid stay; the change goes to the Sheet with the grid). */
+function spNurMode_(){ try{ return !!(typeof NUR!=="undefined"&&NUR&&NUR.sampling==="nursery"); }catch(e){ return false; } }
+let _spMove=null;
+function spMoveStart_(gid, num){ try{ fmap.closePopup(); }catch(e){} const G=spGrids_().find(x=>String(x.gid)===String(gid)), p=G&&G.pts.find(q=>q[2]===+num); if(!p){ toast("That sample point is gone",true); return; }
+  _spMove={gid:G.gid, num:+num}; moveMode_=true; const ch=$("mapCrosshair"); if(ch) ch.style.display="block"; document.body.classList.add("moving");
+  try{ nurCrossOn_([p[0],p[1]]); }catch(e){}
+  $("mapDrop").innerHTML=`<button class="dropbtn" type="button" onclick="spMoveOk_()">✓ Move point ${+num} here</button><button class="dropbtn cancel" type="button" onclick="spMoveEnd_()">✕ Cancel</button>`;
+  toast("Move the map so the cross-hair sits where point "+(+num)+" belongs, then ✓"); }
+function spMoveEnd_(){ _spMove=null; moveMode_=false; const ch=$("mapCrosshair"); if(ch&&!(typeof captureMode!=="undefined"&&captureMode)) ch.style.display="none"; document.body.classList.remove("moving"); try{ resetDropBar(); }catch(e){} }
+function spMoveOk_(){ const mv=_spMove, c=crosshairLatLng_(); if(!mv||!c) return;
+  let done=false; spAll_().forEach(l=>{ if(done) return; const m=spMeta_(l), gid=m.grid||l.id; if(String(gid)!==String(mv.gid)) return; const s=+m.start||1, i=mv.num-s;
+    if(i>=0&&i<l.pts.length&&!(m.n==="1"&&i>0)){ l.pts[i]=[+c.lat.toFixed(7), +c.lng.toFixed(7)]; lnTouch_(l,true); done=true; } });
+  spMoveEnd_(); if(!done){ toast("Could not find that point to move",true); return; }
+  try{ spRender_(); }catch(e){} toast("Point "+mv.num+" moved"); }
 function spRender_(){ if(!fmap||!window.L) return;
   try{ const sig=spGrids_().map(G=>G.gid+":"+G.pts.length).join(",")+"|"+(layerVis.sample!==false); if(sig!==_spSigLbl){ _spSigLbl=sig; _lblPts=null; setTimeout(()=>{ try{ csRender_(); }catch(e){} try{ renderLabels(); }catch(e){} },0); } }catch(e){}      /* v475: names move off new points */
   if(!spLayer){ spLayer=L.layerGroup().addTo(fmap); fmap.on("moveend zoomend",()=>{ try{ spRender_(); }catch(e){} }); } spLayer.clearLayers();
@@ -18492,7 +18555,7 @@ function spRender_(){ if(!fmap||!window.L) return;
   const pick=!!((typeof _sp!=="undefined"&&_sp)||(typeof _cnt!=="undefined"&&_cnt));
   spGrids_().forEach(G=>G.pts.forEach(p=>{ if(!vb.contains([p[0],p[1]])) return;
     L.circleMarker([p[0],p[1]],{radius:4,color:"#1c2b1e",weight:1.5,fillColor:"#ffffff",fillOpacity:.9,interactive:!pick,bubblingMouseEvents:false}).on("click",e=>{ if(ftBusy_()){ try{ fmap.fire("click",{latlng:e.latlng}); }catch(x){} setTimeout(()=>{ try{ fmap.closePopup(); }catch(x){} },0); return; } window._ptTapAt=Date.now(); }).addTo(spLayer)      /* v500: the tap stays with the point (the compartment's popup used to replace its popup); while a tool is drawing (Select, Measure…) it goes to the map as a corner */
-      .bindPopup(`<div style="font-family:monospace;font-size:11px;color:#16271a"><b>Sample point ${p[2]}</b>${G.stand?" — "+esc(G.stand):""}<br>${G.spacing?G.spacing.toFixed(1)+" m grid · ":""}${p[0].toFixed(5)}, ${p[1].toFixed(5)}<br><a href="javascript:void(0)" onclick="placeFromRef(${p[0]},${p[1]},'${p[2]}')">Place plot here ›</a><br><a href="javascript:void(0)" onclick="nurFromPoint_(${p[0]},${p[1]},'${p[2]}','${esc(String(G.gid||""))}')">🌱 Nursery plot here ›</a></div>`);
+      .bindPopup(`<div style="font-family:monospace;font-size:11px;color:#16271a"><b>Sample point ${p[2]}</b>${G.stand?" — "+esc(G.stand):""}<br>${G.spacing?G.spacing.toFixed(1)+" m grid · ":""}${p[0].toFixed(5)}, ${p[1].toFixed(5)}<br><a href="javascript:void(0)" onclick="placeFromRef(${p[0]},${p[1]},'${p[2]}')">Place plot here ›</a>`+(spNurMode_()?`<br><a href="javascript:void(0)" onclick="nurFromPoint_(${p[0]},${p[1]},'${p[2]}','${esc(String(G.gid||""))}')">🌱 Nursery plot here ›</a>`:"")+`<br><a href="javascript:void(0)" onclick="spMoveStart_('${esc(String(G.gid||""))}',${p[2]})">⌖ Move this point to the cross-hair ›</a></div>`);
     if(lbl && z>=17 && nLbl++<400) L.marker([p[0],p[1]],{interactive:false,keyboard:false,icon:L.divIcon({className:"",iconSize:[40,14],iconAnchor:[-5,7],html:`<div style="font:700 11px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000">${p[2]}</div>`})}).addTo(spLayer); })); }
 /* ---- export: shapefile (UTM 17N), GPX (waypoints named by number), CSV ---- */
 function spExport_(gid, fmt, G0){ const G=G0||spGrids_().find(x=>x.gid===gid); if(!G) return; const base=("FRIsample_"+(G.tract||"")+"_"+(G.stand||"")).replace(/[^A-Za-z0-9_-]+/g,"_");      /* v501: G0 = points picked with ☒ Select ([lat,lon,num,stand]) */
