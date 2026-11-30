@@ -1453,7 +1453,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-11-30 · v524";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-11-30 · v526";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -14132,6 +14132,28 @@ function bndLooksAuto_(t){ try{ const p=propGet_(t)||{}, b=(Array.isArray(p.boun
        (the grid's steps) — an outline a person drew or edited is left alone */
     let m=0, ax=0; b.forEach(r=>r.forEach((q,i)=>{ const w=r[(i+1)%r.length]; m++; if(Math.abs(+w[0]-q[0])<2e-7||Math.abs(+w[1]-q[1])<2e-7) ax++; }));
     return m>=12&&ax>=m*0.4; }catch(e){ return false; } }
+/* v526 — Chris, 2026-11-30: "i assigned the property boundary to the mississauga compartments but the boundaries seem to dissapear when i
+   update the app on the two that had them missing earlier." A phone on a build before v520 made Mississauga Parks' outline from the
+   compartments, left out the two small parks (Cooksville Park 1, No Name P-498) and sent it to the Sheet at 4:59 pm; every phone that
+   fetched it drew that. An outline whose every ring follows compartment edges (seven corners in ten within 3 m), no bigger than the
+   compartments, that misses whole compartments is such an outline: it is made again from the compartments (and sent). Checked again
+   whenever the outline itself changes — a person's own outline (corners off the compartment edges) is left alone. */
+var _bndPart526={};
+function bndSig_(b){ try{ return (b||[]).length+":"+(b||[]).reduce((n,r)=>n+(r?r.length:0),0)+":"+JSON.stringify(((b||[])[0]||[])[0]||""); }catch(e){ return ""; } }
+function bndMissesComps_(t){ try{ const p=propGet_(t)||{}, b=(Array.isArray(p.boundary)?p.boundary:[]).filter(r=>r&&r.length>=3); if(!b.length) return false;
+    const rs=[]; propCompsGeo_(t).filter(c=>!c.unassigned).forEach(c=>(c.polygons||[]).forEach(pg=>{ const r=pg&&pg[0]; if(r&&r.length>=3) rs.push(r.map(q=>[+q[0],+q[1]])); })); if(rs.length<2) return false;
+    if(propCoversComps_(t,b)) return false;
+    const P=cgProj_(+b[0][0][0],+b[0][0][1]), BX=b.map(r=>r.map(q=>P.xy([+q[0],+q[1]]))), CX=rs.map(r=>r.map(P.xy));
+    const segs=[]; CX.forEach(r=>{ for(let i=0;i<r.length;i++) segs.push([r[i],r[(i+1)%r.length]]); });
+    const onEdges=BX.every(r=>{ let n=0, near=0; r.forEach((q,i)=>{ if(r.length>30&&i%3) return; n++; if(segs.some(sg=>cgSegD_(q[0],q[1],sg[0],sg[1]).d<=3)) near++; }); return n>0&&near>=n*0.7; });
+    if(!onEdges) return false;
+    const ab=BX.reduce((a,r)=>a+Math.abs(cgArea_(r)),0), u=bndUnion_(rs), ac=u?u.rings.reduce((a,r)=>a+Math.abs(cgArea_(r.map(P.xy))),0):CX.reduce((a,r)=>a+Math.abs(cgArea_(r)),0);
+    return ac>0&&ab<=ac*1.05; }catch(e){ return false; } }
+function bndRepair526_(t){ const k=propK_(t), p=propGet_(t)||{}; if(!(Array.isArray(p.boundary)&&p.boundary.length)) return false;
+  const sig=bndSig_(p.boundary); if(_bndPart526[k]===sig) return false; _bndPart526[k]=sig;
+  if(!bndMissesComps_(t)) return false;
+  try{ if(PROPS.props[k]) PROPS.props[k].bndAuto=true; }catch(e){}
+  setTimeout(()=>{ try{ propAutoOutline_(t,true); }catch(e){} try{ _bndPart526[k]=bndSig_((propGet_(t)||{}).boundary); }catch(e){} },0); return true; }      /* the mended one is the one drawn now: a short one arriving again is checked again */
 function ovAutoOutline_(t){ const p=propGet_(t)||{}; if(Array.isArray(p.boundary)&&p.boundary.length) return [];
   const key=ovAutoKey_(t); if(_ovAutoC[propK_(t)]&&_ovAutoC[propK_(t)].key===key) return _ovAutoC[propK_(t)].rings;
   let rings=[]; try{ if(!propCompsGeo_(t).some(c=>!c.unassigned&&(c.polygons||[]).some(pg=>pg&&pg[0]&&pg[0].length>=3))) throw 0;      // its own compartments only — never untagged ones
@@ -14149,6 +14171,7 @@ function ovRender_(){
     if(Array.isArray(p.boundary)&&p.boundary.length&&!_bndRedo520[propK_(t)]&&!_ovAutoTried[propK_(t)]){ _bndRedo520[propK_(t)]=1; _ovAutoTried[propK_(t)]=1;      /* v522: also on a device that did not make it (once; not again after this session made it) */
       if(!p.bndAuto&&bndLooksAuto_(t)){ try{ PROPS.props[propK_(t)].bndAuto=true; }catch(e){} }
       if((propGet_(t)||{}).bndAuto) setTimeout(()=>{ try{ propAutoOutline_(t,true); }catch(e){} },0); }      /* v520: an outline made from compartments by an older build is made again, once (exact edges, every part) */
+    try{ bndRepair526_(t); }catch(e){}      /* v526 */
     if(Array.isArray(p.boundary)&&p.boundary.length){ bndShow_(t,p.boundary).forEach(r=>{ if(!r||r.length<3) return;      /* v430: the perimeter */
         const pg=L.polygon(r.map(q=>[+q[0],+q[1]]),{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,opacity:1,fill:true,fillColor:MAP_STYLE.propColor,fillOpacity:0,smoothFactor:1.5,bubblingMouseEvents:false,interactive:!mapDetail_()});      // v436: a tap zoomed in goes to the compartment under it; v422: the same for every property — the chosen one is not highlighted
         pg.on("click",()=>{ _ovPickAt=Date.now(); if(!mapDetail_()||!isA) propPickActive_(t); }); pg.addTo(ovLayer); }); }
@@ -15369,7 +15392,16 @@ async function mmRender_(tract, o, onPct, frozen){
   if(waterNm&&waterNm.missed&&waterNm.missed.length) notes.push("No room on the map for the name of "+waterNm.missed.join(", "));
   /* v515 (Chris: "The leader lines sometimes are unnecessarily long"): a leader ends at the point of its compartment nearest the
      label, just inside the edge — not at the compartment's middle, which on a long strip can be far down it */
-  const tipOf=(big,cx,cy)=>{ let best=null; big.forEach(r=>{ for(let i=0,j=r.length-1;i<r.length;j=i++){ const a=r[j], q=r[i], dx=q[0]-a[0], dy=q[1]-a[1], L2=dx*dx+dy*dy; let u=L2?((cx-a[0])*dx+(cy-a[1])*dy)/L2:0; u=Math.max(0,Math.min(1,u)); const x=a[0]+u*dx, y=a[1]+u*dy, d=Math.hypot(x-cx,y-cy); if(!best||d<best.d) best={x,y,d}; } });
+  /* v525 (Chris, 2026-11-30, D-1 and D-2 — two small compartments side by side, both leaders ending at dots on their shared line:
+     "i dont know which polygon is connected to the labels. they should be separate more"): a leader ends well inside its compartment —
+     at its middle when the compartment is small (under ~3 mm across), otherwise 4–10 px in from the nearest edge, towards the middle —
+     never on a line it shares with a neighbour or on a corner. Where the label goes is chosen as before (tipOf = the nearest edge point);
+     the tip is moved in afterwards (tipIn_). */
+  const tipOf=(big,cx,cy)=>tipEdge_(big,cx,cy);
+  const tipIn_=(big,t0,at)=>{ if(at&&isFinite(at.room)&&at.room<28) return {x:at.x,y:at.y}; if(!t0||!at||!isFinite(at.room)) return t0;
+    const vx=at.x-t0.x, vy=at.y-t0.y, L=Math.hypot(vx,vy); if(L<1) return t0; const k=Math.min(L, Math.max(4, Math.min(at.room*0.4, 10)));
+    for(const f of [1,0.7,0.45]){ const x=t0.x+vx/L*k*f, y=t0.y+vy/L*k*f; if(mmPtIn_(big,x,y)) return {x,y}; } return t0; };
+  const tipEdge_=(big,cx,cy)=>{ let best=null; big.forEach(r=>{ for(let i=0,j=r.length-1;i<r.length;j=i++){ const a=r[j], q=r[i], dx=q[0]-a[0], dy=q[1]-a[1], L2=dx*dx+dy*dy; let u=L2?((cx-a[0])*dx+(cy-a[1])*dy)/L2:0; u=Math.max(0,Math.min(1,u)); const x=a[0]+u*dx, y=a[1]+u*dy, d=Math.hypot(x-cx,y-cy); if(!best||d<best.d) best={x,y,d}; } });
     if(!best) return null; const vx=best.x-cx, vy=best.y-cy, L=Math.hypot(vx,vy)||1; for(const k of [8,6,4,2]){ const x=best.x+vx/L*k, y=best.y+vy/L*k; if(mmPtIn_(big,x,y)) return {x,y}; } return {x:best.x,y:best.y}; };
   /* pass 2: the rest go outside, those nearest the outline first (the shortest leaders take the nearest spots) */
   const distOut=it=>{ let d=1/0; outPx.forEach(r=>{ for(let i=0;i<r.length;i++){ const a=r[i], b=r[(i+1)%r.length], dx=b[0]-a[0], dy=b[1]-a[1], L2=dx*dx+dy*dy; let u=L2?((it.at.x-a[0])*dx+(it.at.y-a[1])*dy)/L2:0; u=Math.max(0,Math.min(1,u)); d=Math.min(d,Math.hypot(a[0]+u*dx-it.at.x,a[1]+u*dy-it.at.y)); } }); return d; };
@@ -15406,6 +15438,7 @@ async function mmRender_(tract, o, onPct, frozen){
     if(!b&&it._alt){ b=it._alt.t; lead=it._alt.s0; it.tip=it._alt.tp; }      // v515: over a neighbour, but next to its own compartment
     if(!b){ b=box(smallFs,at.x,at.y); lead=null; }                   // nowhere clear: the small label where it is
     if(lead&&!it.tip){ const cx=b.x+b.w/2, cy=b.y+b.h/2, tp=tipOf(big,cx,cy); if(tp){ const s1=leadOf(b,tp); if(segFree(s1[0],s1[1],tp.x,tp.y)&&crossings(s1[0],s1[1],tp.x,tp.y,big)<=crossings(lead[0],lead[1],at.x,at.y,big)){ lead=s1; it.tip=tp; } } }      // v515
+    if(lead){ const t2=tipIn_(big,it.tip||tipOf(big,b.x+b.w/2,b.y+b.h/2)||at,at); if(t2){ it.tip=t2; lead=leadOf(b,t2); } }      /* v525: the leader ends inside, well off the edges (placement is chosen as before) */
     const tip=it.tip||at;
     /* v513: a label that touches its own compartment (within 1.5 mm) needs no leader line, unless "Always draw leader lines" is ticked */
     if(lead&&!o.lblLeaderAll&&mmBoxGap_(big,b)<=12&&!overOther(b,tip)) lead=null;      /* v514: …and only on open ground — a label over a neighbour keeps its leader */
