@@ -1452,7 +1452,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-11-30 · v521";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-11-30 · v522";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -5499,10 +5499,16 @@ function openMyLabel(){
 }
 // Map chip → the enriched shapefile exports, right where you're looking at the plots.
 function openMapExport(){      /* v489: the one chooser for every shapefile / CSV export (the menu had seven buttons) */
-  const B=(fn,title,sub,imp)=>`<button type="button" onclick="closeInfoSheet_();${fn}" style="display:block;width:100%;text-align:left;padding:11px 12px;margin:5px 0;border-radius:8px;border:1px solid ${imp?"#33623a":"#2f7a44"};background:${imp?"#16271a":"#123a1c"};color:#e8f0e6;font:inherit;font-size:13px"><b>${title}</b><span style="display:block;font-size:11px;opacity:.75;margin-top:2px">${sub}</span></button>`;
+  /* v522 (Chris, 2026-11-30: "when i select export data - shapefile, nothing happens or i dont see anything happening … This export
+     shapefile option should also include the property boundary shapefile"): each export now runs under a panel that lists every step
+     and message until it is closed (they were two-second notes under the map), and the property's own layers — its outline (the
+     property boundary), compartments, points, lines and areas — head the list. */
+  const B=(fn,title,sub,imp)=>`<button type="button" onclick="closeInfoSheet_();expRun_('${esc(String(title).replace(/'/g,"’"))}',function(){ ${fn}; })" style="display:block;width:100%;text-align:left;padding:11px 12px;margin:5px 0;border-radius:8px;border:1px solid ${imp?"#33623a":"#2f7a44"};background:${imp?"#16271a":"#123a1c"};color:#e8f0e6;font:inherit;font-size:13px"><b>${title}</b><span style="display:block;font-size:11px;opacity:.75;margin-top:2px">${sub}</span></button>`;
   const H=t=>`<div style="color:#8fb89a;font-size:11px;margin:12px 2px 2px;text-transform:uppercase;letter-spacing:.04em">${t}</div>`;
+  const pb=`<button type="button" onclick="closeInfoSheet_();exOpen_()" style="display:block;width:100%;text-align:left;padding:11px 12px;margin:5px 0;border-radius:8px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:13px"><b>Property boundary, compartments, points, lines &amp; areas</b><span style="display:block;font-size:11px;opacity:.75;margin-top:2px">The property's own layers as shapefiles (and GeoJSON) — you tick the properties</span></button>`;
   showInfoSheet_("Shapefile or CSV",
     `<div style="color:#a9c9b0;font-size:12px;margin-bottom:4px">Shapefiles are in UTM Zone 17N. For a geodatabase with the photos, use Menu → Export data → Geodatabase for ArcGIS.</div>`+
+    H("The property's layers")+pb+
     H("All plots, from the Sheet")+
     B("exportPlotsRawShp()","Plots — every column","Exactly what the Sheet holds; you pick the properties")+
     B("exportPlotsFullSummaryShp()","Plots + the full summary","Every column plus forest type, BA, QMD, stems, age, %AGS, volume, Plonski, stocking")+
@@ -11491,16 +11497,21 @@ function exportPlotsAnalysisShp(set){
 // Export COMPARTMENTS as a polygon shapefile enriched with each stand's full analysis. Uses your
 // loaded boundary polygons (matched by the chosen stand field) joined to the Sheet's per-stand analysis.
 function exportCompartmentsAnalysisShp(set){
-  if(!BOUND || !BOUND.features || !BOUND.features.length){ toast("Load your compartment boundaries first (Layers → Stand boundaries)",true); return; }
-  if(!standField){ toast("Pick the stand-name field first (Layers → Stand name field)",true); return; }
+  /* v522: the compartments are the property's own (made in the app, from the Sheet) when no boundary file is loaded — the export said
+     "Load your compartment boundaries first" and stopped; and the property boundary goes in the zip beside them */
+  let SRC=(BOUND&&BOUND.features&&BOUND.features.length&&standField)?BOUND.features:null, SF=standField;
+  if(!SRC){ const t=propActiveTract_(), ts=t?[t]:propTracts_(), fs=[]; ts.forEach(tt=>{ try{ propCompsGeo_(tt).filter(c=>!c.unassigned).forEach(c=>{ const polys=(c.polygons||[]).filter(pg=>pg&&pg[0]&&pg[0].length>=3); if(polys.length) fs.push({properties:{__N:c.name}, geometry:{type:"MultiPolygon", coordinates:polys.map(pg=>pg.map(r=>r.map(q=>[+q[1],+q[0]])))}}); }); }catch(e){} });
+    if(fs.length){ SRC=fs; SF="__N"; } }
+  if(!SRC){ toast("No compartments to export — load a compartment file, or make the compartments under ＋ Set up",true); return; }
   if(!connected){ toast("Connect to a Sheet first",true); return; }
   const which=(set==="audit")?"audit":"all";   // see exportPlotsAnalysisShp - "main" hid the imported plots
   toast("Fetching stand analysis…");
   jsonpAction_("standanalysis&set="+which, r=>{
     const byStand={}; ((r&&r.stands)||[]).forEach(s=>byStand[String(s.stand).trim().toLowerCase()]=s);
+    if(!r) toast("The Sheet did not send the stand analysis — the compartments go without it",true);
     const feats=[], recs=[]; let matched=0;
-    BOUND.features.forEach(f=>{
-      const nm=f.properties?String(f.properties[standField]||"").trim():""; if(!nm) return;
+    SRC.forEach(f=>{
+      const nm=f.properties?String(f.properties[SF]||"").trim():""; if(!nm) return;
       const rings=featureRings_(f); if(!rings.length) return;
       const a=byStand[nm.toLowerCase()]||{};
       if(a.stand) matched++;
@@ -11524,11 +11535,32 @@ function exportCompartmentsAnalysisShp(set){
       {name:"AGE",type:"C",len:8},{name:"HT_M",type:"N",len:8,dec:1},{name:"PCT_AGS",type:"N",len:6,dec:0},
       {name:"VOL_M3HA",type:"N",len:10,dec:1},{name:"PLON_VOL",type:"C",len:10},{name:"STOCKING",type:"C",len:10}
     ], recs);
-    dlShp_((which==="audit"?"FRIimported_compartments_analysis":"FRIcompartments_analysis"),shp,shx,dbf);
-    toast(`${feats.length} compartment${feats.length===1?"":"s"} + analysis → shapefile · ${matched} with data`);
+    const ol=exOutlineShp_(propActiveTract_()?[propActiveTract_()]:propTracts_());
+    dlShp_((which==="audit"?"FRIimported_compartments_analysis":"FRIcompartments_analysis"),shp,shx,dbf,ol.files);
+    toast(`${feats.length} compartment${feats.length===1?"":"s"} + analysis → shapefile · ${matched} with data`+(ol.n?` · the property boundary (${ol.n}) as Property_boundary in the same zip`:""));
   });
 }
 function num_(x){ return (x==null||x===""||!isFinite(x))?"":Number(x); }
+/* v522 — an export with a panel that stays: every message it gives is listed until the panel is closed */
+let _expToastOrig=null;
+function expRun_(title, fn){ const L0=`<div id="expLog" style="font-size:13px;line-height:1.55;color:#e8f0e6;min-height:3em">• Starting…</div>`+
+    `<div style="font-size:11px;color:#8fae95;margin-top:10px;line-height:1.4">The file downloads to this device when it is ready (a computer: the browser's downloads; a phone: the share or save sheet). Close this panel any time — the export carries on.</div>`;
+  if(_expToastOrig){ toast=_expToastOrig; _expToastOrig=null; }
+  showInfoSheet_("⤓ "+title, L0, ()=>{ if(_expToastOrig){ toast=_expToastOrig; _expToastOrig=null; } });
+  _expToastOrig=toast; const orig=toast;
+  toast=function(m,e){ try{ const L=$("expLog"); if(L) L.insertAdjacentHTML("beforeend",`<div style="${e?"color:#ffb4a8":""}">${e?"⚠ ":"• "}${esc(String(m))}</div>`); }catch(x){} return orig(m,e); };
+  setTimeout(()=>{ try{ fn(); }catch(e){ toast("Export stopped: "+String(e&&e.message||e),true); } },60); }
+/* v522: the property boundary of these properties as a shapefile set (Property_boundary.*): TRACT, AREA_HA; drawn outline or made from
+   the compartments, as the map shows it */
+function exOutlineShp_(ts){ const feats=[], recs=[];
+  (ts||[]).forEach(t=>{ const p=propGet_(t)||{}; let rings=(Array.isArray(p.boundary)&&p.boundary.length)?bndShow_(t,p.boundary):[]; if(!rings.length){ try{ rings=ovAutoOutline_(t)||[]; }catch(e){} }
+    rings=(rings||[]).filter(r=>r&&r.length>=3); if(!rings.length) return; let ha=0; try{ ha=propOutlineHa_(rings); }catch(e){}
+    rings.forEach(ring=>{ let u=ring.map(pt=>utm17n_(+pt[0],+pt[1])); let sa=0; for(let i=0;i<u.length;i++){ const j=(i+1)%u.length; sa+=u[i].x*u[j].y-u[j].x*u[i].y; }
+      if(sa>0) u=u.slice().reverse(); u.push({x:u[0].x,y:u[0].y}); let xmin=1/0,ymin=1/0,xmax=-1/0,ymax=-1/0; u.forEach(q=>{ xmin=Math.min(xmin,q.x); ymin=Math.min(ymin,q.y); xmax=Math.max(xmax,q.x); ymax=Math.max(ymax,q.y); });
+      feats.push({pts:u, box:{xmin,ymin,xmax,ymax}}); recs.push([String(t).slice(0,80), +(+ha||0).toFixed(4)]); }); });
+  if(!feats.length) return {n:0, files:[]};
+  const {shp,shx}=buildShpSet_(feats,5), dbf=buildDbf_([{name:"TRACT",type:"C",len:80},{name:"AREA_HA",type:"N",len:12,dec:4}], recs), b="Property_boundary";
+  return {n:new Set(recs.map(r=>r[0])).size, files:[{name:b+".shp",data:shp},{name:b+".shx",data:shx},{name:b+".dbf",data:dbf},{name:b+".prj",data:new TextEncoder().encode(PRJ_17N)},dbfCpgFile_(b)]}; }
 // Pull [lat,lon] rings out of a GeoJSON Polygon/MultiPolygon feature.
 function featureRings_(f){
   const g=f.geometry; if(!g) return []; const out=[];
@@ -11537,9 +11569,9 @@ function featureRings_(f){
   else if(g.type==="MultiPolygon") g.coordinates.forEach(poly=>poly.forEach(push));
   return out;
 }
-function dlShp_(base,shp,shx,dbf){
+function dlShp_(base,shp,shx,dbf,extra){
   base=base+"_"+nowStr().replace(/[: ]/g,"-");
-  const zip=zipStore_([{name:base+".shp",data:shp},{name:base+".shx",data:shx},{name:base+".dbf",data:dbf},{name:base+".prj",data:new TextEncoder().encode(PRJ_17N)},dbfCpgFile_(base)]);
+  const zip=zipStore_([{name:base+".shp",data:shp},{name:base+".shx",data:shx},{name:base+".dbf",data:dbf},{name:base+".prj",data:new TextEncoder().encode(PRJ_17N)},dbfCpgFile_(base)].concat(extra||[]));
   const blob=new Blob([zip],{type:"application/zip"}), url=URL.createObjectURL(blob), a=document.createElement("a");
   a.href=url; a.download=base+".zip"; document.body.appendChild(a); a.click(); a.remove();
   driveSave_(blob,a.download,"shapefile"); setTimeout(()=>URL.revokeObjectURL(url),1500);
@@ -13461,7 +13493,7 @@ function propRender_(keep){
      (drawn.length?sel("ppBndDrawn",[["","Use a drawn shape…"]].concat(drawn),"",`onchange="propUseDrawn_(this.value)"`):"")+
      (b.length?`<button type="button" class="btn ghost" onclick="propClearBnd_()">Remove outline</button>`:"")+
      (b.length>1?`<button type="button" class="btn ghost" onclick="propDissolveBnd_()">⌂ Outline → one perimeter (${b.length} rings)</button>`:"")+
-     (propCompsGeo_(t).length?`<button type="button" class="btn ghost" onclick="propAutoOutline_(_ppTract)">⬚ Outline from the compartments</button>`:"")+
+     (propCompsGeo_(t).length?`<button type="button" class="btn ghost" onclick="propAutoOutlineAsk_(_ppTract)">⬚ Outline from the compartments</button>`:"")+
      `<button type="button" class="btn ghost" onclick="cltipOpen_(_ppTract)">🗺 From the CLTIP viewer…</button></div>`+
      (b.length&&p.bndAuto?`<div style="font-size:11px;color:#8fae95;margin-bottom:6px">This outline was made from the compartments and follows them when they change.</div>`:"")+
      (()=>{ const tw=propBndTwin_(t); return tw?`<div style="font-size:12px;color:#ffd24a;margin-bottom:6px;line-height:1.45">⚠ This outline is the same as ${esc(tw)}'s. It was most likely made from a boundary file that has no tract field — that file's compartments were taken for every property without its own. If ${esc(t)} is not there, remove this outline.</div><button type="button" class="btn ghost" style="margin-bottom:6px" onclick="propClearBnd_()">✕ Remove this outline</button>`:""; })();
@@ -14039,6 +14071,21 @@ function ovAutoKey_(t){ const k=propK_(t); let n=0; try{ csOf_(t).forEach(c=>c.r
   const f=((typeof boundFiles!=="undefined"&&boundFiles)||[]).map(b=>(b.id||b.name||"")+":"+((b.features||[]).length)).join(",");
   return k+"|"+n+"|"+f+"|"+(typeof standField!=="undefined"?standField:"")+"|"+(typeof tractField!=="undefined"?tractField:""); }
 var _ovAutoRaw_=null, _bndRedo520={};
+/* v522 — "made from the compartments" is kept only on the phone that made it (bndAuto is not on the Sheet), so Chris's desktop drew the
+   Mississauga outline as an imported one (narrow parts dropped) and never remade it. An outline whose area is within 10 % of its
+   compartments' and whose corners lie (seven in ten) within 3 m of compartment edges is taken as made from them. */
+function bndLooksAuto_(t){ try{ const p=propGet_(t)||{}, b=(Array.isArray(p.boundary)?p.boundary:[]).filter(r=>r&&r.length>=3); if(!b.length) return false;
+    const rs=[]; propCompsGeo_(t).filter(c=>!c.unassigned).forEach(c=>(c.polygons||[]).forEach(pg=>{ const r=pg&&pg[0]; if(r&&r.length>=3) rs.push(r.map(q=>[+q[0],+q[1]])); })); if(!rs.length) return false;
+    const P=cgProj_(+b[0][0][0],+b[0][0][1]), BX=b.map(r=>r.map(q=>P.xy([+q[0],+q[1]]))), CX=rs.map(r=>r.map(P.xy));
+    const ab=BX.reduce((a,r)=>a+Math.abs(cgArea_(r)),0), u=bndUnion_(rs), ac=u?u.rings.reduce((a,r)=>a+Math.abs(cgArea_(r.map(P.xy))),0):CX.reduce((a,r)=>a+Math.abs(cgArea_(r)),0);
+    if(!(ac>0)||Math.abs(ab-ac)>ac*0.1) return false;
+    const segs=[]; CX.forEach(r=>{ for(let i=0;i<r.length;i++) segs.push([r[i],r[(i+1)%r.length]]); });
+    let n=0, near=0; BX.forEach(r=>r.forEach((q,i)=>{ if(i%3) return; n++; if(segs.some(sg=>cgSegD_(q[0],q[1],sg[0],sg[1]).d<=3)) near++; }));
+    if(!(n>0&&near>=n*0.7)) return false;
+    /* and drawn on a grid by an older build: at least 12 corners, two in five of its edges running exactly north–south or east–west
+       (the grid's steps) — an outline a person drew or edited is left alone */
+    let m=0, ax=0; b.forEach(r=>r.forEach((q,i)=>{ const w=r[(i+1)%r.length]; m++; if(Math.abs(+w[0]-q[0])<2e-7||Math.abs(+w[1]-q[1])<2e-7) ax++; }));
+    return m>=12&&ax>=m*0.4; }catch(e){ return false; } }
 function ovAutoOutline_(t){ const p=propGet_(t)||{}; if(Array.isArray(p.boundary)&&p.boundary.length) return [];
   const key=ovAutoKey_(t); if(_ovAutoC[propK_(t)]&&_ovAutoC[propK_(t)].key===key) return _ovAutoC[propK_(t)].rings;
   let rings=[]; try{ if(!propCompsGeo_(t).some(c=>!c.unassigned&&(c.polygons||[]).some(pg=>pg&&pg[0]&&pg[0].length>=3))) throw 0;      // its own compartments only — never untagged ones
@@ -14053,7 +14100,9 @@ function ovRender_(){
   const active=propK_(propActiveTract_());
   const namesOn=!(typeof labelVis!=="undefined"&&labelVis.ov===false);
   propTracts_().forEach(t=>{ const p=propGet_(t)||{}, isA=propK_(t)===active; if(!mapOnlyIs_(t)) return;      // v406: one property only
-    if(Array.isArray(p.boundary)&&p.boundary.length&&p.bndAuto&&!_bndRedo520[propK_(t)]){ _bndRedo520[propK_(t)]=1; ovAutoSave_(t); }      /* v520: an outline made from compartments by an older build is made again, once (exact edges, every part) */
+    if(Array.isArray(p.boundary)&&p.boundary.length&&!_bndRedo520[propK_(t)]&&!_ovAutoTried[propK_(t)]){ _bndRedo520[propK_(t)]=1; _ovAutoTried[propK_(t)]=1;      /* v522: also on a device that did not make it (once; not again after this session made it) */
+      if(!p.bndAuto&&bndLooksAuto_(t)){ try{ PROPS.props[propK_(t)].bndAuto=true; }catch(e){} }
+      if((propGet_(t)||{}).bndAuto) setTimeout(()=>{ try{ propAutoOutline_(t,true); }catch(e){} },0); }      /* v520: an outline made from compartments by an older build is made again, once (exact edges, every part) */
     if(Array.isArray(p.boundary)&&p.boundary.length){ bndShow_(t,p.boundary).forEach(r=>{ if(!r||r.length<3) return;      /* v430: the perimeter */
         const pg=L.polygon(r.map(q=>[+q[0],+q[1]]),{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,opacity:1,fill:true,fillColor:MAP_STYLE.propColor,fillOpacity:0,smoothFactor:1.5,bubblingMouseEvents:false,interactive:!mapDetail_()});      // v436: a tap zoomed in goes to the compartment under it; v422: the same for every property — the chosen one is not highlighted
         pg.on("click",()=>{ _ovPickAt=Date.now(); if(!mapDetail_()||!isA) propPickActive_(t); }); pg.addTo(ovLayer); }); }
@@ -15925,6 +15974,10 @@ function gxOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     `<div id="gxProg" style="font-size:13px;min-height:1.4em;margin-bottom:8px"></div>`+
     `<button type="button" id="gxGo" class="btn" style="width:100%" onclick="gxRun_()">Build the package</button>`); }
 function gxSay_(s){ const e=$("gxProg"); if(e) e.innerHTML=s; }
+/* v522 (Chris, 2026-11-30: the geodatabase export "checking photos but that's it. nothing happens"): on a computer the finished zip
+   went to the system share sheet (Chrome on Windows/Mac offers it), which could sit behind the window or be closed — and nothing
+   downloaded. The share sheet is now used only on a phone or tablet; a computer downloads, and a failed share downloads too. */
+function fileShareFirst_(){ try{ return !!(window.matchMedia&&window.matchMedia("(pointer: coarse)").matches); }catch(e){ return false; } }
 async function gxRun_(opts){ if(_gx&&_gx.busy) return;
   opts=opts||{}; const tv=opts.tract!==undefined?opts.tract:(($("gxTract")||{}).value||"*"), withPh=opts.photos!==undefined?!!opts.photos:!!(document.querySelector('input[name="gxPh"]:checked')||{value:"in"}).value.match(/^in$/);
   _gx={busy:true, stop:false}; const btn=$("gxGo"); if(btn) btn.disabled=true;
@@ -15942,6 +15995,7 @@ async function gxRun_(opts){ if(_gx&&_gx.busy) return;
       layers.find(l=>l.name==="map_points").rows.forEach(r=>gxPhotoNames_(r.v.PHOTOS).forEach(n=>want.push({name:n, key:r.v.PHOTO_KEY, layer:"map_points"}))); }
     if(want.length>GX_BIG_PHOTOS && !opts.yes && !confirm(want.length+" photos — roughly "+Math.round(want.length*0.25)+"–"+Math.round(want.length*0.6)+" MB to download and pack.\n\nOn a phone this is slow and can run out of memory; a laptop on Wi-Fi is better. Go ahead?")){ gxSay_("Stopped — choose one property, or Drive links only."); return null; }
     /* Drive links for every photo, whichever way */
+    gxSay_("Finding the photos in Drive…");      /* v522: a step that said nothing (up to 8 s) */
     let idx={}; try{ _photoIdx=null; _photoIdxTried=false; idx=(await photoIndex_())||{}; }catch(e){}
     const ids=Object.assign({}, PROPS.fphotos||{}, idx), link=n=>ids[n]?"https://drive.google.com/file/d/"+ids[n]+"/view":"";
     layers.forEach(L=>{ if(L.name!=="plots"&&L.name!=="map_points") return; if(L.cols.indexOf("PHOTO_URLS")<0) L.cols.push("PHOTO_URLS");
@@ -15965,8 +16019,8 @@ async function gxRun_(opts){ if(_gx&&_gx.busy) return;
     if(withPh){ files.push({name:"photos_plots.csv", data:csv(ph.match.plots)}, {name:"photos_map_points.csv", data:csv(ph.match.map_points)}); ph.files.forEach(f=>files.push(f)); }
     gxSay_("Zipping…"); const zip=zipStore_(files), name=base+"_ArcGIS.zip", blob=new Blob([zip],{type:"application/zip"});
     const summary=layers[0].rows.length+" plots"+(withPh?", "+ph.files.length+" photos":"")+(ph.missing.length?" ("+ph.missing.length+" not found — listed in README)":"")+" · "+(zip.length/1048576).toFixed(1)+" MB";
-    gxSay_("✓ "+esc(name)+" — "+summary); window.__gxLast={name, zip, files:files.map(f=>({name:f.name, size:f.data.length})), gpkg, missing:ph.missing, match:ph.match};
-    if(!opts.noSave){ try{ if(typeof File!=="undefined" && navigator.canShare){ const f=new File([blob],name,{type:"application/zip"}); if(navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:name}).catch(()=>{}); return window.__gxLast; } } }catch(e){}
+    gxSay_("✓ "+esc(name)+" — "+summary+" · downloading…"); window.__gxLast={name, zip, files:files.map(f=>({name:f.name, size:f.data.length})), gpkg, missing:ph.missing, match:ph.match};
+    if(!opts.noSave){ try{ if(typeof File!=="undefined" && navigator.canShare && fileShareFirst_()){ const f=new File([blob],name,{type:"application/zip"}); if(navigator.canShare({files:[f]})){ let ok=true; await navigator.share({files:[f],title:name}).catch(e=>{ ok=!!(e&&e.name==="AbortError"); }); if(ok){ gxSay_("✓ "+esc(name)+" — "+summary+" · shared"); return window.__gxLast; } } } }catch(e){}
       const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),120000); }
     return window.__gxLast;
   }catch(e){ gxSay_("✗ "+esc(String(e&&e.message||e))); toast("Export stopped: "+String(e&&e.message||e),true); return null; }
@@ -16898,11 +16952,11 @@ function bndCloseGroup_(XY, d){
     let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0; XY.forEach(r=>r.forEach(q=>{ if(q[0]<x0)x0=q[0]; if(q[0]>x1)x1=q[0]; if(q[1]<y0)y0=q[1]; if(q[1]>y1)y1=q[1]; }));
     const c=Math.max(1, Math.sqrt((x1-x0+2*d)*(y1-y0+2*d)/1.5e6)), R=Math.max(1,Math.ceil(d/c)), pad=R+4;
     const W=Math.ceil((x1-x0)/c)+2*pad, H=Math.ceil((y1-y0)/c)+2*pad, ox=x0-pad*c, oy=y0-pad*c; if(W*H>6e6) return null;
-    let g=new Uint8Array(W*H), base=0;
-    XY.forEach(r=>{ let ry0=1/0, ry1=-1/0; r.forEach(q=>{ if(q[1]<ry0)ry0=q[1]; if(q[1]>ry1)ry1=q[1]; });
+    let g=new Uint8Array(W*H), base=0; const lab=new Int32Array(W*H);
+    XY.forEach((r,ri)=>{ let ry0=1/0, ry1=-1/0; r.forEach(q=>{ if(q[1]<ry0)ry0=q[1]; if(q[1]>ry1)ry1=q[1]; });
       const j0=Math.max(0,Math.floor((ry0-oy)/c)), j1=Math.min(H-1,Math.ceil((ry1-oy)/c));
       for(let j=j0;j<=j1;j++){ const y=oy+(j+0.5)*c, xs=[]; for(let i=0,n=r.length;i<n;i++){ const a=r[i], b=r[(i+1)%n]; if((a[1]>y)!==(b[1]>y)) xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1])); }
-        xs.sort((p,q)=>p-q); for(let k=0;k+1<xs.length;k+=2){ const i0=Math.max(0,Math.ceil((xs[k]-ox)/c-0.5)), i1=Math.min(W-1,Math.floor((xs[k+1]-ox)/c-0.5)); for(let i=i0;i<=i1;i++) g[j*W+i]=1; } } });
+        xs.sort((p,q)=>p-q); for(let k=0;k+1<xs.length;k+=2){ const i0=Math.max(0,Math.ceil((xs[k]-ox)/c-0.5)), i1=Math.min(W-1,Math.floor((xs[k+1]-ox)/c-0.5)); for(let i=i0;i<=i1;i++){ g[j*W+i]=1; lab[j*W+i]=ri+1; } } } });
     for(let k=0;k<g.length;k++) base+=g[k];
     const pass=(src,grow,Rr)=>{ const t=new Uint8Array(W*H), o=new Uint8Array(W*H);
       for(let j=0;j<H;j++){ let cnt=0; const row=j*W; for(let i=-Rr;i<W;i++){ if(i+Rr<W) cnt+=src[row+i+Rr]; if(i-Rr-1>=0) cnt-=src[row+i-Rr-1]; if(i>=0) t[row+i]=grow?(cnt>0?1:0):(cnt===Math.min(W-1,i+Rr)-Math.max(0,i-Rr)+1?1:0); } }
@@ -16914,6 +16968,14 @@ function bndCloseGroup_(XY, d){
       for(let k=0;k<G.length;k++) if(!ext[k]) G[k]=1; }
     G=pass(G,false,R);
     for(let k=0;k<G.length;k++) if(g[k]) G[k]=1;
+    /* v522 (Chris, 2026-11-30, the Mississauga parks again — five parks, each one compartment, none touching): the closing also filled
+       the notches and inlets of a single compartment's own edge, so the outline cut across them (up to 14 m off). A piece of fill is
+       kept only where it bridges two different rings — a real gap between compartments; the rest of the edge is the compartment's own. */
+    { const seen=new Uint8Array(W*H), st=[];
+      for(let k0=0;k0<G.length;k0++){ if(!G[k0]||g[k0]||seen[k0]) continue; const comp=[], ids=new Set(); st.push(k0); seen[k0]=1;
+        while(st.length){ const k=st.pop(); comp.push(k); const i=k%W, j=(k-i)/W;
+          for(const n of [i>0?k-1:-1, i<W-1?k+1:-1, j>0?k-W:-1, j<H-1?k+W:-1]){ if(n<0) continue; if(g[n]){ ids.add(lab[n]); continue; } if(G[n]&&!seen[n]){ seen[n]=1; st.push(n); } } }
+        if(ids.size<2) comp.forEach(k=>{ G[k]=0; }); } }
     const trace=M=>{ const nx=new Map(), key=(i,j)=>j*(W+1)+i, at=(i,j)=>i>=0&&j>=0&&i<W&&j<H&&M[j*W+i]===1;
       for(let j=0;j<H;j++) for(let i=0;i<W;i++){ if(!M[j*W+i]) continue;
         if(!at(i,j-1)) nx.set(key(i,j)+"_s", [key(i,j), key(i+1,j)]);
@@ -17033,6 +17095,11 @@ function outlineFromRings0_(rings0, SNAP){
   return {rings:outer.map(x=>x.r), ha:sum, compsHa:tot, off, islands, why:off>0.02?"the outline's area is "+(off*100).toFixed(1)+"% off the compartments' — a gap or overlap":""};
 }
 /* make the outline where there is none (or where it was made this way before); never over a person's outline */
+/* v522: the property sheet's ⬚ button did nothing when the outline had not been made from the compartments on this phone */
+function propAutoOutlineAsk_(t){ t=t||_ppTract; if(!t) return; const p=propGet_(t)||{}, has=Array.isArray(p.boundary)&&p.boundary.length;
+  if(has&&!p.bndAuto&&!confirm("Replace "+t+"'s outline with one made from its compartments?\n\nIt will follow the compartments' edges, and follow them when they change.")) return;
+  try{ const k=propK_(t); if(PROPS.props[k]) PROPS.props[k].bndAuto=true; }catch(e){}
+  if(!propAutoOutline_(t)){ if(has) toast(t+"'s outline already follows its compartments"); } }
 function propAutoOutline_(tract, quiet){
   const t=tract||_ppTract||propActiveTract_(); if(!t) return false;
   const p=propGet_(t)||{}; const has=Array.isArray(p.boundary)&&p.boundary.length;
