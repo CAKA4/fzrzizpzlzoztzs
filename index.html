@@ -1452,7 +1452,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-11-27 · v519";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-11-30 · v520";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -13568,12 +13568,20 @@ function propSaveForm_(thenSummary){
 }
 function propBndSet_(rings, what, tract){
   const t=tract||_ppTract; if(!t) return;
-  try{ const d=bndDissolve_(rings); if(d!==rings){ what=(what||"")+" (parcel lines dissolved)"; rings=d; } }catch(e){}      // v421
+  try{ const fromC=/compartments/.test(what||""), d=fromC?(bndDissolveWhy_(rings,true).rings||rings):bndDissolve_(rings); if(d!==rings&&!fromC){ what=(what||"")+" (parcel lines dissolved)"; } if(d&&d.length) rings=d; }catch(e){}      // v421; v520: every part of one made from compartments
   if(rings.length>200){ toast("That outline has "+rings.length+" separate parts — more than the Sheet keeps (200). Use a file with just the property's outline.",true); return; }
   // keep it under what one Sheet cell holds: thin evenly, never below the shape's corners count of 4
   let pts=rings.reduce((n,r)=>n+r.length,0); const max=1800;
-  if(pts>max){ const keep=max/pts; rings=rings.map(r=>{ const n=Math.max(4,Math.floor(r.length*keep)), step=r.length/n, o=[];
-    for(let i=0;i<n;i++) o.push(r[Math.floor(i*step)]); return o; }); }
+  /* v520: by simplifying (corners that matter least go first, the tolerance doubling from 10 cm) — every n-th corner was kept before,
+     which cut across a detailed edge */
+  if(pts>max){ try{ const P=cgProj_(rings[0][0][0],rings[0][0][1]), XY=rings.map(r=>r.map(P.xy));
+      const dp=(X,tol)=>{ const n=X.length; if(n<=4) return X; const keep=new Uint8Array(n); keep[0]=keep[n-1]=1; const st=[[0,n-1]];
+        while(st.length){ const [i,j]=st.pop(); let b=-1,bd=-1; for(let m=i+1;m<j;m++){ const dd=cgSegD_(X[m][0],X[m][1],X[i],X[j]).d; if(dd>bd){ bd=dd; b=m; } } if(bd>tol){ keep[b]=1; st.push([i,b],[b,j]); } }
+        const o=X.filter((q,i)=>keep[i]); return o.length>=4?o:X.slice(0,4); };
+      for(let tol=0.1; tol<1000; tol*=2){ const r2=XY.map(X=>dp(X,tol)); if(r2.reduce((n,r)=>n+r.length,0)<=max){ rings=r2.map(X=>X.map(P.ll)); break; } } }catch(e){}
+    pts=rings.reduce((n,r)=>n+r.length,0);
+    if(pts>max){ const keep=max/pts; rings=rings.map(r=>{ const n=Math.max(4,Math.floor(r.length*keep)), step=r.length/n, o=[];
+      for(let i=0;i<n;i++) o.push(r[Math.floor(i*step)]); return o; }); } }
   rings=rings.map(r=>r.map(q=>[+Number(q[0]).toFixed(6),+Number(q[1]).toFixed(6)]));
   propSaveLocal_({tract:t, boundary:rings}, null);
   if(!/compartments/.test(what)){ try{ const k=propK_(t); if(PROPS.props[k]) delete PROPS.props[k].bndAuto; }catch(e){} }
@@ -14021,10 +14029,11 @@ var _ovAutoC={}, _ovAutoTried={};
 function ovAutoKey_(t){ const k=propK_(t); let n=0; try{ csOf_(t).forEach(c=>c.rings.forEach(r=>n+=r.length)); }catch(e){}
   const f=((typeof boundFiles!=="undefined"&&boundFiles)||[]).map(b=>(b.id||b.name||"")+":"+((b.features||[]).length)).join(",");
   return k+"|"+n+"|"+f+"|"+(typeof standField!=="undefined"?standField:"")+"|"+(typeof tractField!=="undefined"?tractField:""); }
+var _ovAutoRaw_=null, _bndRedo520={};
 function ovAutoOutline_(t){ const p=propGet_(t)||{}; if(Array.isArray(p.boundary)&&p.boundary.length) return [];
   const key=ovAutoKey_(t); if(_ovAutoC[propK_(t)]&&_ovAutoC[propK_(t)].key===key) return _ovAutoC[propK_(t)].rings;
   let rings=[]; try{ if(!propCompsGeo_(t).some(c=>!c.unassigned&&(c.polygons||[]).some(pg=>pg&&pg[0]&&pg[0].length>=3))) throw 0;      // its own compartments only — never untagged ones
-    const r=propOutlineFromComps_(t); if(r&&r.rings&&r.rings.length) rings=bndShow_(t,r.rings).filter(rg=>rg&&rg.length>=3); }catch(e){ rings=[]; }
+    const r=propOutlineFromComps_(t); if(r&&r.rings&&r.rings.length){ _ovAutoRaw_=r.rings; rings=bndShow_(t,r.rings).filter(rg=>rg&&rg.length>=3); } }catch(e){ rings=[]; }
   _ovAutoC[propK_(t)]={key,rings}; return rings; }
 function ovAutoSave_(t){ const k=propK_(t); if(_ovAutoTried[k]) return; _ovAutoTried[k]=1;
   setTimeout(()=>{ try{ propAutoOutline_(t,true); }catch(e){} },0); }
@@ -14035,6 +14044,7 @@ function ovRender_(){
   const active=propK_(propActiveTract_());
   const namesOn=!(typeof labelVis!=="undefined"&&labelVis.ov===false);
   propTracts_().forEach(t=>{ const p=propGet_(t)||{}, isA=propK_(t)===active; if(!mapOnlyIs_(t)) return;      // v406: one property only
+    if(Array.isArray(p.boundary)&&p.boundary.length&&p.bndAuto&&!_bndRedo520[propK_(t)]){ _bndRedo520[propK_(t)]=1; ovAutoSave_(t); }      /* v520: an outline made from compartments by an older build is made again, once (exact edges, every part) */
     if(Array.isArray(p.boundary)&&p.boundary.length){ bndShow_(t,p.boundary).forEach(r=>{ if(!r||r.length<3) return;      /* v430: the perimeter */
         const pg=L.polygon(r.map(q=>[+q[0],+q[1]]),{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,opacity:1,fill:true,fillColor:MAP_STYLE.propColor,fillOpacity:0,smoothFactor:1.5,bubblingMouseEvents:false,interactive:!mapDetail_()});      // v436: a tap zoomed in goes to the compartment under it; v422: the same for every property — the chosen one is not highlighted
         pg.on("click",()=>{ _ovPickAt=Date.now(); if(!mapDetail_()||!isA) propPickActive_(t); }); pg.addTo(ovLayer); }); }
@@ -16799,15 +16809,26 @@ function propOutlineFromComps_(tract){
   let best=null, last=null;
   for(const snap of BND_DISSOLVE_SNAPS){ const r=propOutlineFromComps0_(tract, snap); last=r; if(!r.rings.length) continue;
     if(r.rings.some((rg,i)=>i>0&&propRingThin_(rg,3))) continue;
+    if(!propCoversComps_(tract, r.rings)) continue;      // v520: fewer rings by losing a part (a creek corridor) is not better
     if(!best||r.rings.length<best.rings.length) best=Object.assign(r,{snap}); if(best.rings.length===1) break; }      // the fewest rings wins; the smallest snap on a tie
   if(best){ try{ const c=bndClose_(best.rings); if(c&&c.rings.length&&(c.rings.length<best.rings.length||(c.area-c.base)>c.base*0.005)) return Object.assign(best,{rings:c.rings, closed:true}); }catch(e){} return best; }      // v441: gaps between compartments closed
   /* v430: compartments that overlap (or leave a ring that will not close) — the union of their outer rings */
   try{ const rs=[]; propCompsGeo_(tract).filter(c=>!c.unassigned).forEach(c=>c.polygons.forEach(pg=>{ if(pg&&pg[0]&&pg[0].length>=3) rs.push(pg[0].map(q=>[+q[0],+q[1]])); }));
-    const d=rs.length?bndDissolveWhy_(rs):null; if(d&&d.union&&d.rings&&d.rings.length) return {rings:d.rings, why:"", union:true, snap:d.snap||0}; }catch(e){}
+    const d=rs.length?bndDissolveWhy_(rs,true):null; if(d&&d.union&&d.rings&&d.rings.length) return {rings:d.rings, why:"", union:true, snap:d.snap||0}; }catch(e){}
   if(last&&last.rings.length){ const keep=last.rings.filter((rg,i)=>i===0||!propRingThin_(rg,3)); return Object.assign(last,{rings:keep, snap:3, thinned:last.rings.length-keep.length}); }
   return last;
 }
 /* a ring narrower than `w` metres on average: its area over half its perimeter */
+/* v520: every compartment of the property (a point inside each) lies inside one of the rings */
+function propCoversComps_(tract, rings){ try{ const R=(rings||[]).filter(r=>r&&r.length>=3); if(!R.length) return false;
+    return propCompsGeo_(tract).filter(c=>!c.unassigned).every(c=>(c.polygons||[]).every(pg=>{ const r=pg&&pg[0]; if(!r||r.length<3) return true;
+      const P=cgProj_(r[0][0],r[0][1]), X=r.map(q=>P.xy([+q[0],+q[1]])); if(Math.abs(cgArea_(X))<50) return true; const z=cgInnerPt_(X); if(!z) return true;
+      return R.some(rg=>cgInRing_(z[0],z[1],rg.map(q=>P.xy([+q[0],+q[1]])))); })); }catch(e){ return true; } }
+/* a point inside a ring (projected): the middle of the widest span along the line across its middle */
+function cgInnerPt_(X){ let y0=1/0,y1=-1/0; X.forEach(q=>{ if(q[1]<y0)y0=q[1]; if(q[1]>y1)y1=q[1]; }); let best=null;
+  for(const f of [0.5,0.37,0.63,0.25,0.75]){ const y=y0+(y1-y0)*f, xs=[]; for(let i=0,n=X.length;i<n;i++){ const a=X[i], b=X[(i+1)%n]; if((a[1]>y)!==(b[1]>y)) xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1])); }
+    xs.sort((p,q)=>p-q); for(let k=0;k+1<xs.length;k+=2){ const w=xs[k+1]-xs[k]; if(!best||w>best.w) best={w,p:[(xs[k]+xs[k+1])/2,y]}; } if(best&&best.w>2) break; }
+  return best&&best.p; }
 function propRingThin_(ring, w){ try{ const P=cgProj_(ring[0][0],ring[0][1]), X=ring.map(q=>P.xy(q)); let per=0; for(let i=0;i<X.length;i++){ const a=X[i], b=X[(i+1)%X.length]; per+=Math.hypot(a[0]-b[0],a[1]-b[1]); } const area=Math.abs(cgArea_(X)); return per>0 && area/(per/2)<w; }catch(e){ return false; } }
 function propOutlineFromComps0_(tract, SNAP){
   const comps=propCompsGeo_(tract).filter(c=>c.polygons.length&&!c.unassigned); if(!comps.length) return {rings:[], why:"no compartments of its own"};      // v439: never a file's untagged compartments
@@ -16839,14 +16860,34 @@ function bndUnion_(rings){ try{ const PC=(typeof polygonClipping!=="undefined")?
    edge where it was (a convex corner comes back exactly; a concave one is rounded by at most BND_CLOSE_M). It is used only where
    it changes something: separate parts, holes, or a shape it fills by more than half a percent. */
 const BND_CLOSE_M=6;
+/* v520 (Chris, 2026-11-30, Mississauga parks: "the boundary created by the app does not follow exactly the compartment boundary, and
+   one of the polygons did not get a red boundary line around it"). Two faults:
+   1. The grid's cell grew with the whole property's extent (one cell per ~1.5 million of the box), so a property of parks a few km
+      apart got cells of several metres, and the traced edge stair-stepped across every diagonal compartment edge — and the closing
+      itself filled the steps, so the "gain" looked real and the stepped outline was kept. Now the compartments are taken in
+      groups (those within reach of each other), each on its own grid (cells ½ m or more), and the grid is used only to find the
+      ground the closing adds between compartments; every corner of the traced edge within 1½ cells of a compartment's outside edge
+      is moved onto that edge (or its corner), so the outline follows the compartment edges, and crosses only the gaps it closes.
+   2. A separate part narrower than 25 m on average (a creek corridor) was dropped as a sliver when the outline was redrawn. An
+      outline made from compartments keeps every part (bndShow_ leaves it as made; bndDissolveWhy_ keepThin). */
 function bndClose_(rings, d){ try{
-    /* On a grid (1 m cells, coarser for a very large property): fill the compartments, grow by d, fill what that encloses, shrink
-       by d, then trace the outside edge and smooth the cell steps away. Linear in the number of cells — a vector buffer of a
-       digitised outline (thousands of corners) took minutes. */
     d=d||BND_CLOSE_M; const all=(rings||[]).filter(r=>r&&r.length>=3); if(!all.length) return null;
     const P=cgProj_(all[0][0][0],all[0][0][1]), XY=all.map(r=>r.map(P.xy));
+    /* groups: rings whose boxes come within 2d + 2 m of each other */
+    const bb=XY.map(r=>{ let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0; r.forEach(q=>{ if(q[0]<x0)x0=q[0]; if(q[0]>x1)x1=q[0]; if(q[1]<y0)y0=q[1]; if(q[1]>y1)y1=q[1]; }); return [x0,y0,x1,y1]; });
+    const par=XY.map((x,i)=>i), root=i=>{ while(par[i]!==i) i=par[i]=par[par[i]]; return i; }, gap=2*d+2;
+    for(let i=0;i<XY.length;i++) for(let j=i+1;j<XY.length;j++){ const A=bb[i], B=bb[j]; if(A[0]-gap<=B[2]&&B[0]-gap<=A[2]&&A[1]-gap<=B[3]&&B[1]-gap<=A[3]) par[root(i)]=root(j); }
+    const groups={}; XY.forEach((r,i)=>{ (groups[root(i)]=groups[root(i)]||[]).push(r); });
+    let area=0, base=0, outs=[];
+    for(const gk of Object.keys(groups)){ const r=bndCloseGroup_(groups[gk], d); if(!r) return null; area+=r.area; base+=r.base; outs=outs.concat(r.rings); }
+    outs=outs.map(o=>({o, a:Math.abs(cgArea_(o))})).filter(o=>o.o.length>=3).sort((p,q)=>q.a-p.a).filter((o,i)=>i===0||o.a>=50).map(o=>o.o);
+    if(!outs.length) return null;
+    return {rings:outs.map(o=>cgDedupe_(o.map(P.ll))), area, base, parts:outs.length}; }catch(e){ return null; } }
+/* one group, in projected metres: fill on a grid, grow by d, fill what that encloses, shrink by d (the closing), trace its edge, and
+   put each corner near a compartment's outside edge onto that edge */
+function bndCloseGroup_(XY, d){
     let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0; XY.forEach(r=>r.forEach(q=>{ if(q[0]<x0)x0=q[0]; if(q[0]>x1)x1=q[0]; if(q[1]<y0)y0=q[1]; if(q[1]>y1)y1=q[1]; }));
-    const c=Math.max(1, Math.sqrt((x1-x0+2*d)*(y1-y0+2*d)/1.5e6)), R=Math.max(1,Math.ceil(d/c)), pad=R+2;
+    const c=Math.max(1, Math.sqrt((x1-x0+2*d)*(y1-y0+2*d)/1.5e6)), R=Math.max(1,Math.ceil(d/c)), pad=R+4;
     const W=Math.ceil((x1-x0)/c)+2*pad, H=Math.ceil((y1-y0)/c)+2*pad, ox=x0-pad*c, oy=y0-pad*c; if(W*H>6e6) return null;
     let g=new Uint8Array(W*H), base=0;
     XY.forEach(r=>{ let ry0=1/0, ry1=-1/0; r.forEach(q=>{ if(q[1]<ry0)ry0=q[1]; if(q[1]>ry1)ry1=q[1]; });
@@ -16854,39 +16895,61 @@ function bndClose_(rings, d){ try{
       for(let j=j0;j<=j1;j++){ const y=oy+(j+0.5)*c, xs=[]; for(let i=0,n=r.length;i<n;i++){ const a=r[i], b=r[(i+1)%n]; if((a[1]>y)!==(b[1]>y)) xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1])); }
         xs.sort((p,q)=>p-q); for(let k=0;k+1<xs.length;k+=2){ const i0=Math.max(0,Math.ceil((xs[k]-ox)/c-0.5)), i1=Math.min(W-1,Math.floor((xs[k+1]-ox)/c-0.5)); for(let i=i0;i<=i1;i++) g[j*W+i]=1; } } });
     for(let k=0;k<g.length;k++) base+=g[k];
-    const pass=(src,grow)=>{ const t=new Uint8Array(W*H), o=new Uint8Array(W*H);
-      for(let j=0;j<H;j++){ let cnt=0; const row=j*W; for(let i=-R;i<W;i++){ if(i+R<W) cnt+=src[row+i+R]; if(i-R-1>=0) cnt-=src[row+i-R-1]; if(i>=0) t[row+i]=grow?(cnt>0?1:0):(cnt===Math.min(W-1,i+R)-Math.max(0,i-R)+1?1:0); } }
-      for(let i=0;i<W;i++){ let cnt=0; for(let j=-R;j<H;j++){ if(j+R<H) cnt+=t[(j+R)*W+i]; if(j-R-1>=0) cnt-=t[(j-R-1)*W+i]; if(j>=0) o[j*W+i]=grow?(cnt>0?1:0):(cnt===Math.min(H-1,j+R)-Math.max(0,j-R)+1?1:0); } }
+    const pass=(src,grow,Rr)=>{ const t=new Uint8Array(W*H), o=new Uint8Array(W*H);
+      for(let j=0;j<H;j++){ let cnt=0; const row=j*W; for(let i=-Rr;i<W;i++){ if(i+Rr<W) cnt+=src[row+i+Rr]; if(i-Rr-1>=0) cnt-=src[row+i-Rr-1]; if(i>=0) t[row+i]=grow?(cnt>0?1:0):(cnt===Math.min(W-1,i+Rr)-Math.max(0,i-Rr)+1?1:0); } }
+      for(let i=0;i<W;i++){ let cnt=0; for(let j=-Rr;j<H;j++){ if(j+Rr<H) cnt+=t[(j+Rr)*W+i]; if(j-Rr-1>=0) cnt-=t[(j-Rr-1)*W+i]; if(j>=0) o[j*W+i]=grow?(cnt>0?1:0):(cnt===Math.min(H-1,j+Rr)-Math.max(0,j-Rr)+1?1:0); } }
       return o; };
-    let G=pass(g,true);
+    let G=pass(g,true,R);
     { const ext=new Uint8Array(W*H), st=[]; for(let i=0;i<W;i++){ st.push(i, (H-1)*W+i); } for(let j=0;j<H;j++){ st.push(j*W, j*W+W-1); }
       while(st.length){ const k=st.pop(); if(ext[k]||G[k]) continue; ext[k]=1; const i=k%W, j=(k-i)/W; if(i>0) st.push(k-1); if(i<W-1) st.push(k+1); if(j>0) st.push(k-W); if(j<H-1) st.push(k+W); }
       for(let k=0;k<G.length;k++) if(!ext[k]) G[k]=1; }
-    G=pass(G,false);
-    for(let k=0;k<G.length;k++) if(g[k]) G[k]=1;                         // never less than the compartments themselves
-    /* trace: directed cell edges with the filled cell on the left, linked into loops */
-    const nx=new Map(), key=(i,j)=>j*(W+1)+i, at=(i,j)=>i>=0&&j>=0&&i<W&&j<H&&G[j*W+i]===1;
-    for(let j=0;j<H;j++) for(let i=0;i<W;i++){ if(!G[j*W+i]) continue;
-      if(!at(i,j-1)) nx.set(key(i,j)+"_s", [key(i,j), key(i+1,j)]);
-      if(!at(i+1,j)) nx.set(key(i+1,j)+"_e", [key(i+1,j), key(i+1,j+1)]);
-      if(!at(i,j+1)) nx.set(key(i+1,j+1)+"_n", [key(i+1,j+1), key(i,j+1)]);
-      if(!at(i-1,j)) nx.set(key(i,j+1)+"_w", [key(i,j+1), key(i,j)]); }
-    const from=new Map(); nx.forEach(v=>{ (from.get(v[0])||from.set(v[0],[]).get(v[0])).push(v[1]); });
-    const loops=[]; from.forEach((list,start)=>{ while(list.length){ const loop=[start]; let cur=list.pop(), guard=0; while(cur!==start && guard++<W*H*4){ loop.push(cur); const l=from.get(cur); if(!l||!l.length) break; cur=l.pop(); } if(loop.length>=4) loops.push(loop); } });
-    const toXY=k=>{ const i=k%(W+1), j=(k-i)/(W+1); return [ox+i*c, oy+j*c]; };
-    const simp=X=>{ const n=X.length; if(n<=4) return X; const keep=new Uint8Array(n); keep[0]=keep[n-1]=1; const st=[[0,n-1]];
-      while(st.length){ const [i,j]=st.pop(); let b=-1,bd=-1; for(let m=i+1;m<j;m++){ const dd=cgSegD_(X[m][0],X[m][1],X[i],X[j]).d; if(dd>bd){ bd=dd; b=m; } } if(bd>c*0.75){ keep[b]=1; st.push([i,b],[b,j]); } }
-      return X.filter((q,i)=>keep[i]); };
-    const outs=loops.map(l=>l.map(toXY)).map(X=>({X, a:cgArea_(X)})).filter(o=>o.a>0).map(o=>({o:simp(o.X), a:o.a})).filter(o=>o.o.length>=3).sort((p,q)=>q.a-p.a).filter((o,i)=>i===0||o.a>=50);
-    if(!outs.length) return null;
+    G=pass(G,false,R);
+    for(let k=0;k<G.length;k++) if(g[k]) G[k]=1;
+    const trace=M=>{ const nx=new Map(), key=(i,j)=>j*(W+1)+i, at=(i,j)=>i>=0&&j>=0&&i<W&&j<H&&M[j*W+i]===1;
+      for(let j=0;j<H;j++) for(let i=0;i<W;i++){ if(!M[j*W+i]) continue;
+        if(!at(i,j-1)) nx.set(key(i,j)+"_s", [key(i,j), key(i+1,j)]);
+        if(!at(i+1,j)) nx.set(key(i+1,j)+"_e", [key(i+1,j), key(i+1,j+1)]);
+        if(!at(i,j+1)) nx.set(key(i+1,j+1)+"_n", [key(i+1,j+1), key(i,j+1)]);
+        if(!at(i-1,j)) nx.set(key(i,j+1)+"_w", [key(i,j+1), key(i,j)]); }
+      const from=new Map(); nx.forEach(v=>{ (from.get(v[0])||from.set(v[0],[]).get(v[0])).push(v[1]); });
+      const loops=[]; from.forEach((list,start)=>{ while(list.length){ const loop=[start]; let cur=list.pop(), guard=0; while(cur!==start && guard++<W*H*4){ loop.push(cur); const l=from.get(cur); if(!l||!l.length) break; cur=l.pop(); } if(loop.length>=4) loops.push(loop); } });
+      const toXY=k=>{ const i=k%(W+1), j=(k-i)/(W+1); return [ox+i*c, oy+j*c]; };
+      const simp=X=>{ const n=X.length; if(n<=4) return X; const keep=new Uint8Array(n); keep[0]=keep[n-1]=1; const st=[[0,n-1]];
+        while(st.length){ const [i,j]=st.pop(); let b=-1,bd=-1; for(let m=i+1;m<j;m++){ const dd=cgSegD_(X[m][0],X[m][1],X[i],X[j]).d; if(dd>bd){ bd=dd; b=m; } } if(bd>c*0.75){ keep[b]=1; st.push([i,b],[b,j]); } }
+        return X.filter((q,i)=>keep[i]); };
+      return loops.map(l=>l.map(toXY)).map(X=>({X, a:cgArea_(X)})).filter(o=>o.a>0).map(o=>({o:simp(o.X), a:o.a})).filter(o=>o.o.length>=3).sort((p,q)=>q.a-p.a).map(o=>o.o); };
     let area=0; for(let k=0;k<G.length;k++) area+=G[k];
-    return {rings:outs.map(o=>cgDedupe_(o.o.map(P.ll))), area:area*c*c, base:base*c*c, parts:outs.length}; }catch(e){ return null; } }
-function bndDissolveWhy_(rings){ try{ const all=(rings||[]).filter(r=>r&&r.length>=3).map(r=>r.map(q=>[+q[0],+q[1]])); if(!all.length) return {rings, why:"no rings"};
+    /* the edge: the closed shape (compartments + gap fills) traced, and each corner within 1½ cells of a compartment edge moved onto it
+       — so the outline runs on the compartments' own edges, not on the cell steps */
+    const M=G;
+    /* only edges on the outside: a compartment edge with empty ground (no compartment, no gap fill) two cells off one side or the
+       other — a seam's edges have fill on both sides, and a corner pulled onto them would open the seam again */
+    const emptyAt=(x,y)=>{ const i=Math.floor((x-ox)/c), j=Math.floor((y-oy)/c); return i<0||j<0||i>=W||j>=H||!M[j*W+i]; };
+    const segs=[]; XY.forEach(r=>{ for(let i=0,n=r.length;i<n;i++){ const a=r[i], b=r[(i+1)%n], L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<1e-6) continue;
+        const nx=-(b[1]-a[1])/L*2*c, ny=(b[0]-a[0])/L*2*c; let out=false; for(const t of [0.25,0.5,0.75]){ const x=a[0]+(b[0]-a[0])*t, y=a[1]+(b[1]-a[1])*t; if(emptyAt(x+nx,y+ny)||emptyAt(x-nx,y-ny)){ out=true; break; } }
+        if(out) segs.push([a,b]); } });
+    const B=Math.max(4,c*8), grid=new Map(), gk=(i,j)=>i+","+j;
+    segs.forEach((sg,si)=>{ const i0=Math.floor(Math.min(sg[0][0],sg[1][0])/B), i1=Math.floor(Math.max(sg[0][0],sg[1][0])/B), j0=Math.floor(Math.min(sg[0][1],sg[1][1])/B), j1=Math.floor(Math.max(sg[0][1],sg[1][1])/B);
+      for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const k=gk(i,j); (grid.get(k)||grid.set(k,[]).get(k)).push(si); } });
+    const tol=c*1.5, snapPt=p=>{ const i=Math.floor(p[0]/B), j=Math.floor(p[1]/B); let best=null;
+      for(let a=i-1;a<=i+1;a++) for(let b=j-1;b<=j+1;b++){ const l=grid.get(gk(a,b)); if(!l) continue; l.forEach(si=>{ const sg=segs[si];
+          for(const v of sg){ const dv=Math.hypot(v[0]-p[0],v[1]-p[1]); if(dv<=tol&&(!best||dv-0.01<best.d)) best={d:dv-0.01,p:v}; }
+          const r=cgSegD_(p[0],p[1],sg[0],sg[1]); if(r.d<=tol&&(!best||r.d<best.d)){ const dx=sg[1][0]-sg[0][0], dy=sg[1][1]-sg[0][1], L=dx*dx+dy*dy; let t=L?((p[0]-sg[0][0])*dx+(p[1]-sg[0][1])*dy)/L:0; t=Math.max(0,Math.min(1,t)); best={d:r.d,p:[sg[0][0]+t*dx,sg[0][1]+t*dy]}; } }); }
+      return best?best.p:p; };
+    /* the trace at its finest (no simplifying), corners snapped, then the straight runs thinned */
+    const raw=trace(M);
+    const thin=X=>{ const n=X.length; if(n<=4) return X; const keep=new Uint8Array(n); keep[0]=keep[n-1]=1; const st=[[0,n-1]];
+      while(st.length){ const [i,j]=st.pop(); let b=-1,bd=-1; for(let m=i+1;m<j;m++){ const dd=cgSegD_(X[m][0],X[m][1],X[i],X[j]).d; if(dd>bd){ bd=dd; b=m; } } if(bd>0.05){ keep[b]=1; st.push([i,b],[b,j]); } }
+      return X.filter((q,i)=>keep[i]); };
+    const rings=raw.map(X=>thin(X.map(snapPt))).filter(X=>X.length>=3);
+    return {rings, area:area*c*c, base:base*c*c}; }
+function bndDissolveWhy_(rings, keepThin){ try{ const all=(rings||[]).filter(r=>r&&r.length>=3).map(r=>r.map(q=>[+q[0],+q[1]])); if(!all.length) return {rings, why:"no rings"};
   const u=bndUnion_(all);
   if(u){ let base=u.rings, closed=false;
     try{ const c=(u.rings.length>1||u.holes||u.rings.reduce((t,r)=>t+r.length,0)>150)?bndClose_(u.rings):null; /* v441: a plain outline is not worth the grid */
       if(c&&c.rings.length&&(c.rings.length<base.length||(c.area-c.base)>c.base*0.005)){ base=c.rings; closed=true; } }catch(e){}
     if(base.length===1) return {rings:base, snap:0, union:true, closed, dropped:closed?undefined:all.length-1, holes:u.holes};
+    if(keepThin) return {rings:base, snap:0, union:true, closed, holes:u.holes};      // v520: every part kept (an outline made from compartments)
     const r=bndDissolveSnap_(base); return Object.assign({}, r, {rings:(r.rings&&r.rings.length<=base.length)?r.rings:base, union:true, closed, holes:u.holes}); }
   return bndDissolveSnap_(all); }catch(e){ return {rings, why:String(e&&e.message||e)}; } }
 function bndDissolveSnap_(rings){ try{ const all=(rings||[]).filter(r=>r&&r.length>=3).map(r=>r.map(q=>[+q[0],+q[1]])); if(all.length<2) return {rings, why:all.length?"one ring already":"no rings"};
@@ -16905,7 +16968,7 @@ function bndDissolveSnap_(rings){ try{ const all=(rings||[]).filter(r=>r&&r.leng
 /* v430 — what the map draws for a property's outline: its perimeter, cleaned the same way, cached per outline */
 const _bndShowC={};
 function bndShow_(tract, rings){ if(!Array.isArray(rings)||!rings.length) return []; const key=propK_(tract)+"|"+rings.length+"|"+JSON.stringify(rings).length;
-  if(_bndShowC[key]) return _bndShowC[key]; let out=rings; try{ const d=bndDissolveWhy_(rings); if(d&&d.rings&&d.rings.length) out=d.rings; }catch(e){} _bndShowC[key]=out; return out; }
+  if(_bndShowC[key]) return _bndShowC[key]; let out=rings; try{ const pa=propGet_(tract)||{}, d=bndDissolveWhy_(rings, !!pa.bndAuto||rings===_ovAutoRaw_);      /* v520: made from compartments — every part kept */ if(d&&d.rings&&d.rings.length) out=d.rings; }catch(e){} _bndShowC[key]=out; return out; }
 /* v422 — the property sheet's button: dissolve the saved outline to its perimeter now, and say why if it cannot */
 function propDissolveBnd_(){ const t=_ppTract; if(!t) return; const p=propGet_(t)||{}; const b=Array.isArray(p.boundary)?p.boundary:[];
   if(b.length<2){ toast("The outline of "+t+" is one ring already"+(b.length?"":" — it has no outline")); return; }
