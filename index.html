@@ -1453,7 +1453,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-11-30 · v526";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-11-30 · v527";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -9824,7 +9824,7 @@ function moveOnMap_(){
 }
 let moveMode_=false;
 function moveEnd_(){
-  moveMode_=false;
+  moveMode_=false; try{ _spAdd=null; _spMove=null; }catch(e){}      /* v527: closing the map ends a sample point add/move too */
   const ch=$("mapCrosshair");
   if(ch && !(typeof captureMode!=="undefined" && captureMode)) ch.style.display="none";
   document.body.classList.remove("moving");
@@ -11145,7 +11145,7 @@ const HELP_ROWS=[
   ["text","✎","Text","Notes and arrows for the MFTIP maps: one tap for a note, two for an arrow (tail, then head). Size in inches as printed, bold, colour, and which map it goes on."],
   ["lines","⤳","Lines","Trails, private roads, skid trails and streams — and ponds, wetlands and other areas — for the MFTIP maps: made from the track log you recorded, traced over it, or tapped along the map. Each line has a name, a kind with its own line style, and a note. Shared through the Sheet."],
   ["points","📍","Points","Buildings, gates, species at risk, stick nests, dens and other features for the MFTIP maps: pick the kind, then tap the map (or use your position). Each point can carry a name, a note and photos; a sensitive point is left off a printed map unless asked for. Shared through the Sheet."],
-  ["sample","⊞","Sample","A grid of sample points in a compartment: tap the compartment (or draw an area), choose points per ha, a spacing or a % of the area, and how far to keep from the edge. The points are made from a random start and numbered in walking order. Every crew phone gets them; tap one → Place plot here. Export as a shapefile, GPX or CSV; switch them on or off, or remove them, in ◫ Layers."],
+  ["sample","⊞","Sample","A grid of sample points in a compartment: tap the compartment (or draw an area), choose points per ha, a spacing or a % of the area, and how far to keep from the edge. The points are made from a random start and numbered in walking order. Every crew phone gets them; tap one → Place plot here, ⌖ move it, or ＋ add a point to its set at the cross-hair (⌖ Add points by hand on this panel adds them in the compartment under the cross-hair). Export as a shapefile, GPX or CSV; switch them on or off, or remove them, in ◫ Layers."],
   ["nursery","🌱","Nursery plots (☰ Menu)","Valuation plots of nursery stock, kept apart from the forest plots. Set the plot radius, client and valuation date for the property; make a grid with ⊞ Sample, then tap a point → 🌱 Nursery plot here (or ＋ New plot off the grid). Add photos to a plot (📷 take one, or 🖼 from the phone) — they are backed up to your Drive Photos folder like the forest plots' photos. For each tree: species code (it stays from tree to tree), caliper or height, grade and health, defects. The summary gives live trees/ha by compartment with SE, CV, ±% at 95 % and the plots needed for ±15 %, then species × size class × grade per ha and stems from the compartment's area. Each plot goes to the Sheet's Nursery Plots and Nursery Trees tabs and is read back before it shows ✓; the 📗 workbook is made on the phone."],
   ["measure","📐","Measure","Tap two or more points for a distance; close the shape for an area. Nothing is saved."],
   ["field","🥾","Field","Opens a row of tools for the walk: Track, Route, Count and Select. It says REC while the track is recording."],
@@ -18578,6 +18578,34 @@ function spMoveOk_(){ const mv=_spMove, c=crosshairLatLng_(); if(!mv||!c) return
     if(i>=0&&i<l.pts.length&&!(m.n==="1"&&i>0)){ l.pts[i]=[+c.lat.toFixed(7), +c.lng.toFixed(7)]; lnTouch_(l,true); done=true; } });
   spMoveEnd_(); if(!done){ toast("Could not find that point to move",true); return; }
   try{ spRender_(); }catch(e){} toast("Point "+mv.num+" moved"); }
+/* v527 (Chris, 2026-11-30: "For the sample plot reference points can we also have a way to add a plot manually?") — ＋ Add a point
+   at the cross-hair: from a point's popup (it joins that point's set, numbered after the last one) or from ⊞ Sample points (it joins the set of
+   the compartment under the cross-hair, or starts one there). The cross-hair stays up after ✓ so several can be added; ✓ Done ends it.
+   Each added point is its own row of the set (start=N n=1 hand=1), so it goes to the Sheet and the other phones like the rest. */
+let _spAdd=null;
+function spAddNext_(){ const a=_spAdd; if(!a) return 1; const G=a.gid&&spGrids_().find(x=>String(x.gid)===String(a.gid)); return G&&G.pts.length?Math.max(...G.pts.map(p=>p[2]))+1:1; }
+function spAddBar_(){ const a=_spAdd; if(!a) return; const G=a.gid&&spGrids_().find(x=>String(x.gid)===String(a.gid));
+  const lbl=G?`✓ Add point ${spAddNext_()} here`:"✓ Add a point here";
+  $("mapDrop").innerHTML=`<button class="dropbtn" type="button" onclick="spAddOk_()">${lbl}</button><button class="dropbtn cancel" type="button" onclick="spAddEnd_()">${a.n?"✓ Done":"✕ Cancel"}</button>`; }
+function spAddStart_(gid){ try{ fmap.closePopup(); }catch(e){} try{ if(_spMove) spMoveEnd_(); }catch(e){} try{ if(typeof _sp!=="undefined"&&_sp) spClose_(); }catch(e){}
+  const G=gid&&spGrids_().find(x=>String(x.gid)===String(gid)); if(gid&&!G){ toast("That set of sample points is gone",true); return; }
+  _spAdd={gid:G?G.gid:"", n:0}; moveMode_=true; const ch=$("mapCrosshair"); if(ch) ch.style.display="block"; document.body.classList.add("moving");
+  spAddBar_(); toast(G?`Move the map so the cross-hair sits where the new point goes, then ✓ — it joins ${G.stand||"this set"}`:"Move the map so the cross-hair sits where the point goes (inside its compartment), then ✓"); }
+function spAddEnd_(){ const n=_spAdd?_spAdd.n:0; _spAdd=null; moveMode_=false; const ch=$("mapCrosshair"); if(ch&&!(typeof captureMode!=="undefined"&&captureMode)) ch.style.display="none"; document.body.classList.remove("moving"); try{ resetDropBar(); }catch(e){}
+  if(n) toast(n===1?"1 sample point added — on every crew phone once sent":n+" sample points added — on every crew phone once sent"); }
+function spAddOk_(){ const a=_spAdd, c=crosshairLatLng_(); if(!a||!c) return; const q=[+(+c.lat).toFixed(7), +(+c.lng).toFixed(7)], made=new Date().toISOString().slice(0,10);
+  let G=a.gid&&spGrids_().find(x=>String(x.gid)===String(a.gid));
+  if(!G){ let r=null; try{ r=spPickAt_({lat:q[0],lng:q[1]}); }catch(e){} const t=(r&&r.tract)||propActiveTract_()||"";
+    if(!t){ toast("Choose the property first (🏠 or ＋ Set up) — the points are kept with it",true); return; }
+    const stand=r&&r.stand?String(r.stand):"";
+    G=spGrids_(t).find(x=>stand&&propK_(x.stand)===propK_(stand)) || (!stand&&spGrids_(t).find(x=>!x.stand&&/hand=1/.test(String(((PROPS.lines||{})[x.ids[0]]||{}).note||""))));
+    if(!G){ const gid=lnNewId_(); lnTouch_({id:gid, tract:t, kind:"sample", pts:[q,q], name:stand.slice(0,60), note:`SAMPLE grid=${gid} stand=${encodeURIComponent(stand)} start=1 made=${made} n=1 hand=1`}, true);
+      a.gid=gid; a.n++; try{ spRender_(); }catch(e){} spAddBar_(); toast(`Point 1 added${stand?" in "+stand:""} — move to the next spot and ✓ again, or ✓ Done`); return; }
+    a.gid=G.gid; }
+  const num=spAddNext_();
+  lnTouch_({id:lnNewId_(), tract:G.tract, kind:"sample", pts:[q,q], name:String(G.stand||"").slice(0,60),
+    note:`SAMPLE grid=${G.gid} stand=${encodeURIComponent(G.stand||"")}`+(G.spacing?` spacing=${(+G.spacing).toFixed(2)}`:"")+(G.edge?` edge=${G.edge}`:"")+` start=${num} made=${made} n=1 hand=1`}, true);
+  a.n++; try{ spRender_(); }catch(e){} spAddBar_(); toast(`Point ${num} added — move to the next spot and ✓ again, or ✓ Done`); }
 function spRender_(){ if(!fmap||!window.L) return;
   try{ const sig=spGrids_().map(G=>G.gid+":"+G.pts.length).join(",")+"|"+(layerVis.sample!==false); if(sig!==_spSigLbl){ _spSigLbl=sig; _lblPts=null; setTimeout(()=>{ try{ csRender_(); }catch(e){} try{ renderLabels(); }catch(e){} },0); } }catch(e){}      /* v475: names move off new points */
   if(!spLayer){ spLayer=L.layerGroup().addTo(fmap); fmap.on("moveend zoomend",()=>{ try{ spRender_(); }catch(e){} }); } spLayer.clearLayers();
@@ -18588,7 +18616,7 @@ function spRender_(){ if(!fmap||!window.L) return;
   const pick=!!((typeof _sp!=="undefined"&&_sp)||(typeof _cnt!=="undefined"&&_cnt));
   spGrids_().forEach(G=>G.pts.forEach(p=>{ if(!vb.contains([p[0],p[1]])) return;
     L.circleMarker([p[0],p[1]],{radius:4,color:"#1c2b1e",weight:1.5,fillColor:"#ffffff",fillOpacity:.9,interactive:!pick,bubblingMouseEvents:false}).on("click",e=>{ if(ftBusy_()){ try{ fmap.fire("click",{latlng:e.latlng}); }catch(x){} setTimeout(()=>{ try{ fmap.closePopup(); }catch(x){} },0); return; } window._ptTapAt=Date.now(); }).addTo(spLayer)      /* v500: the tap stays with the point (the compartment's popup used to replace its popup); while a tool is drawing (Select, Measure…) it goes to the map as a corner */
-      .bindPopup(`<div style="font-family:monospace;font-size:11px;color:#16271a"><b>Sample point ${p[2]}</b>${G.stand?" — "+esc(G.stand):""}<br>${G.spacing?G.spacing.toFixed(1)+" m grid · ":""}${p[0].toFixed(5)}, ${p[1].toFixed(5)}<br><a href="javascript:void(0)" onclick="placeFromRef(${p[0]},${p[1]},'${p[2]}')">Place plot here ›</a>`+(spNurMode_()?`<br><a href="javascript:void(0)" onclick="nurFromPoint_(${p[0]},${p[1]},'${p[2]}','${esc(String(G.gid||""))}')">🌱 Nursery plot here ›</a>`:"")+`<br><a href="javascript:void(0)" onclick="spMoveStart_('${esc(String(G.gid||""))}',${p[2]})">⌖ Move this point to the cross-hair ›</a></div>`);
+      .bindPopup(`<div style="font-family:monospace;font-size:11px;color:#16271a"><b>Sample point ${p[2]}</b>${G.stand?" — "+esc(G.stand):""}<br>${G.spacing?G.spacing.toFixed(1)+" m grid · ":""}${p[0].toFixed(5)}, ${p[1].toFixed(5)}<br><a href="javascript:void(0)" onclick="placeFromRef(${p[0]},${p[1]},'${p[2]}')">Place plot here ›</a>`+(spNurMode_()?`<br><a href="javascript:void(0)" onclick="nurFromPoint_(${p[0]},${p[1]},'${p[2]}','${esc(String(G.gid||""))}')">🌱 Nursery plot here ›</a>`:"")+`<br><a href="javascript:void(0)" onclick="spMoveStart_('${esc(String(G.gid||""))}',${p[2]})">⌖ Move this point to the cross-hair ›</a><br><a href="javascript:void(0)" onclick="spAddStart_('${esc(String(G.gid||""))}')">＋ Add a point to this set at the cross-hair ›</a></div>`);
     if(lbl && z>=17 && nLbl++<400) L.marker([p[0],p[1]],{interactive:false,keyboard:false,icon:L.divIcon({className:"",iconSize:[40,14],iconAnchor:[-5,7],html:`<div style="font:700 11px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000">${p[2]}</div>`})}).addTo(spLayer); })); }
 /* ---- export: shapefile (UTM 17N), GPX (waypoints named by number), CSV ---- */
 function spExport_(gid, fmt, G0){ const G=G0||spGrids_().find(x=>x.gid===gid); if(!G) return; const base=("FRIsample_"+(G.tract||"")+"_"+(G.stand||"")).replace(/[^A-Za-z0-9_-]+/g,"_");      /* v501: G0 = points picked with ☒ Select ([lat,lon,num,stand]) */
@@ -18612,7 +18640,7 @@ function spBar_(){ if(!_sp) return;
   const st=_sp.step; let h="";
   if(st==="pick"){ const gs=spGrids_(propActiveTract_());
     h=head("⊞ Sample points")+`<div style="color:#cfe3d2;line-height:1.45;margin-bottom:8px">A grid of reference points in a compartment, to walk to and put plots on. <b>Tap the compartment</b> on the map — or draw one.</div>`+
-      `<div style="display:flex;gap:6px">`+B("_sp.step='draw';_sp.pts=[];spBar_()","✏ Draw one")+`</div>`+
+      `<div style="display:flex;gap:6px">`+B("_sp.step='draw';_sp.pts=[];spBar_()","✏ Draw one")+B("spAddStart_()","⌖ Add points by hand")+`</div>`+
       (gs.length?`<div style="border-top:1px solid #2a4030;margin:10px 0 4px;padding-top:8px;color:#a9c9b0">Sample points on ${esc(propActiveTract_())}</div>`+gs.map(G=>`<div style="display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px"><span style="flex:1"><b>${esc(G.stand||"—")}</b> · ${G.pts.length} pts${G.spacing?" · "+G.spacing.toFixed(1)+" m":""}${G.edge?" · "+G.edge+" m from edge":""}</span>`+
         `<select onchange="if(this.value){ spExport_('${G.gid}',this.value); this.value=''; }" style="font-size:13px;padding:4px;border-radius:6px;background:#16271a;color:#e8f0e6;border:1px solid #33623a"><option value="">Export…</option><option value="shp">Shapefile</option><option value="gpx">GPX</option><option value="csv">CSV</option></select>`+
         `<button type="button" onclick="spDeleteGrid_('${G.gid}')" title="Delete" style="padding:4px 8px;border-radius:6px;border:1px solid #7a2f2f;background:#3a1212;color:#ffb4a9">🗑</button></div>`).join(""):""); }
