@@ -1453,7 +1453,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-11-30 · v527";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-02 · v530";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -1461,7 +1461,7 @@ const SPECIES = [
   ["Pw","Pw White Pine"],["Pr","Pr Red Pine"],["Pj","Pj Jack Pine"],["Ps","Ps Scots Pine"],["Pa","Pa Austrian Pine"],
   ["Sw","Sw White Spruce"],["Sb","Sb Black Spruce"],["Sn","Sn Norway Spruce"],["Bf","Bf Balsam Fir"],
   ["He","He E. Hemlock"],["Ce","Ce White Cedar"],["La","La European Larch"],["Ta","Ta Tamarack"],
-  ["Mh","Mh Sugar Maple"],["Mr","Mr Red Maple"],["Ms","Ms Silver Maple"],["Mn","Mn Manitoba Maple"],
+  ["Mh","Mh Sugar Maple"],["Mr","Mr Red Maple"],["Ms","Ms Silver Maple"],["Mm","Mm Manitoba Maple"],["Mn","Mn Norway Maple"],
   ["By","By Yellow Birch"],["Bw","Bw White Birch"],["Be","Be Am. Beech"],["Bd","Bd Basswood"],
   ["Or","Or Red Oak"],["Ow","Ow White Oak"],["Ob","Ob Bur Oak"],
   ["Aw","Aw White Ash"],["Ab","Ab Black Ash"],["Ag","Ag Green Ash"],
@@ -1575,7 +1575,7 @@ function sppPickerOpen_(ev){
   } else {
     try{ sppUseFor_(); }catch(e){}      // v446
     const noHab = el.dataset.noHab==="1";
-    const opts=SPECIES.filter(([c])=>c!=="" && !(noHab && HABITAT_TOP.indexOf(c)>=0)).map(([c,l])=>({code:c,name:l.slice(c.length+1)})).concat(customTree.map(o=>({code:o.code,name:o.name})));
+    const opts=SPECIES.filter(([c])=>c!=="" && !(noHab && HABITAT_TOP.indexOf(c)>=0)).map(([c,l])=>({code:c,name:l.slice(c.length+1)})).concat(customTree.filter(o=>!SPECIES.some(([c])=>c===o.code)).map(o=>({code:o.code,name:o.name})));      /* v530: a custom Mm now in the list itself */
     const used=opts.filter(o=>(speciesUse[o.code]||0)>0).sort((a,b)=>(speciesUse[b.code]-speciesUse[a.code]));
     const rest=opts.filter(o=>!(speciesUse[o.code]||0)).sort((a,b)=>a.code.toLowerCase().localeCompare(b.code.toLowerCase()));
     _sppItems=(noHab?used.concat(rest):pinHabitat_(used.concat(rest))).map(o=>({code:o.code,name:o.name,val:o.code}));
@@ -1668,9 +1668,17 @@ const PKEY="fi_plots";
    never be saved over the full one. */
 const PLOT_LS_BUDGET=1500000;
 const PLOT_DB="fi_plotsdb", PLOT_STORE="plots", PLOT_KEY="saved", PLOT_GEN_KEY="gen";
+/* v530 — species codes (Chris, 2026-12-02: "please ensure Mn is Norway maple and Mm is Manitoba maple in the species codes").
+   Until v529 the list offered only "Mn Manitoba Maple", so every Mn recorded so far is Manitoba maple. A plot (or draft, or
+   backup) made before v530 has no _spv: its Mn becomes Mm here, once; plots made from now on carry _spv=2 and keep Mn as Norway.
+   The Sheet does the same for its rows and for plots from phones not yet updated. */
+const SPV_RE_=/^(T\d+SP|ADRGNSP\d+|EARGNSP\d+|HTSPP)$/;
+function spvFix_(d){ if(!d||typeof d!=="object"||+d._spv>=2) return 0; let n=0; Object.keys(d).forEach(k=>{ if(SPV_RE_.test(k)&&String(d[k]).trim()==="Mn"){ d[k]="Mm"; n++; } }); d._spv=2; return n; }
+function spvFixAll_(a){ let n=0; (Array.isArray(a)?a:[]).forEach(p=>{ n+=spvFix_(p); }); return n; }
 let saved=[], _plotGen=0, _plotsInIdb=false, _idbAtN=0, _plotsLoading=false, _persistWanted=false, _pdbReadFailed=false, _startIds=new Set();
 if(STORE){ try{ _plotsInIdb=STORE.getItem("fi_plots_idb")==="1"; _plotGen=parseInt(STORE.getItem("fi_plotgen")||"0",10)||0; }catch(e){} }
 if(STORE && !_plotsInIdb){ try{ const raw=STORE.getItem(PKEY); if(raw) saved=JSON.parse(raw)||[]; }catch(e){ saved=[]; } }
+try{ const had=saved.some(p=>p&&typeof p==="object"&&!(+p._spv>=2)); spvFixAll_(saved); if(had&&STORE&&!_plotsInIdb) STORE.setItem(PKEY,JSON.stringify(saved)); }catch(e){}      /* v530: once, for plots made before v530 */
 saved.forEach(p=>{ const id=String((p&&p._id)||""); if(id) _startIds.add(id); });
 try{ if(window.indexedDB){ _plotsLoading=true; plotsLoad_(0); } }catch(e){ _plotsLoading=false; }
 const connected = SCRIPT_URL && !SCRIPT_URL.startsWith("PASTE_");
@@ -2028,7 +2036,7 @@ function suggestCode(name){ const w=String(name||"").trim().split(/\s+/).filter(
   let c = w.length>=2 ? (w[0][0]+w[1][0].toLowerCase()) : w[0].slice(0,2);
   return c.charAt(0).toUpperCase()+c.slice(1).toLowerCase(); }
 function normTree(o){ return (o&&typeof o==="object") ? {code:String(o.code||suggestCode(o.name)), name:String(o.name||"")} : {code:suggestCode(o), name:String(o)}; }
-customTree = customTree.map(normTree).filter(o=>o.name);
+customTree = customTree.map(normTree).filter(o=>o.name && !SPECIES.some(([c])=>c===o.code));      /* v530: a custom code now in the list itself (Mm) is not repeated */
 // map a species value that might be a legacy name back to its code (keeps old saved plots displaying right)
 function codeFor(v){ v=String(v||""); if(!v) return "";
   if(SPECIES.some(([c])=>c===v) || customTree.some(o=>o.code===v)) return v;
@@ -2165,7 +2173,7 @@ function fetchSpecies(then){
   const sc=document.createElement("script");
   const cleanup=()=>{ try{ delete window[cb]; }catch(e){ window[cb]=undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); };
   window[cb]=resp=>{ try{
-      ((resp&&resp.tree)||[]).forEach(it=>{ const o=normTree(it); if(o.name && !customTree.some(x=>x.code.toLowerCase()===o.code.toLowerCase())) customTree.push(o); });
+      ((resp&&resp.tree)||[]).forEach(it=>{ const o=normTree(it); if(o.name && !SPECIES.some(([c])=>c===o.code) && !customTree.some(x=>x.code.toLowerCase()===o.code.toLowerCase())) customTree.push(o); });
       ((resp&&resp.shrub)||[]).forEach(n=>{ if(n && !customShrub.some(x=>String(x).toLowerCase()===String(n).toLowerCase())) customShrub.push(String(n)); });
       let gChanged=false;
       ((resp&&resp.ground)||[]).forEach(n=>{ n=String(n||""); if(n && ![...GROUND_SPECIES,...customGround].some(x=>x.toLowerCase()===n.toLowerCase())){ customGround.push(n); gChanged=true; } });
@@ -2788,7 +2796,7 @@ const SIMPLE=["STANDID","PLOTNUM","DATE","HT","FLAG","ACCESS","HARVEST","RENEWAL
    "TEXTURE","MOISTURE","DEPTH","TOPOGRAPHY","ROCKINESS","STBNDRY","STICNEST","DSV","EUROBUCK","GARLMUST",
    "MANIMAPL","INVAQUAN","POISIVY","PESTS","PESTQUAN","DISEASE","DISEQUAN","RPD","TRACT"];
 function collect(){
-  const d={};
+  const d={_spv:2};      /* v530: Mn = Norway maple */
   const spv=v=>v===ADD_SENTINEL?"":v;
   SIMPLE.forEach(k=>{ d[k]=($(k)?$(k).value:"")||""; });
   d.DATE=dateForExport(d.DATE);
@@ -4277,7 +4285,7 @@ function plotsLoaded_(r){
   let back=[], took=false;
   if(r && r.ok && r.plots && (_plotsInIdb || r.gen>_plotGen)){
     const have=new Set(r.plots.map(idOf).filter(Boolean));
-    saved=r.plots.concat(gap.filter(p=>!idOf(p) || !have.has(idOf(p))));
+    saved=r.plots.concat(gap.filter(p=>!idOf(p) || !have.has(idOf(p)))); try{ if(spvFixAll_(saved)) _persistWanted=true; }catch(e){}      /* v530 */
     took=r.plots.length>0;
   } else if(r && r.ok && r.plots && r.plots.length){
     const have=new Set(saved.map(idOf).filter(Boolean));
@@ -6877,7 +6885,7 @@ function checkDraft(){ if(!STORE) return; let draft;
   $("draftInfo").textContent=`You left a plot unsaved${when?` from ${when}`:""}${editing}. Resume where you left off, or discard it.`;
   $("draftRestore").style.display="flex";
 }
-function resumeDraft(){ let draft; try{ draft=JSON.parse(STORE.getItem(DRAFTKEY)); }catch(e){}
+function resumeDraft(){ let draft; try{ draft=JSON.parse(STORE.getItem(DRAFTKEY)); }catch(e){} try{ if(draft&&draft.data) spvFix_(draft.data); }catch(e){}
   if(draft && draft.data){ loadPlot(draft.data);
     if(typeof draft.editingIndex==="number" && saved[draft.editingIndex]){ editingIndex=draft.editingIndex; setEditMode(true); } else editingIndex=null;
     updateTally(); toast("Unsaved plot restored"); }
@@ -7018,7 +7026,7 @@ function importBackup(file){
     incPlots.forEach(p=>{ if(!p) return; const idx=p._id?merged.findIndex(q=>q._id===p._id):-1; if(idx>=0) merged[idx]=p; else merged.push(p); });
     if(STORE){
       if(_plotsLoading){ toast("Opening this phone's plots — try the restore again in a moment",true); return; }
-      saved=merged; persist();                    // v454: through persist, so a list too big for the ordinary store goes to the larger one
+      spvFixAll_(merged); saved=merged; persist();                    // v454: through persist, so a list too big for the ordinary store goes to the larger one
       ["fi_tracts","fi_cstands","fi_cshrub","fi_pendspp","fi_pests","fi_disease","fi_harv","fi_renew","fi_tend","fi_sar","fi_invasp","fi_nest"].forEach(k=>{
         if(store[k]!==undefined){ const out=safeArr(STORE.getItem(k)); safeArr(store[k]).forEach(v=>{ if(!out.some(x=>String(x).toLowerCase()===String(v).toLowerCase())) out.push(v); }); STORE.setItem(k,JSON.stringify(out)); }
       });
@@ -7034,7 +7042,7 @@ function importBackup(file){
       toast("Restored — reloading…");
       const reload=()=>setTimeout(()=>location.reload(),300);
       try{ plotBackupNow_(saved).then(reload, reload); }catch(e){ reload(); }
-    } else { saved=merged; renderSaved(); toast(`Restored ${merged.length} plots (not saved — storage unavailable)`,true); }
+    } else { spvFixAll_(merged); saved=merged; renderSaved(); toast(`Restored ${merged.length} plots (not saved — storage unavailable)`,true); }
   }).catch(()=>toast("Couldn't read that file",true));
 }
 
@@ -7059,8 +7067,8 @@ function structBucket_(sp){
 }
 /* Selectable species with no Bonnor & Magnussen set of their own — mapped to the nearest
    congener that does have one, so the app and the Sheet agree. Sb/Ow/Cc are placeholders:
-   replace with true coefficients when the Petawawa workbook is to hand. Mn is the app's
-   dropdown code for Manitoba maple; the authoritative Ontario code is Mm. */
+   replace with true coefficients when the Petawawa workbook is to hand. v530: Mn is Norway maple and Mm Manitoba maple
+   (Chris, 2026-12-02); Norway maple takes the maple set (Mh/Mm/Mr share one). */
 const PETT_ALIAS={"Sb":"Sw","Ow":"Or","Cc":"Cb","Mn":"Mm"};
 const M3_TO_CORDS=1/5.929;
 function pettCoef(sp){ if(PETT[sp]) return PETT[sp]; if(!sp||structBucket_(sp)) return null;
@@ -8057,7 +8065,7 @@ function dlCheckMail_(){
   document.body.appendChild(sc);
 }
 function dlPick_(i){
-  const it=_dlItems[i]; if(!it) return;
+  const it=_dlItems[i]; if(!it) return; if(_dlBusy){ toast("Still loading "+_dlBusy+"…"); return; }      /* v528: a second tap loaded the file twice — a second chooser came up after the first was done */
   _dlBusy=it.name; dlRender_();
   const cb="__dg"+Date.now(), sep=SCRIPT_URL.includes("?")?"&":"?", sc=document.createElement("script");
   const clean=()=>{ try{ delete window[cb]; }catch(e){} if(sc.parentNode) sc.parentNode.removeChild(sc); };
@@ -12337,6 +12345,8 @@ function fpGeomParts_(g){ const o={pts:[],lines:[],polys:[]}; if(!g||!g.coordina
 function featPick_(feats, opts){
   opts=opts||{};
   if(!feats||(feats.length<2&&opts.kind!=="copy")||!feats.length||typeof fmap==="undefined"||!fmap||globalThis.__FP_OFF) return Promise.resolve(feats?feats.map(x=>x.f||x):[]);      /* __FP_OFF: the automated tests of the older load paths bring everything in */
+  const sig=String(opts.name||"")+"|"+feats.length;      /* v528: the same file read twice in a row (a second tap) is not asked about twice */
+  if(_fp&&_fp.sig===sig&&Date.now()-(_fp.t0||0)<120000){ toast("Already choosing from "+(opts.name||"that file")+" — the bar at the bottom"); return Promise.resolve(null); }
   return new Promise(res=>{
     featPickEnd_(true);
     const lyr=L.layerGroup().addTo(fmap), b=[];
@@ -12347,7 +12357,7 @@ function featPick_(feats, opts){
       let s=1/0,w=1/0,n=-1/0,ea=-1/0; [].concat(...pr.polys.map(p=>p[0]),...pr.lines,pr.pts).forEach(q=>{ s=Math.min(s,q[0]); n=Math.max(n,q[0]); w=Math.min(w,q[1]); ea=Math.max(ea,q[1]); });
       e.bb=[s,w,n,ea]; e.area=(n-s)*(ea-w); return e; });
     const big=feats.length>FP_BIG; E.forEach(e=>{ e.sel=!big && !e.have; });
-    _fp={E,lyr,res,opts,name:String(opts.name||"the file"),big};
+    _fp={E,lyr,res,opts,name:String(opts.name||"the file"),big,sig,t0:Date.now()};
     if(opts.kind==="ref"||opts.kind==="copy"){ _fp.types={pt:E.some(e=>e.parts.pts.length),ln:E.some(e=>e.parts.lines.length),pg:E.some(e=>e.parts.polys.length)}; const d0=opts.kind==="copy"?"":"ref"; _fp.dest={pt:d0,ln:d0,pg:d0}; }      /* v487 */
     E.forEach(fpStyle_);
     try{ closeLayersMenu(); }catch(e){} try{ closeInfoSheet_(); }catch(e){} try{ closeDataSheet_(); }catch(e){}
@@ -12373,10 +12383,18 @@ function fpHit_(ll){ if(!_fp) return null; const P=fmap.latLngToContainerPoint(l
 function featPickTap_(ll){ if(!_fp) return false; const e=fpHit_(ll);
   if(e){ e.sel=!e.sel; fpStyle_(e); fpBar_(); toast((e.sel?"✓ ":"✕ ")+e.label+(e.have&&e.sel?" — the Sheet already has this one":""),false); }
   return true; }
-function fpSetAll_(v){ if(!_fp) return; _fp.E.forEach(e=>{ e.sel=v; fpStyle_(e); }); fpBar_(); }
+function fpSetAll_(v){ if(!_fp) return; const was=_fp.E.filter(e=>e.sel).length; _fp.E.forEach(e=>{ e.sel=v; fpStyle_(e); }); fpBar_();
+  const n=_fp.E.length;      /* v528: say what happened — when all were chosen already nothing on the map changes (Chris, 2026-12-02) */
+  if(v){ toast(was===n?`All ${n} were already chosen (orange) — ✓ Bring in ${n} to finish`:`All ${n} chosen (orange) — ✓ Bring in ${n} to finish`); fpPulse_(); fpFitChosen_(); }
+  else toast(was?`None chosen — tap features, or ▣ All in view`:`None were chosen`); }
+function fpPulse_(){ if(!_fp) return; const E=_fp.E.filter(e=>e.sel); E.forEach(e=>e.lyrs.forEach(l=>{ try{ if(l instanceof L.CircleMarker) l.setRadius(9); else l.setStyle({weight:7}); }catch(_){} }));
+  setTimeout(()=>{ E.forEach(e=>{ e.lyrs.forEach(l=>{ try{ if(l instanceof L.CircleMarker) l.setRadius(5); }catch(_){} }); try{ fpStyle_(e); }catch(_){} }); },700); }
+function fpFitChosen_(){ try{ if(!_fp) return; const E=_fp.E.filter(e=>e.sel&&e.bb); if(!E.length) return; let a=90,b=180,c=-90,d=-180; E.forEach(e=>{ a=Math.min(a,e.bb[0]); b=Math.min(b,e.bb[1]); c=Math.max(c,e.bb[2]); d=Math.max(d,e.bb[3]); });
+  const B=L.latLngBounds([[a,b],[c,d]]); if(!fmap.getBounds().contains(B)) fmap.fitBounds(B,{paddingTopLeft:[30,70],paddingBottomRight:[30,Math.min(380,(($("fpBar")||{}).offsetHeight||300)+30)],maxZoom:18,animate:false}); }catch(e){} }
 function fpInView_(){ if(!_fp) return; const bb=fmap.getBounds(); let n=0;
   _fp.E.forEach(e=>{ const c=L.latLngBounds([[e.bb[0],e.bb[1]],[e.bb[2],e.bb[3]]]); if(bb.intersects(c) && !e.sel && !e.have){ e.sel=true; fpStyle_(e); n++; } });
-  fpBar_(); toast(n?"Added "+n+" in view":"Nothing new in view"+(_fp.E.some(e=>e.have)?" (ones the Sheet already has are left for you to tap)":"")); }
+  fpBar_(); if(n) fpPulse_(); const tot=_fp.E.filter(e=>e.sel).length;
+  toast(n?"Added "+n+" in view — "+tot+" chosen; ✓ Bring in "+tot+" to finish":(tot&&_fp.E.filter(e=>!e.sel&&!e.have).length===0?"All "+tot+" are already chosen (orange) — ✓ Bring in "+tot+" to finish":"Nothing new in view")+(!n&&_fp.E.some(e=>e.have&&!e.sel)?" (ones the Sheet already has are left for you to tap)":"")); }
 /* ============ v490 — chosen polygons far from the rest ============
    Chris (2026-11-23): picking one property's compartments from a client file of many properties brought in 13, three
    of them 8 km and 57 km away; the outline was made round all of them and the property's label sat between, 20 km off.
@@ -12416,7 +12434,7 @@ function fpBar_(){ if(!_fp){ fpBarRemove_(); return; }
   let bar=$("fpBar")||_fpBarEl; if(!bar){ bar=document.createElement("div"); bar.id="fpBar"; document.body.appendChild(bar); } _fpBarEl=bar; document.body.classList.add("bar-open");      /* the bar has the bottom of the screen */
   bar.style.cssText="position:fixed;left:8px;right:8px;bottom:10px;z-index:5450;background:rgba(16,36,15,.96);border:1px solid #ff9800;border-radius:12px;padding:8px;color:#eafae8;font:13px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.5)";
   const n=_fp.E.filter(e=>e.sel).length, have=_fp.E.filter(e=>e.have).length, B=(fn,label,cls,dis)=>`<button type="button" class="btn ${cls||"ghost"}" ${dis?"disabled":""} style="flex:1;min-width:0;padding:8px 4px;font-size:13px" onclick="${fn}">${label}</button>`;
-  bar.innerHTML=`<div style="margin-bottom:6px">☑ <b>Choose what to bring in</b> · ${esc(_fp.name)}<div style="color:#bfe3c4;margin-top:3px;line-height:1.4"><b>${n} of ${_fp.E.length}</b> chosen. Tap a feature to take it (orange) or leave it (grey).${have?` <span style="color:#a9c4ff">${have} ${_fp.dest?"already on the property's map points or lines":"the Sheet already has"} (blue) — left out unless you tap them.</span>`:""}</div></div>`+fpDestRow_()+
+  bar.innerHTML=`<div style="margin-bottom:6px">☑ <b>Choose what to bring in</b> · ${esc(_fp.name)}<div style="color:#bfe3c4;margin-top:3px;line-height:1.4"><b>${n} of ${_fp.E.length}</b> chosen. Tap a feature to take it (orange) or leave it (grey). <span style="color:#ffcc80">Shown only to choose from — nothing is brought in until ✓ Bring in.</span>${have?` <span style="color:#a9c4ff">${have} ${_fp.dest?"already on the property's map points or lines":"the Sheet already has"} (blue) — left out unless you tap them.</span>`:""}</div></div>`+fpDestRow_()+
     `<div style="display:flex;gap:6px;margin-bottom:6px">`+B("fpInView_()","▣ All in view")+B("fpSetAll_(true)","All")+B("fpSetAll_(false)","None")+B("fpList_()","☰ List")+`</div>`+
     `<div style="display:flex;gap:6px">`+B("featPickEnd_()","Cancel")+B("fpDone_()",n?`✓ Bring in ${n}`:"✓ Bring in","submit",!n)+`</div>`; }
 function fpBarRemove_(){ const b=$("fpBar")||_fpBarEl; _fpBarEl=null; try{ if(b&&b.parentNode){ b.parentNode.removeChild(b); document.body.classList.remove("bar-open"); } }catch(e){} }
@@ -12425,7 +12443,8 @@ function featPickEnd_(quiet){ if(!_fp){ fpBarRemove_(); return; } const r=_fp.re
 function fpDone_(){ if(!_fp) return; const chosen=_fp.E.filter(e=>e.sel).map(e=>e.f); if(!chosen.length){ toast("Choose at least one",true); return; }
   if(fpFarNeeded_()){ const far=fpFar_(_fp.E.filter(e=>e.sel)); if(far.length){ _fp.far=far; fpFarBar_(); return; } }      /* v490: far from the rest — ask first */
   if(_fp.dest){ const miss=fpDestMissing_(chosen); if(miss){ toast("Choose what the "+miss+" become ("+miss[0].toUpperCase()+miss.slice(1)+" →)",true); return; } chosen.dest=Object.assign({},_fp.dest); }      /* v487 */
-  const r=_fp.res; _fp.res=null; featPickEnd_(true); r(chosen); }
+  const r=_fp.res; _fp.res=null; featPickEnd_(true); try{ closeInfoSheet_(); }catch(e){}
+  toast("✓ Bringing in "+chosen.length+"…"); r(chosen); }
 /* the list: search by any name or value, take or leave what is shown */
 function fpList_(q){ if(!_fp) return; q=String(q==null?(_fp.q||""):q); _fp.q=q; const k=q.trim().toLowerCase();
   const match=e=>!k || e.label.toLowerCase().indexOf(k)>=0 || Object.values((e.f&&e.f.properties)||{}).some(v=>v!=null&&String(v).toLowerCase().indexOf(k)>=0);
@@ -14777,13 +14796,13 @@ function mmSetPage_(k){ MM_PAGE=MM_PAGES[k]?k:"letter"; const p=MM_PAGES[MM_PAGE
   MM_TB={x:110, y:MM_H-630, w:MM_W-220, h:520}; MM_FRAME={x:110, y:110, w:MM_W-220, h:MM_TB.y-20-110}; }
 const MM_SCALES=[500,750,1000,1500,2000,2500,3000,4000,5000,6000,7500,10000,12500,15000,20000,25000,30000,40000,50000,75000,100000];
 const MM_DEF={
-  4:{title:"Map 4  Property Map and Surrounding Area", pad:2.4, aerial:false, layers:{woodland:1,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:0,towns:1}, hatch:"auto", plots:false},
-  6:{title:"Map 6  Detailed Property Map",              pad:1.25, aerial:true,  layers:{woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:1,towns:1}, hatch:"none", plots:false},
+  4:{title:"Map 4  Property Map and Surrounding Area", pad:2.4, aerial:false, layers:{boundary:1,comps:1,complabels:1,woodland:1,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:0,towns:1}, hatch:"auto", plots:false},
+  6:{title:"Map 6  Detailed Property Map",              pad:1.25, aerial:true,  layers:{boundary:1,comps:1,complabels:1,woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:1,towns:1}, hatch:"none", plots:false},
   /* v396: the plan's schedule on the map — plain ground, compartments coloured by what is planned first in the window */
-  7:{title:"Map 7  Planned Activities",                 pad:1.25, aerial:false, layers:{woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:0,building:1,contour:0}, hatch:"none", plots:false, acts:true},
+  7:{title:"Map 7  Planned Activities",                 pad:1.25, aerial:false, layers:{boundary:1,comps:1,complabels:1,woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:0,building:1,contour:0}, hatch:"none", plots:false, acts:true},
   /* v457: a map of what you choose (Chris, 2026-11-05: "I would like the app to be able to be used to generate maps to show
      certain features that I can select") — your title, aerial photo or plain ground, every layer a choice, plots on by default. */
-  8:{title:"Property Map",                              pad:1.25, aerial:true,  layers:{woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:0,towns:1}, hatch:"none", plots:true}
+  8:{title:"Property Map",                              pad:1.25, aerial:true,  layers:{boundary:1,comps:1,complabels:1,woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:0,towns:1}, hatch:"none", plots:true}
 };
 function mmName_(kind){ return kind===8 ? "Custom map" : "Map "+kind; }
 /* v457: plot symbols on every map — size (printed diameter), colour, numbers, and which compartments.
@@ -15048,6 +15067,11 @@ async function mmInsetGather_(tract, ext, notes, o){
   await Promise.all(want.map(async L_=>{ try{ const f=await lioFetchLayer_(L_,bbox); out.layers[L_.k]={type:"FeatureCollection",features:(f.features||[]).map(x=>({type:"Feature",properties:{},geometry:x.geometry}))}; }
     catch(e){ notes.push("Locator inset: "+L_.label.toLowerCase()+" could not be fetched"); } }));
   if(IL.roads&&(!o||o.insetNames!=="none")){ try{ const r=await rnRoads_(tract,bbox,[]); out.names=r.map(x=>({name:x.name,lines:x.lines})); }catch(e){} }
+  /* v529: the main roads by rank (StatCan ranks 1–3: highways, main and secondary roads) — in a town the key map was a black mesh of
+     every street (Chris, 2026-12-02, Enbridge – Don Valley: "improve the inset map … it is not very user friendly"). The provincial
+     roads are drawn faint underneath; these on top, by weight. */
+  if(IL.roads){ out.major=[]; await Promise.all([0,1,2].map(async k=>{ try{ (await rnLayer_(k,bbox)).forEach(f=>{ const g=mmGeomParts_(f.geometry); const nm=rnName_(f.properties||{});
+      g.lines.forEach(l=>out.major.push({rank:k+1, name:nm, line:l.map(q=>[+q[0].toFixed(5),+q[1].toFixed(5)])})); }); }catch(e){} })); if(!out.major.length) delete out.major; }
   return out;
 }
 /* The corner the property is not in (top-right first).
@@ -15118,6 +15142,7 @@ const MM_INSET_NAMES={auto:{fs:13,max:12}, more:{fs:11,max:18}, fewer:{fs:15,max
 function rnShort_(name){ const ab={ROAD:"Rd",BOULEVARD:"Blvd",AVENUE:"Ave",STREET:"St",DRIVE:"Dr",CRESCENT:"Cres",COURT:"Crt",CONCESSION:"Conc",SIDEROAD:"Sdrd","SIDE ROAD":"Sdrd",HIGHWAY:"Hwy",TRAIL:"Trl",LANE:"Lane",LINE:"Line",PARKWAY:"Pkwy",PLACE:"Pl",CIRCLE:"Cir",TERRACE:"Terr",EXPRESSWAY:"Expy",REGIONAL:"Reg.",COUNTY:"County"};
   const words=String(name||"").trim().split(/\s+/); return words.map((w,i)=>{ const U=w.toUpperCase(); if(ab[U]&&i>0) return ab[U]; if(/^\d/.test(w)||/^(NE|NW|SE|SW|N|S|E|W)$/.test(U)) return U; if(/^(HWY|RR|CR)$/.test(U)) return U; return (U.charAt(0)+U.slice(1).toLowerCase()).replace(/(['-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/^(Mc|Mac)([a-z])/,(m,a,b)=>a+b.toUpperCase()); }).join(" "); }
 function mmInsetDraw_(ctx, I, B, V, aerial, o){
+  let ringI_=null, majN_=null;      /* v529 */
   const F="Arial, Helvetica, sans-serif", bb=I.bbox, lat=(bb[1]+bb[3])/2, cos=Math.cos(lat*Math.PI/180), inchM=0.0254/MM_DPI, EARTH=40075016.686;
   const upp=MM_INSET.scale*inchM/(EARTH*cos), c=mmMerc_(lat,(bb[0]+bb[2])/2), cx=B.x+B.w/2, cy=B.y+B.h/2;
   const toPx=(la,lo)=>{ const m=mmMerc_(la,lo); return [cx+(m[0]-c[0])/upp, cy+(m[1]-c[1])/upp]; };
@@ -15132,30 +15157,41 @@ function mmInsetDraw_(ctx, I, B, V, aerial, o){
   (L.lots&&L.lots.features||[]).forEach(f=>{ const g=mmGeomParts_(f.geometry); g.polys.forEach(r=>{ path(r); ctx.strokeStyle="#9a9a9a"; ctx.lineWidth=1; mmDash_(ctx,[3,4]); ctx.stroke(); mmDash_(ctx,[]); }); });
   (L.water&&L.water.features||[]).forEach(f=>{ const g=mmGeomParts_(f.geometry); g.lines.forEach(l=>{ line(l); ctx.strokeStyle=MM_COL.water; ctx.lineWidth=1.2; ctx.stroke(); }); });
   (L.waterbody&&L.waterbody.features||[]).forEach(f=>{ const g=mmGeomParts_(f.geometry); g.polys.forEach(r=>{ path(r); ctx.fillStyle=MM_COL.openwater; ctx.fill("evenodd"); }); });
-  (L.roads&&L.roads.features||[]).forEach(f=>{ const g=mmGeomParts_(f.geometry); g.lines.forEach(l=>{ line(l); ctx.strokeStyle="#333"; ctx.lineWidth=1.6; ctx.stroke(); }); });
+  const MJ=Array.isArray(I.major)&&I.major.length?I.major:null;
+  { /* v529: how busy the streets are here — in a town every street at full weight hid everything else */
+    let len=0; (L.roads&&L.roads.features||[]).forEach(f=>mmGeomParts_(f.geometry).lines.forEach(l=>{ for(let i=1;i<l.length;i++){ const a=toPx(l[i-1][0],l[i-1][1]), b=toPx(l[i][0],l[i][1]); len+=Math.hypot(b[0]-a[0],b[1]-a[1]); } }));
+    const dense=len/(B.w*B.h)>0.025, faint=MJ||dense;
+    (L.roads&&L.roads.features||[]).forEach(f=>{ const g=mmGeomParts_(f.geometry); g.lines.forEach(l=>{ line(l); ctx.strokeStyle=faint?(dense?"#c4c4c4":"#9a9a9a"):"#333"; ctx.lineWidth=faint?(dense?0.7:1):1.6; ctx.stroke(); }); });
+    if(MJ) [3,2,1].forEach(rk=>MJ.filter(m=>m.rank===rk).forEach(m=>{ line(m.line); ctx.lineCap="round"; ctx.strokeStyle="#fff"; ctx.lineWidth=rk===1?6:rk===2?4.5:3.4; ctx.stroke(); ctx.strokeStyle=rk===1?"#b8860b":"#333"; ctx.lineWidth=rk===1?3.6:rk===2?2.4:1.6; ctx.stroke(); }));
+    majN_=MJ?new Set(MJ.filter(m=>m.name).map(m=>m.name)):null; }
   const insetTowns=[]; (L.towns&&L.towns.features||[]).forEach(f=>{ const g=mmGeomParts_(f.geometry); g.pts.forEach(q=>{ const p=toPx(q[0],q[1]); if(p[0]<B.x||p[0]>B.x+B.w||p[1]<B.y||p[1]>B.y+B.h) return; ctx.beginPath(); ctx.arc(p[0],p[1],5,0,Math.PI*2); ctx.fillStyle="#fff"; ctx.fill(); ctx.lineWidth=2; ctx.strokeStyle="#111"; ctx.stroke(); ctx.beginPath(); ctx.arc(p[0],p[1],2,0,Math.PI*2); ctx.fillStyle="#111"; ctx.fill(); insetTowns.push({p,name:String((f.properties||{}).NAME||"")}); }); });
   /* the main map's extent, then the property: red outline, or a red dot when it would be under 12 px */
-  const fb=V.bbox(); if(IL.extent!==0&&IL.extent!==false){ const a=toPx(fb[3],fb[0]), b=toPx(fb[1],fb[2]); ctx.strokeStyle="#555"; ctx.lineWidth=1.5; mmDash_(ctx,[5,4]); ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]); mmDash_(ctx,[]); }
+  const fb=V.bbox(); if(IL.extent!==0&&IL.extent!==false){ const a=toPx(fb[3],fb[0]), b=toPx(fb[1],fb[2]); if(Math.max(b[0]-a[0],b[1]-a[1])>=18){ ctx.strokeStyle="#fff"; ctx.lineWidth=4; ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]); ctx.strokeStyle="#333"; ctx.lineWidth=1.8; mmDash_(ctx,[5,4]); ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]); mmDash_(ctx,[]); } }      /* v529: a box smaller than the ring says nothing more */
   { const rings=(I.outline&&I.outline.length)?I.outline:(I.comps||[]);      // v401: the outline, else every compartment
     if(rings.length){ let x0=1/0,x1=-1/0,y0=1/0,y1=-1/0; rings.forEach(r=>r.forEach(q=>{ const p=toPx(q[0],q[1]); x0=Math.min(x0,p[0]); x1=Math.max(x1,p[0]); y0=Math.min(y0,p[1]); y1=Math.max(y1,p[1]); }));
-      if(Math.max(x1-x0,y1-y0)<12){ ctx.beginPath(); ctx.arc((x0+x1)/2,(y0+y1)/2,7,0,Math.PI*2); ctx.fillStyle=MM_COL.boundary; ctx.fill(); }
-      else rings.forEach(r=>{ path([r]); ctx.fillStyle="rgba(232,20,28,.35)"; ctx.fill(); ctx.strokeStyle=MM_COL.boundary; ctx.lineWidth=I.outline?3:2; ctx.stroke(); }); } }
+      const mx=(x0+x1)/2, my=(y0+y1)/2;
+      if(Math.max(x1-x0,y1-y0)<12){ ctx.beginPath(); ctx.arc(mx,my,8,0,Math.PI*2); ctx.fillStyle=MM_COL.boundary; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle="#fff"; ctx.stroke(); }
+      else rings.forEach(r=>{ path([r]); ctx.fillStyle="rgba(232,20,28,.35)"; ctx.fill(); ctx.strokeStyle=MM_COL.boundary; ctx.lineWidth=I.outline?3:2; ctx.stroke(); });
+      /* v529: a red ring round the property so it is found at a glance, even among streets */
+      const rr=Math.max(22, Math.max(x1-x0,y1-y0)/2+12); ctx.beginPath(); ctx.arc(mx,my,rr,0,Math.PI*2); ctx.strokeStyle="#fff"; ctx.lineWidth=8; ctx.stroke(); ctx.strokeStyle=MM_COL.boundary; ctx.lineWidth=4; ctx.stroke(); ringI_={x:mx,y:my,r:rr}; } }
   /* v415: the road names — nearest the property first, short forms, as many as fit */
   const NM=MM_INSET_NAMES[(o&&o.insetNames)||"auto"]||MM_INSET_NAMES.auto;
   const boxes=[], free=b=>b.x>B.x+2&&b.y>B.y+2&&b.x+b.w<B.x+B.w-2&&b.y+b.h<B.y+B.h-30&&!boxes.some(a=>b.x<a.x+a.w&&b.x+b.w>a.x&&b.y<a.y+a.h&&b.y+b.h>a.y);
   let pc=[cx,cy];
   { const rings=(I.outline&&I.outline.length)?I.outline:(I.comps||[]); if(rings.length){ let x0=1/0,x1=-1/0,y0=1/0,y1=-1/0; rings.forEach(r=>r.forEach(q=>{ const p=toPx(q[0],q[1]); x0=Math.min(x0,p[0]); x1=Math.max(x1,p[0]); y0=Math.min(y0,p[1]); y1=Math.max(y1,p[1]); }));
       pc=[(x0+x1)/2,(y0+y1)/2]; boxes.push({x:Math.min(x0,pc[0]-8)-3,y:Math.min(y0,pc[1]-8)-3,w:Math.max(x1-x0,16)+6,h:Math.max(y1-y0,16)+6}); } }      // the property itself stays clear
+  if(ringI_){ const R_=ringI_; boxes.push({x:R_.x-R_.r-4,y:R_.y-R_.r-4,w:2*R_.r+8,h:2*R_.r+8}); }      /* v529: and its red ring */
   insetTowns.forEach(t=>boxes.push({x:t.p[0]-7,y:t.p[1]-7,w:14,h:14}));
   insetTowns.forEach(t=>{ if(!t.name) return; ctx.font="bold 14px "+F; ctx.textAlign="center"; ctx.textBaseline="middle"; const w=ctx.measureText(t.name).width+6, h=18;
     for(const v of [[10+w/2,0],[-10-w/2,0],[0,-14],[0,14]]){ const b={x:t.p[0]+v[0]-w/2,y:t.p[1]+v[1]-h/2,w,h}; if(!free(b)) continue; boxes.push(b); mmHaloText_(ctx,t.name,t.p[0]+v[0],t.p[1]+v[1],"#111","#fff",4); break; } });
   if(NM.max>0){
     ctx.textAlign="center"; ctx.textBaseline="middle";
-    const named=(I.names||[]).map(r=>{ let best=null,bl=0; r.lines.forEach(l=>{ const px=l.map(q=>toPx(q[0],q[1])).filter(p=>p[0]>B.x&&p[0]<B.x+B.w&&p[1]>B.y&&p[1]<B.y+B.h); let Lp=0; for(let i=1;i<px.length;i++) Lp+=Math.hypot(px[i][0]-px[i-1][0],px[i][1]-px[i-1][1]); if(Lp>bl){ bl=Lp; best=px; } }); return {name:rnShort_(r.name),px:best,L:bl}; })
+    const nmSrc=(I.names||[]).slice(); if(MJ){ const have=new Set(nmSrc.map(r=>r.name)), by={}; MJ.forEach(m=>{ if(m.name&&!have.has(m.name)) (by[m.name]=by[m.name]||{name:m.name,lines:[]}).lines.push(m.line); }); Object.values(by).forEach(r=>nmSrc.push(r)); }      /* v529: main roads named even where the names list missed them */
+    const named=nmSrc.map(r=>{ let best=null,bl=0; r.lines.forEach(l=>{ const px=l.map(q=>toPx(q[0],q[1])).filter(p=>p[0]>B.x&&p[0]<B.x+B.w&&p[1]>B.y&&p[1]<B.y+B.h); let Lp=0; for(let i=1;i<px.length;i++) Lp+=Math.hypot(px[i][0]-px[i-1][0],px[i][1]-px[i-1][1]); if(Lp>bl){ bl=Lp; best=px; } }); return {name:rnShort_(r.name),full:r.name,px:best,L:bl}; })
       .filter(r=>r.px&&r.px.length>1&&r.L>=24);
     /* a point a given way along the visible run, with the road's direction there */
     const along=(r,f)=>{ let acc=0; const want=r.L*f; for(let i=1;i<r.px.length;i++){ const sg=Math.hypot(r.px[i][0]-r.px[i-1][0],r.px[i][1]-r.px[i-1][1]); if(acc+sg>=want){ const t=sg?(want-acc)/sg:0; const p=[r.px[i-1][0]+(r.px[i][0]-r.px[i-1][0])*t, r.px[i-1][1]+(r.px[i][1]-r.px[i-1][1])*t]; let ang=Math.atan2(r.px[i][1]-r.px[i-1][1],r.px[i][0]-r.px[i-1][0]); if(ang>Math.PI/2) ang-=Math.PI; if(ang<-Math.PI/2) ang+=Math.PI; return {p,ang}; } acc+=sg; } return null; };
-    named.forEach(r=>{ let d=1/0; r.px.forEach(x=>{ d=Math.min(d,Math.hypot(x[0]-pc[0],x[1]-pc[1])); }); r.d=d; r.score=r.L/(1+d/100); });
+    named.forEach(r=>{ let d=1/0; r.px.forEach(x=>{ d=Math.min(d,Math.hypot(x[0]-pc[0],x[1]-pc[1])); }); r.d=d; r.score=r.L/(1+d/100)*(majN_?(majN_.has(String(r.full||""))?4:0.35):1); });      /* v529: main roads named first */
     named.sort((a,b)=>b.score-a.score);
     /* half way along first; when that spot is taken (by the property, or an earlier name) the name slides along its road */
     let n=0; named.forEach(r=>{ if(n>=NM.max) return; let done=false;
@@ -15210,6 +15246,10 @@ async function mmRender_(tract, o, onPct, frozen){
   /* v516: "Area on compartment labels" on the map page — acres, hectares, both or none for this map, over the property's choice */
   if(o.lblArea&&o.lblArea!=="prop"&&D&&Array.isArray(D.comps)) D=Object.assign({},D,{comps:D.comps.map(c=>{ if(c.areaAc==null&&o.lblArea!=="none") return c;
     const label=o.lblArea==="none"?"":areaLblTxt_(c.areaAc,o.lblArea); return Object.assign({},c,{label, partLabels:(label&&c.partFr)?c.partFr.map(f=>areaLblTxt_(c.areaAc*f,o.lblArea)):null}); })});
+  /* v529 (Chris, 2026-12-02: "when i create a custom map i would like to be able to select the layers to show, such as property boundary,
+     compartments etc."): the boundary, the compartments and their labels are layers too. Hidden ones are not drawn and leave the legend;
+     the map still fits the property and the key map still marks it. */
+  const lyOn=k=>!(o.layers&&(o.layers[k]===0||o.layers[k]===false)), showOut=lyOn("boundary"), showComp=lyOn("comps"), showLbl=showComp&&lyOn("complabels"), CD=showComp?D.comps:[];
   const cv=document.createElement("canvas"); cv.width=MM_W; cv.height=MM_H;
   const ctx=cv.getContext("2d"); if(!ctx) throw new Error("this phone could not draw the map");
   const P=mmPatterns_(ctx);
@@ -15237,10 +15277,10 @@ async function mmRender_(tract, o, onPct, frozen){
   const fA=Math.max(.1,Math.min(1,(o.fillAlpha||100)/100)); ctx.globalAlpha=fA;      // v401: the fills, as solid as asked; v462: down to 10%
   if(o.layers.woodland) eachF("woodland",g=>{ g.polys.forEach(r=>{ mmPath_(ctx,V,r); ctx.fillStyle=MM_COL.wood; ctx.fill("evenodd"); present.wood=1; }); });
   /* The compartments are woodland — except the ones classed Not eligible (a house, a field), left white. */
-  if(!o.aerial) D.comps.forEach(c=>{ if(c.cls==="INELIGIBLE") return; c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.fillStyle=MM_COL.wood; ctx.fill("evenodd"); present.wood=1; }); });
+  if(!o.aerial) CD.forEach(c=>{ if(c.cls==="INELIGIBLE") return; c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.fillStyle=MM_COL.wood; ctx.fill("evenodd"); present.wood=1; }); });
   /* v396: Map 7 — each compartment in the colour of the first activity planned for it in the window; the others light grey */
   const acWin=o.acts?acWindow_(o):null, acBy=o.acts?acByComp_(D.acts||[],acWin):null;
-  if(o.acts) D.comps.forEach(c=>{ const l=acBy[propK_(c.name)]; const col=l&&l.length?acCol_(l[0].kind):"#ececec"; c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.fillStyle=col; ctx.fill("evenodd"); }); if(l&&l.length){ present["ac_"+l[0].kind]=1; c.act=l; } });
+  if(o.acts) CD.forEach(c=>{ const l=acBy[propK_(c.name)]; const col=l&&l.length?acCol_(l[0].kind):"#ececec"; c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.fillStyle=col; ctx.fill("evenodd"); }); if(l&&l.length){ present["ac_"+l[0].kind]=1; c.act=l; } });
   if(o.layers.waterbody) eachF("waterbody",g=>g.polys.forEach(r=>{ mmPath_(ctx,V,r); ctx.fillStyle=MM_COL.openwater; ctx.fill("evenodd"); ctx.strokeStyle=MM_COL.water; ctx.lineWidth=2; ctx.stroke(); present.openwater=1; }));
   /* v462: the pale wash fades with the transparency chosen; the marsh symbols, with a light edge, stay readable (never under 75%) so a light wetland is still a wetland */
   if(o.layers.wetland) eachF("wetland",g=>g.polys.forEach(r=>{ mmPath_(ctx,V,r);
@@ -15257,10 +15297,10 @@ async function mmRender_(tract, o, onPct, frozen){
   if(present.contour) present.contourInt=ctInt;
   // hatching of the smaller eligibility class (inside the property)
   const hc=mmHatchClass_(D,o.hatch);
-  if(hc){ D.comps.forEach(c=>{ const k=c.cls, isElig=k==="MFTIP", isInel=k==="INELIGIBLE";
+  if(hc){ CD.forEach(c=>{ const k=c.cls, isElig=k==="MFTIP", isInel=k==="INELIGIBLE";
       if((hc==="inel"&&isInel)||(hc==="elig"&&isElig)) c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.fillStyle=P.hatch||"rgba(0,0,0,.25)"; ctx.fill("evenodd"); present.hatch=1; }); }); }
   // v386: CLTIP compartments always carry their own green grid hatch, on both maps
-  if(!o.acts) D.comps.forEach(c=>{ if(c.cls!=="CLTIP") return; c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.fillStyle=P.cltip||"rgba(30,138,60,.3)"; ctx.fill("evenodd"); present.cltip=1; }); });      // v396: not over Map 7's activity colours
+  if(!o.acts) CD.forEach(c=>{ if(c.cls!=="CLTIP") return; c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.fillStyle=P.cltip||"rgba(30,138,60,.3)"; ctx.fill("evenodd"); present.cltip=1; }); });      // v396: not over Map 7's activity colours
   ctx.globalAlpha=1;
   if(o.layers.water) eachF("water",(g,pr)=>g.lines.forEach(l=>{ mmLine_(ctx,V,l); if(halo){ ctx.strokeStyle="rgba(255,255,255,.7)"; ctx.lineWidth=7; ctx.stroke(); }
     ctx.strokeStyle=MM_COL.water; ctx.lineWidth=4; mmDash_(ctx,/intermit/i.test(String(pr.PERMANENCY||""))?[14,8]:[]); ctx.stroke(); mmDash_(ctx,[]); present.water=1; }));
@@ -15276,9 +15316,9 @@ async function mmRender_(tract, o, onPct, frozen){
   try{ lnDrawOn_(ctx, V, D.lines||[], halo, present, "lines"); }catch(e){ notes.push("Lines: "+String(e.message||e)); }
   // the property outline, then the compartments on top of it
   const outlineRings=D.outline || null;
-  if(halo) D.comps.forEach(c=>c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.strokeStyle="rgba(255,255,255,.6)"; ctx.lineWidth=8; ctx.stroke(); }));
-  if(outlineRings){ outlineRings.forEach(r=>{ mmPath_(ctx,V,[r]); if(halo){ ctx.strokeStyle="rgba(255,255,255,.7)"; ctx.lineWidth=15; ctx.stroke(); } ctx.strokeStyle=MM_COL.boundary; ctx.lineWidth=11; ctx.stroke(); }); present.boundary=1; }
-  D.comps.forEach(c=>c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.strokeStyle=MM_COL.comp; ctx.lineWidth=5; ctx.stroke(); present.comp=1; }));
+  if(halo) CD.forEach(c=>c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.strokeStyle="rgba(255,255,255,.6)"; ctx.lineWidth=8; ctx.stroke(); }));
+  if(outlineRings&&showOut){ outlineRings.forEach(r=>{ mmPath_(ctx,V,[r]); if(halo){ ctx.strokeStyle="rgba(255,255,255,.7)"; ctx.lineWidth=15; ctx.stroke(); } ctx.strokeStyle=MM_COL.boundary; ctx.lineWidth=11; ctx.stroke(); }); present.boundary=1; }
+  CD.forEach(c=>c.polygons.forEach(r=>{ mmPath_(ctx,V,r); ctx.strokeStyle=MM_COL.comp; ctx.lineWidth=5; ctx.stroke(); present.comp=1; }));
   // plots (if asked) — v457: the size, colour and numbers chosen; numbers that would overlap are left off
   if(o.plots){ const pr=mmPlotR_(o), pc=o.plotColor||"#ffd400", edge=(pc==="#111111")?"#fff":"#111", lw=Math.max(0.8,pr*0.22);
     const fs=Math.round(Math.max(13,Math.min(24,pr*2.2))); let dropped=0;
@@ -15351,7 +15391,7 @@ async function mmRender_(tract, o, onPct, frozen){
   const overOther=(t,at)=>{ const P=mmRBoxPts_(t,0); return allEdges.some(pg=>!mmPtIn_(pg,at.x,at.y)&&P.some(p=>mmPtIn_(pg,p[0],p[1]))); };
   const leadOf=(t,at)=>{ const cx=t.x+t.w/2, cy=t.y+t.h/2, dx=at.x-cx, dy=at.y-cy, L=Math.hypot(dx,dy)||1; const ex=Math.abs(dx)*t.h>Math.abs(dy)*t.w ? t.w/2/Math.abs(dx)*L : t.h/2/Math.abs(dy)*L; return [cx+dx/L*ex, cy+dy/L*ex]; };
   const items=[];
-  D.comps.forEach(c=>{
+  (showLbl?D.comps:[]).forEach(c=>{
     const parts=c.polygons.map((r,i)=>{ const px=r.map(ring=>ring.map(q=>V.toPx(q[0],q[1]))); let x0=1/0,x1=-1/0,y0=1/0,y1=-1/0; (px[0]||[]).forEach(p=>{ x0=Math.min(x0,p[0]); x1=Math.max(x1,p[0]); y0=Math.min(y0,p[1]); y1=Math.max(y1,p[1]); }); return {px, i, area:(x1-x0)*(y1-y0)}; })
       .filter(p=>p.px[0]&&p.px[0].length>=3).sort((a,b)=>b.area-a.area);
     parts.forEach((part,pi)=>{ const big=part.px, at=mmInside_(big, MM_FRAME); if(!at) return;
@@ -16124,7 +16164,7 @@ function mmDownload_(k){ const m=_mmLast; if(!m) return; const b=k==="pdf"?m.pdf
 /* The options, then make it. */
 function mmOpen_(kind){
   const t=_ppTract; if(!t){ toast("Choose the property first",true); return; }
-  const o=mmOpts_(kind), names={woodland:"Woodland (provincial)",lots:"Lots & concessions",roads:"Roads",roadnames:"Road names",water:"Watercourses",waterbody:"Water bodies",wetland:"Wetlands",building:"Buildings",contour:"Contours",towns:"Towns & places (named points)"};
+  const o=mmOpts_(kind), names=Object.assign(kind===8?{boundary:"Property boundary (red outline)",comps:"Compartments (green outlines, fills and hatching)",complabels:"Compartment labels"}:{},{woodland:"Woodland (provincial)",lots:"Lots & concessions",roads:"Roads",roadnames:"Road names",water:"Watercourses",waterbody:"Water bodies",wetland:"Wetlands",building:"Buildings",contour:"Contours",towns:"Towns & places (named points)"});      /* v529: the custom map can leave out the boundary, the compartments or their labels (Chris, 2026-12-02) */
   const chk=(k)=>`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmL_${k}" ${o.layers[k]?"checked":""} style="width:20px;height:20px"> ${esc(names[k])}</label>`;
   const sel=(id,opts,v)=>`<select id="${id}" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+opts.map(x=>`<option value="${esc(x[0])}"${String(v)===x[0]?" selected":""}>${esc(x[1])}</option>`).join("")+`</select>`;
   const inp=(id,v,ph)=>`<input id="${id}" type="text" value="${esc(v)}" placeholder="${esc(ph||"")}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`;
