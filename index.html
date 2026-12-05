@@ -1455,7 +1455,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-04 · v535";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-04 · v537";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -14034,32 +14034,35 @@ function lioStatus_(msg){ const el=$("lioStatus"); if(el) el.innerHTML=msg; }
 async function lioEnsure_(tract, force, quiet){
   tract=String(tract||"").trim(); if(!tract){ if(!quiet) toast("Choose the property first (Layers → Property)",true); return; }
   const k=propK_(tract); if(_lioBusy[k]) return; _lioBusy[k]=1;
+  /* v536 (Chris, 2026-12-04: "Why does it say Mississauga, the layers were showing before"): another property's layers — fetched when
+     its outline is remade in the background — are saved, but never replace the ones of the property being worked on */
+  const mine=()=>{ const a=propActiveTract_(); return !a || propK_(a)===k; }, useIf=c=>{ if(mine()) lioUse_(tract,c); }, stIf=m=>{ if(mine()) lioStatus_(m); };
   try{
     const ext=propExtent_(tract);
-    if(!ext){ lioStatus_(`No outline or compartments for <b>${esc(tract)}</b> yet — the provincial layers need one of them.`); if(!quiet) toast("Load or draw the property outline or its compartments first",true); return; }
+    if(!ext){ stIf(`No outline or compartments for <b>${esc(tract)}</b> yet — the provincial layers need one of them.`); if(!quiet) toast("Load or draw the property outline or its compartments first",true); return; }
     const want=lioPad_(ext,LIO_MARGIN_M), need=lioPad_(ext,LIO_MARGIN_M*0.8);
     let cache=null; try{ cache=await ldbGet(lioKey_(tract)); }catch(e){}
     /* opt: a layer added later (woodland, v383) does not make every copy already saved count as incomplete
        — Map 4 fetches it for itself when it is missing. */
     const complete=c=>c&&c.layers&&LIO_LAYERS.every(L_=>L_.opt||(c.layers[L_.k]&&c.layers[L_.k].fc));
-    if(!force && cache && !cache.partial && lioCovers_(cache.bbox,need) && complete(cache)){ lioUse_(tract,cache); twUpgrade_(tract,cache); return; }
+    if(!force && cache && !cache.partial && lioCovers_(cache.bbox,need) && complete(cache)){ useIf(cache); twUpgrade_(tract,cache); return; }
     if(isOffline()){
-      if(cache){ lioUse_(tract,cache); lioStatus_(`Showing the copy saved ${esc(lioWhen_(cache.at))}. No signal to fetch more.`); }
-      else lioStatus_(`No signal — the provincial layers for <b>${esc(tract)}</b> will be fetched when there is.`);
+      if(cache){ useIf(cache); stIf(`Showing the copy saved ${esc(lioWhen_(cache.at))}. No signal to fetch more.`); }
+      else stIf(`No signal — the provincial layers for <b>${esc(tract)}</b> will be fetched when there is.`);
       return;
     }
     const lastTry=lioTries_()[k];
     if(!force && lastTry && Date.now()-lastTry<LIO_RETRY_MS){
-      if(cache){ lioUse_(tract,cache); lioStatus_(`Showing the copy saved ${esc(lioWhen_(cache.at))}. The province did not answer earlier — Refresh to try again now.`); }
-      else lioStatus_(`The province's map service did not answer earlier — Refresh to try again.`);
+      if(cache){ useIf(cache); stIf(`Showing the copy saved ${esc(lioWhen_(cache.at))}. The province did not answer earlier — Refresh to try again now.`); }
+      else stIf(`The province's map service did not answer earlier — Refresh to try again.`);
       return;
     }
     // another phone may already have fetched them
     if(!force && propBackendOk && connected && PROPS.lio && PROPS.lio[k]){
       const d=await new Promise(res=>jsonp_("action=lioget&tract="+encodeURIComponent(tract), r=>res(r), 60000));
-      if(d&&d.ok&&d.data&&d.data.layers&&lioCovers_(d.data.bbox,need)&&complete(d.data)){ try{ await ldbPut(lioKey_(tract),d.data); }catch(e){} lioUse_(tract,d.data); return; }
+      if(d&&d.ok&&d.data&&d.data.layers&&lioCovers_(d.data.bbox,need)&&complete(d.data)){ try{ await ldbPut(lioKey_(tract),d.data); }catch(e){} useIf(d.data); return; }
     }
-    lioStatus_(`Fetching the provincial layers for <b>${esc(tract)}</b>…`);
+    stIf(`Fetching the provincial layers for <b>${esc(tract)}</b>…`);
     const out={v:1, tract:tract, bbox:want, at:new Date().toISOString(), layers:{}}, failed=[], failedOpt=[];
     for(const L_ of LIO_LAYERS){
       try{ const fc=await lioFetchLayer_(L_, want); out.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:out.at, cut:!!fc.cut, tv:fc.tv}; }
@@ -14068,15 +14071,15 @@ async function lioEnsure_(tract, force, quiet){
     }
     const got=LIO_LAYERS.filter(L_=>out.layers[L_.k]&&!out.layers[L_.k].stale).length;
     if(!got){                                             // nothing came back: keep what there was
-      if(cache) lioUse_(tract,cache);
-      lioStatus_(`The province's map service did not answer.${cache?` Showing the copy saved ${esc(lioWhen_(cache.at))}.`:""}`);
+      if(cache) useIf(cache);
+      stIf(`The province's map service did not answer.${cache?` Showing the copy saved ${esc(lioWhen_(cache.at))}.`:""}`);
       toast("Couldn't reach the provincial map service"+(cache?" — showing the saved copy":" — try Refresh later"),true);
       lioTried_(k,Date.now()); lioLogFail_(tract,failed); return;
     }
     if(failed.length){ out.partial=true; lioTried_(k,Date.now()); }      // fetched again later, or on Refresh
     else lioTried_(k,null);
     try{ await ldbPut(lioKey_(tract),out); }catch(e){}
-    lioUse_(tract,out);
+    useIf(out);
     if(failed.length){ toast("Some provincial layers did not load: "+failed.map(x=>x.split(":")[0]).join(", ")+(cache?" — kept the saved copy of those":""),true); lioLogFail_(tract,failed); }
     else if(failedOpt.length && !quiet) toast("Not fetched this time: "+failedOpt.map(x=>x.split(":")[0]).join(", ")+" — Refresh later",true);
     else if(!quiet || force) toast("Provincial layers saved for "+tract);
@@ -15592,7 +15595,7 @@ async function mmRender_(tract, o, onPct, frozen){
   /* v416: town names — to the right of the dot, else left, above, below; a town's name may step down a size */
   townPts.forEach(t=>{ if(!t.name) return; const F2="Arial, Helvetica, sans-serif"; for(const fs of [t.kind==="town"?30:24, t.kind==="town"?24:20]){ ctx.font="bold "+fs+"px "+F2; const w=ctx.measureText(t.name).width+10, h=fs+6; let done=false;
       for(const v of [[16+w/2,0],[-16-w/2,0],[0,-18-h/2],[0,18+h/2]]){ const b={x:t.p[0]+v[0]-w/2,y:t.p[1]+v[1]-h/2,w,h}; if(!free(b)) continue; boxes.push(b); ctx.textAlign="center"; ctx.textBaseline="middle"; mmHaloText_(ctx,t.name,t.p[0]+v[0],t.p[1]+v[1],fg,bg); done=true; break; } if(done) break; } });
-  if(o.layers.roadnames && D.roads){ try{ if(rnDraw_(ctx,V,tract,D.roads,boxes,o.aerial,D.ext)) present.roadnames=1; }catch(e){ notes.push("Road names: "+String(e.message||e)); } }
+  if(o.layers.roadnames && D.roads){ try{ if(rnDraw_(ctx,V,tract,D.roads,boxes,o.aerial,D.ext)){ present.roadnames=1; const au=(D.roads&&D.roads.auto)||[]; if(au.some(r=>r.src==="orn")){ present.rnOrn=1; if(!au.some(r=>r.src!=="orn")) present.rnStatcan=false; } } }catch(e){ notes.push("Road names: "+String(e.message||e)); } }
   /* v513: river, creek and lake names, and wetland names (PSW), on the printed maps too (Chris: "the watercourse and waterbody
      features lose their labels") — in blue/green italic as maps letter water; after the road names, before the lots */
   if(o.layers.lots) eachF("lots",(g,pr)=>{ const t1=String(pr.LOT_IDENT||"").trim(), t2=String(pr.CONCESSION_IDENT||"").trim(); if(!t1&&!t2) return;
@@ -15752,7 +15755,7 @@ function mmTitleBlock_(ctx, d, o, V, present, hc, photo){
   ctx.font="22px "+F;
   const cr=["Base mapping: Land Information Ontario, contains information licensed under the Open Government Licence – Ontario."];
   if(present.towns||present.townArrow) cr.push("Towns and places: Statistics Canada 2021 Census boundary files, Statistics Canada Open Licence.");
-  if(present.roadnames) cr.push("Road names: Statistics Canada Road Network File, Statistics Canada Open Licence.");
+  if(present.roadnames){ if(present.rnStatcan!==false) cr.push("Road names: Statistics Canada Road Network File, Statistics Canada Open Licence."); if(present.rnOrn) cr.push("Road names: Ontario Road Network (Land Information Ontario), Open Government Licence – Ontario."); }      /* v537 */
   const dot=t=>/[.!?]$/.test(t)?t:t+".";
   /* v394: the photo's year, as MFTIP asks — typed on the options page (pre-filled from the source's name) */
   if(photo){ const yr=String(o.photoYear||"").trim(); cr.push("Photo: "+(photo.credit||photo.name)+(yr?" ("+yr+")":" (year not stated)")+"."); }
@@ -16389,6 +16392,31 @@ async function rnLayer_(layer, bbox){
   } else why.push("no connection");
   const e=new Error("the road name service did not answer"); e.why=[...new Set(why)].slice(0,3).join("; "); throw e;
 }
+/* v537 (Chris, 2026-12-04, StatCan and the Sheet both timing out: "Yes add Ontario road network") — names from the Ontario Road
+   Network when StatCan does not answer. The road lines (ORN Road Net Element, LIO_Open09) carry no names; the names are in its
+   ORN Official Street Name and ORN Address Info tables (FULL_STREET_NAME per ORN_ROAD_NET_ELEMENT_ID = the line's OGF_ID,
+   as the ORN data description gives the join), asked 150 lines at a time. */
+function rnOrnName_(s){ const w=String(s||"").trim().replace(/\s+/g," ").toUpperCase().split(" ").filter(Boolean); if(!w.length) return "";
+  let d=""; const last=()=>w[w.length-1];
+  if(w.length>1&&RN_DIR[last()]) d=RN_DIR[w.pop()]; else if(w.length>1&&/^(NORTH|SOUTH|EAST|WEST)$/.test(last())) d=w.pop();
+  if(w.length>1&&RN_TYPE[last()]) w[w.length-1]=RN_TYPE[last()];
+  return (w.join(" ")+(d?" "+d:"")).trim(); }
+async function rnOrn_(bbox){
+  const ids=await lioResolve_("LIO_Open09"), tid=(nm,d)=>(ids&&ids[nm]!=null)?ids[nm]:d;
+  const def=LIO_LAYERS.find(x=>x.k==="roads")||{svc:"LIO_Open09",id:0,name:"ORN Road Net Element"};
+  const fc=await lioFetchLayer_(Object.assign({},def,{fields:"OGF_ID",off:0}), bbox);
+  const geo={}; (fc.features||[]).forEach(f=>{ const id=(f.properties||{}).OGF_ID; if(id!=null&&f.geometry) geo[String(Math.round(+id))]=f.geometry; });
+  const all=Object.keys(geo).filter(k=>/^\d+$/.test(k)), name={};
+  /* the official street name first; the address ranges' name for any line without one */
+  let asked=0, lastErr=null;
+  for(const t of [tid("orn official street name",7), tid("orn address info",1)]){ const left=all.filter(k=>!name[k]);
+    for(let i=0;i<left.length;i+=150){
+      const q=["where="+encodeURIComponent("ORN_ROAD_NET_ELEMENT_ID IN ("+left.slice(i,i+150).join(",")+")"),"outFields=ORN_ROAD_NET_ELEMENT_ID,FULL_STREET_NAME","returnGeometry=false","f=json"];
+      let j=null; try{ j=await lioFetchJson_(LIO_BASE+"LIO_Open09/MapServer/"+t+"/query?"+q.join("&")); asked++; }catch(e){ lastErr=e; break; }
+      ((j&&j.features)||[]).forEach(r=>{ const a=(r&&r.attributes)||{}, k=String(Math.round(+a.ORN_ROAD_NET_ELEMENT_ID)), n=String(a.FULL_STREET_NAME||"").trim(); if(n&&!name[k]) name[k]=n; }); } }
+  if(!asked&&lastErr&&all.length) throw lastErr;
+  return all.filter(k=>name[k]).map(k=>({type:"Feature",properties:{FULL:name[k]},geometry:geo[k]}));
+}
 /* The named roads for a box, merged by name: [{name, lines:[[ [lat,lon],… ],…]}]. Kept per property. */
 async function rnRoads_(tract, bbox, notes){
   let cache=null; try{ cache=await ldbGet(rnKey_(tract)); }catch(e){}
@@ -16397,7 +16425,16 @@ async function rnRoads_(tract, bbox, notes){
   const by={}; let failed=0, why="";
   await Promise.all(RN_LAYERS.map(async L=>{ try{ (await rnLayer_(L,bbox)).forEach(f=>{ const nm=rnName_(f.properties||{}); if(!nm) return; const g=mmGeomParts_(f.geometry);
       const r=by[nm]||(by[nm]={name:nm,lines:[]}); g.lines.forEach(l=>r.lines.push(l.map(q=>[+q[0].toFixed(6),+q[1].toFixed(6)]))); }); }catch(e){ failed++; if(!why&&e&&e.why) why=e.why; } }));
-  if(failed===RN_LAYERS.length){ notes.push("Road names could not be looked up just now"+(why?" ("+why+")":"")+(cache?" — the names saved earlier are used":"")); return cache?cache.roads:[]; }
+  if(failed===RN_LAYERS.length){
+    /* v537: StatCan did not answer either way — the Ontario Road Network instead */
+    let orn=null, oWhy=""; try{ orn=await rnOrn_(bbox); }catch(e){ oWhy="Ontario: "+String(e&&e.message||e).slice(0,60); }
+    if(orn&&orn.length){ const ob={}; orn.forEach(f=>{ const nm=rnOrnName_(f.properties.FULL); if(!nm) return; const g=mmGeomParts_(f.geometry);
+        const r=ob[nm]||(ob[nm]={name:nm,lines:[],src:"orn"}); g.lines.forEach(l=>r.lines.push(l.map(q=>[+q[0].toFixed(6),+q[1].toFixed(6)]))); });
+      const roads=Object.values(ob).filter(r=>r.lines.length).sort((a,b)=>a.name.localeCompare(b.name));
+      if(roads.length){ notes.push("Road names from the Ontario Road Network — StatCan did not answer"+(why?" ("+why+")":""));
+        try{ await ldbPut(rnKey_(tract),{bbox:bbox, at:new Date().toISOString(), roads:roads, src:"orn"}); }catch(e){} return roads; } }
+    if(orn&&!orn.length) oWhy="Ontario: no named roads here";
+    notes.push("Road names could not be looked up just now"+((why||oWhy)?" ("+[why,oWhy].filter(Boolean).join("; ")+")":"")+(cache?" — the names saved earlier are used":"")); return cache?cache.roads:[]; }
   if(failed) notes.push("Some road names could not be looked up just now");
   const roads=Object.values(by).sort((a,b)=>a.name.localeCompare(b.name));
   try{ await ldbPut(rnKey_(tract),{bbox:bbox, at:new Date().toISOString(), roads:roads}); }catch(e){}
@@ -16406,7 +16443,7 @@ async function rnRoads_(tract, bbox, notes){
 /* Corrections and typed labels applied: [{text, lines}] for the automatic ones, [{text,a,b}] typed. */
 function rnApply_(tract, roads){
   const u=rnUser_(tract), auto=[];
-  roads.forEach(r=>{ const ov=u.ov[r.name]||{}; if(ov.hide) return; auto.push({text:String(ov.text||r.name).toUpperCase(), lines:r.lines}); });
+  roads.forEach(r=>{ const ov=u.ov[r.name]||{}; if(ov.hide) return; auto.push({text:String(ov.text||r.name).toUpperCase(), lines:r.lines, src:r.src}); });
   return {auto, typed:(u.add||[]).filter(x=>x&&x.text&&x.a&&x.b)};
 }
 /* Lay a name along a road: on the longest visible stretch, at the point in its middle, turned to the
