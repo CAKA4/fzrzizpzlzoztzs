@@ -1178,6 +1178,7 @@ try{ (function(){
         <button type="button" onclick="closeMore();openFullAnalysis('main')">📈 Full analysis<span class="msub">Every summary table</span></button>
         <button type="button" onclick="closeMore();openDataTable()">▦ Plot data<span class="msub">Every field of every plot, in a table</span></button>
         <button type="button" onclick="closeMore();openPlotFinder()">👥 Crew progress<span class="msub">Who did which plots, and when</span></button>
+        <button type="button" onclick="closeMore();openProgress_()">🗺 Inventory progress<span class="msub">Plots, compartments and area done for each property</span></button>
         <button type="button" onclick="closeMore();openInventoryDesc()">📖 Inventory description<span class="msub">A written page for each property</span></button>
         <button type="button" onclick="closeMore();openNoteGen()">✎ Write compartment summaries<span class="msub">Every compartment that doesn't have one yet</span></button>
       </details>
@@ -1454,7 +1455,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-04 · v533";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-04 · v535";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -6092,11 +6093,12 @@ function pfClear_(){ if(pfLayer_) pfLayer_.clearLayers();
 function pfChip_(on){ const b=$("pfClearBtn"); if(b) b.style.display = on ? "" : "none"; }
 /* v453: the Sheet's plots are kept on the phone (IndexedDB) as last fetched, so plots removed from
    this phone after a sync still show on the map — as crew plots — when the app is opened with no signal. */
-function crewCacheSave_(rows){ try{ ldbPut("crewfeed", {at:Date.now(), rows:rows}).catch(()=>{}); }catch(e){} }
+function crewCacheSave_(rows){ try{ ldbPut("crewfeed", {at:Date.now(), rows:rows, excl:crewExcluded||[]}).catch(()=>{}); }catch(e){} }
+let crewExcluded=[];      /* v534: plots marked "not in analysis" — drawn as hollow grey dots */
 let _crewCacheTried=false;
 function crewCacheLoad_(){
   if(_crewCacheTried) return; _crewCacheTried=true;
-  try{ ldbGet("crewfeed").then(r=>{ if(r && Array.isArray(r.rows) && !crewData.length && crewShown && crewLayer) renderCrewPlots(r.rows, true); }).catch(()=>{}); }catch(e){}
+  try{ ldbGet("crewfeed").then(r=>{ if(r && Array.isArray(r.rows) && !crewData.length && crewShown && crewLayer){ if(Array.isArray(r.excl)) crewExcluded=r.excl; renderCrewPlots(r.rows, true); } }).catch(()=>{}); }catch(e){}
 }
 /* v464 — "your touch wins": the crew plots arrive from the Sheet a few seconds after the map opens, and on a phone with no saved
    copy yet that first load zoomed the map to them — undoing whatever the user had just panned or zoomed to. A touch anywhere on
@@ -6108,7 +6110,7 @@ function fetchCrew(silent, auto){
   const cb="__crew"+Date.now(), sep=SCRIPT_URL.includes("?")?"&":"?";
   const sc=document.createElement("script");
   const cleanup=()=>{ try{ delete window[cb]; }catch(e){ window[cb]=undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); };
-  window[cb]=resp=>{ try{ renderCrewPlots((resp&&resp.plots)||[], silent, auto); if(resp && Array.isArray(resp.plots)) crewCacheSave_(resp.plots); }catch(e){ if(!silent) toast("Couldn't load crew plots",true); } cleanup(); };
+  window[cb]=resp=>{ try{ if(resp&&Array.isArray(resp.excluded)) crewExcluded=resp.excluded; renderCrewPlots((resp&&resp.plots)||[], silent, auto); if(resp && Array.isArray(resp.plots)) crewCacheSave_(resp.plots); }catch(e){ if(!silent) toast("Couldn't load crew plots",true); } cleanup(); };
   sc.onerror=()=>{ cleanup(); if(!silent) toast("Couldn't load crew plots — check connection",true); };
   sc.src=SCRIPT_URL+sep+tokQ_()+"action=plotanalysis&callback="+cb;   // analyzed per-plot feed (BA, vol, type, age, …)
   document.body.appendChild(sc);
@@ -6218,6 +6220,16 @@ function renderCrewPlots(rows, silent, auto){
     const mk=L.circleMarker([p.lat,p.lon],{radius:PLOT_DOT_R,color:"#fff",weight:2.5,fillColor:col,fillOpacity:.95}).on("click",()=>openSheetPlot_(p.id,p.stand,p.plot,p)).addTo(crewLayer);
     if(labelled){ const t=plotLabelText_(p); if(t) mk.bindTooltip(t,{permanent:true,direction:"top",offset:[0,-8],className:"plot-tip"}); }
     bounds.push([p.lat,p.lon]); });
+  /* v534 (Chris, 2026-12-04: "Why are not those plots that were not in the analysis not shown on the map?" — Clarke Tract
+     Extension showed 13 dots for 16 plots): plots marked "not in analysis" as hollow grey dashed dots; a tap says so and opens the plot. */
+  (crewExcluded||[]).forEach(r=>{ const lat=parseFloat(r.lat), lon=parseFloat(r.lon);
+    if(!isFinite(lat)||!isFinite(lon)||(lat===0&&lon===0)) return;
+    if(onlyK&&String(r.tract||"").trim()&&propK_(r.tract)!==onlyK) return;
+    if(heldHere(Object.assign({},r,{lat,lon}))) return;
+    const mk=L.circleMarker([lat,lon],{radius:PLOT_DOT_R,color:"#7d7d7d",weight:2.5,dashArray:"3,3",fillColor:"#ffffff",fillOpacity:.55,className:"plot-excl"})
+      .on("click",()=>{ try{ openSheetPlot_(r.id,r.stand,r.plot,Object.assign({excluded:true},r)); }catch(e){} }).addTo(crewLayer);      /* the card shows "In the analysis: N" */
+    mk.bindTooltip(labelled?"not in analysis":`${r.stand||""}-${r.plot||""} · not in analysis`,{direction:"top",offset:[0,-8],className:"plot-tip"});
+    bounds.push([lat,lon]); });
   // pass 2: each cruiser's latest plot (halo + larger dot) on top
   /* The halo is how you see where each cruiser has got to, so it is drawn even when the plot is
      already on this device — but then ONLY the ring, with no fill and no tooltip on a second dot,
@@ -9991,6 +10003,40 @@ function tableZoom(set,i){
   setTimeout(()=>{ try{ fmap.setView([lat,lon],18); L.popup({offset:[0,-8]}).setLatLng([lat,lon]).setContent(`<b>${esc(p.STANDID||"—")} · plot ${esc(p.PLOTNUM||"?")}</b>`).openOn(fmap); }catch(e){} },250);
 }
 // Wide, scrollable sheet (bigger than showInfoSheet_) for the table.
+/* v534 — Inventory progress (Chris, 2026-12-04: "Is there a way I can do such a query in the app?" — after a table of York Regional
+   Forest's plots, compartments and area done, without the survival survey plots). From the Sheet (action=progress): everyone's plots,
+   not just this phone's. One row per property; tap it for its compartments. Survival-survey compartments (no tree tally, 10+ plots a
+   hectare) left out unless the switch says otherwise. */
+let _prog=null, _progSurvey=false, _progQ="", _progOpen={};
+function openProgress_(){
+  showDataSheet_("Inventory progress", `<div id="progBody" style="color:#cfe8d2;font:13px system-ui;padding:4px 2px">Asking the Sheet…</div>`);
+  if(!connected||isOffline()){ $("progBody").textContent="This needs the Sheet — no connection right now."; return; }
+  jsonp_("action=progress", r=>{ const b=$("progBody"); if(!b) return;
+    if(!r||!r.ok||!Array.isArray(r.props)){ b.innerHTML=`The Sheet did not answer${r&&r.error?" ("+esc(r.error)+")":""}. <a href="javascript:void(0)" onclick="openProgress_()" style="color:#8fe6a0">↻ Try again</a>`+(r&&!r.props&&!r.error?"<br><span style='opacity:.7'>The Sheet's script may need deploying as a New version.</span>":""); return; }
+    _prog=r; progRender_(); }, 60000);
+}
+function progRows_(p){ const C=(p.comps||[]), done=C.filter(c=>c.plots>0&&(_progSurvey||!c.survey));      /* a survey-only compartment still counts, as not started */
+  const ha=C.reduce((a,c)=>a+(c.ha||0),0), haD=done.reduce((a,c)=>a+(c.ha||0),0), pl=done.reduce((a,c)=>a+c.plots,0);
+  const sv=(p.comps||[]).filter(c=>c.survey).reduce((a,c)=>a+c.plots,0), last=done.reduce((a,c)=>c.last>a?c.last:a,"");
+  return {n:C.length, d:done.length, ha, haD, pl, sv, last, C}; }
+function progRender_(){ const b=$("progBody"); if(!b||!_prog) return;
+  const q=_progQ.trim().toLowerCase(), fmt=x=>x.toLocaleString(undefined,{maximumFractionDigits:1,minimumFractionDigits:1}), md=d=>d?new Date(d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"}):"";
+  const rows=_prog.props.filter(p=>!q||p.tract.toLowerCase().includes(q)).map(p=>Object.assign({p},progRows_(p))).filter(x=>x.n||x.pl);
+  rows.sort((a,b)=>(b.last||"").localeCompare(a.last||"")||b.pl-a.pl||a.p.tract.localeCompare(b.p.tract));
+  const tot=rows.reduce((a,x)=>({n:a.n+x.n,d:a.d+x.d,ha:a.ha+x.ha,haD:a.haD+x.haD,pl:a.pl+x.pl,sv:a.sv+x.sv}),{n:0,d:0,ha:0,haD:0,pl:0,sv:0});
+  const th=`style="text-align:right;padding:5px 6px;color:#8fae95;font-weight:600;border-bottom:1px solid #2c4a31"`, td=`style="text-align:right;padding:6px;border-bottom:1px solid #1d3322"`;
+  let h=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+    <input id="progQ" type="search" placeholder="Filter properties (e.g. Clarke)" value="${esc(_progQ)}" oninput="_progQ=this.value;progRender_();setTimeout(()=>{const e=$('progQ');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)" style="flex:1;min-width:160px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#0f1e0d;color:#eafae8">
+    <label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" ${_progSurvey?"checked":""} onchange="_progSurvey=this.checked;progRender_()"> Include survival survey plots</label></div>
+  <div style="font-size:12px;margin-bottom:8px"><b>${tot.pl.toLocaleString()}</b> plots in the analysis · <b>${tot.d}</b> of ${tot.n} compartments · <b>${fmt(tot.haD)}</b> of ${fmt(tot.ha)} ha (${tot.ha?Math.round(100*tot.haD/tot.ha):0}%)${!_progSurvey&&tot.sv?` · ${tot.sv.toLocaleString()} survival survey plots left out`:""}</div>
+  <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:12px"><tr><th ${th.replace("right","left")}>Property</th><th ${th}>Plots</th><th ${th}>Compartments</th><th ${th}>Area with plots (ha)</th><th ${th}>Last plot</th></tr>`;
+  rows.forEach(x=>{ const k=propK_(x.p.tract), full=x.n&&x.d===x.n;
+    h+=`<tr onclick="_progOpen['${esc(k)}']=!_progOpen['${esc(k)}'];progRender_()" style="cursor:pointer"><td style="padding:6px;border-bottom:1px solid #1d3322;color:#eafae8">${_progOpen[k]?"▾":"▸"} ${esc(x.p.tract)}</td><td ${td}>${x.pl.toLocaleString()}</td><td ${td}>${x.d} of ${x.n}${full?" ✓":""}</td><td ${td}>${fmt(x.haD)} of ${fmt(x.ha)}</td><td ${td}>${md(x.last)}</td></tr>`;
+    if(_progOpen[k]) h+=`<tr><td colspan="5" style="padding:4px 6px 10px 18px;border-bottom:1px solid #1d3322;font-size:11px;color:#b9d6bd">`+
+      x.C.slice().sort((a,b)=>String(a.c).localeCompare(String(b.c),undefined,{numeric:true})).map(c=>`<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 6px;border-radius:6px;background:${c.plots&&(_progSurvey||!c.survey)?"#1f4a28":"#2a2a2a"}">${esc(c.c)} · ${c.plots?c.plots+" plot"+(c.plots===1?"":"s"):"none"}${c.ha?" · "+c.ha.toFixed(1)+" ha":""}${c.survey?" · survey":""}</span>`).join("")+
+      ((x.p.comps||[]).some(c=>c.survey)&&!_progSurvey?`<div style="opacity:.7;margin-top:4px">Survival survey compartments left out: ${(x.p.comps||[]).filter(c=>c.survey).map(c=>esc(c.c)).join(", ")}</div>`:"")+`</td></tr>`; });
+  h+=`</table></div><div style="font-size:11px;opacity:.65;margin-top:8px;line-height:1.4">From the Sheet: field plots in the analysis (plots marked "not in analysis" and imported plots left out). "Area with plots" counts a compartment's whole area once it has a plot. A survival survey compartment: no tree tally on any plot and 10 or more plots a hectare.</div>`;
+  b.innerHTML=h; }
 function showDataSheet_(title,html){
   try{ _ftPlace=null; }catch(e){}      // v388: opening any sheet ends a point placement left armed, so a tap minutes later does not drop a point
   let m=$("dataSheet");
@@ -14812,13 +14858,13 @@ function mmSetPage_(k){ MM_PAGE=MM_PAGES[k]?k:"letter"; const p=MM_PAGES[MM_PAGE
   MM_TB={x:110, y:MM_H-630, w:MM_W-220, h:520}; MM_FRAME={x:110, y:110, w:MM_W-220, h:MM_TB.y-20-110}; }
 const MM_SCALES=[500,750,1000,1500,2000,2500,3000,4000,5000,6000,7500,10000,12500,15000,20000,25000,30000,40000,50000,75000,100000];
 const MM_DEF={
-  4:{title:"Map 4  Property Map and Surrounding Area", pad:2.4, aerial:false, layers:{boundary:1,comps:1,complabels:1,woodland:1,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:0,towns:1}, hatch:"auto", plots:false},
-  6:{title:"Map 6  Detailed Property Map",              pad:1.25, aerial:true,  layers:{boundary:1,comps:1,complabels:1,woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:1,towns:1}, hatch:"none", plots:false},
+  4:{title:"Map 4  Property Map and Surrounding Area", pad:2.4, aerial:false, layers:{pdf:1,boundary:1,comps:1,complabels:1,woodland:1,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:0,towns:1}, hatch:"auto", plots:false},
+  6:{title:"Map 6  Detailed Property Map",              pad:1.25, aerial:true,  layers:{pdf:1,boundary:1,comps:1,complabels:1,woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:1,towns:1}, hatch:"none", plots:false},
   /* v396: the plan's schedule on the map — plain ground, compartments coloured by what is planned first in the window */
-  7:{title:"Map 7  Planned Activities",                 pad:1.25, aerial:false, layers:{boundary:1,comps:1,complabels:1,woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:0,building:1,contour:0}, hatch:"none", plots:false, acts:true},
+  7:{title:"Map 7  Planned Activities",                 pad:1.25, aerial:false, layers:{pdf:1,boundary:1,comps:1,complabels:1,woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:0,building:1,contour:0}, hatch:"none", plots:false, acts:true},
   /* v457: a map of what you choose (Chris, 2026-11-05: "I would like the app to be able to be used to generate maps to show
      certain features that I can select") — your title, aerial photo or plain ground, every layer a choice, plots on by default. */
-  8:{title:"Property Map",                              pad:1.25, aerial:true,  layers:{boundary:1,comps:1,complabels:1,woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:0,towns:1}, hatch:"none", plots:true}
+  8:{title:"Property Map",                              pad:1.25, aerial:true,  layers:{pdf:1,boundary:1,comps:1,complabels:1,woodland:0,lots:1,roads:1,roadnames:1,water:1,waterbody:1,wetland:1,building:1,contour:0,towns:1}, hatch:"none", plots:true}
 };
 function mmName_(kind){ return kind===8 ? "Custom map" : "Map "+kind; }
 /* v457: plot symbols on every map — size (printed diameter), colour, numbers, and which compartments.
@@ -14850,13 +14896,14 @@ function mmOpts_(kind){ const d=MM_DEF[kind], saved=(function(){ try{ return JSO
     lblPlace:saved.lblPlace==="out"?"out":"fit", lblTilt:saved.lblTilt!==false, lblOut2:saved.lblOut2==="ring"?"ring":"near", insetPos:(["tr","tl","br","bl"].indexOf(saved.insetPos)>=0)?saved.insetPos:"auto", lblLeaderAll:saved.lblLeaderAll===true, waterNames:saved.waterNames!==false,
     /* v514: one size for every compartment label, or the largest that fits each; the key map's layers */
     lblSize:saved.lblSize==="vary"?"vary":"same", lblArea:(["ac","ha","both","none"].indexOf(saved.lblArea)>=0)?saved.lblArea:"prop", lblPt:([7,8,9,10,11,12,14].indexOf(+saved.lblPt)>=0)?+saved.lblPt:0, insetLayers:Object.assign({roads:1,waterbody:1,towns:1,water:0,wetland:0,woodland:0,lots:0,extent:1}, saved.insetLayers||{}),      /* v416: an arrow to the nearest town */      /* v404: compartment label size, % of automatic */      /* v401: how solid the fills print (woodland, water, hatching, Map 7 colours) */      /* v396: Map 7's plan window (blank = this year and the nine after) */
+    otherLeg:saved.otherLeg==="one"?"one":"each",      /* v535: "Other" points — one legend entry, or one per typed name, each its own colour (Chris, 2026-12-04) */
     photoYear:mmPhotoYear_(saved),
     firm:(function(){ try{ return (STORE&&STORE.getItem("fi_mmfirm"))||""; }catch(e){ return ""; } })()}; }
 /* v394: the photo year to print — what was typed for this source on this phone, else the year in the source's name ("York Region 2025"), else blank. */
 function mmPhotoYear_(saved){ let src=null; try{ src=imgSource_(); }catch(e){} const id=src?src.id:"", typed=(saved&&saved.photoYears&&saved.photoYears[id])||""; if(typed) return String(typed);
   const m=String(src?src.name:"").match(/\b(19|20)\d\d\b/); return m?m[0]:""; }
 function mmSaveOpts_(o){ try{ const old=JSON.parse((STORE&&STORE.getItem("fi_mmopts"+o.kind))||"null")||{}, py=Object.assign({},old.photoYears||{}); try{ py[imgSource_().id]=String(o.photoYear||""); }catch(e){}
-  STORE&&STORE.setItem("fi_mmopts"+o.kind,JSON.stringify({title:(o.title&&o.title!==o.titleDef)?o.title:"",tbLoc:o.tbLoc!==false,tbOwner:o.tbOwner!==false,tbTotal:o.tbTotal!==false,tbProg:o.tbProg!==false,aerial:o.aerial,plotSize:o.plotSize,plotNums:o.plotNums,plotColor:o.plotColor,plotComps:o.plotComps,layers:o.layers,hatch:o.hatch,plots:o.plots,feats:o.feats,lines:o.lines,names:o.names,inset:o.inset,standLabels:o.standLabels,proj:o.proj,actFrom:o.actFrom,actTo:o.actTo,fillAlpha:o.fillAlpha,labelScale:o.labelScale,insetNames:o.insetNames,townArrow:o.townArrow,lblPlace:o.lblPlace,lblTilt:o.lblTilt,lblOut2:o.lblOut2,insetPos:o.insetPos,lblArea:o.lblArea,lblPt:o.lblPt||0,lblLeaderAll:o.lblLeaderAll,waterNames:o.waterNames,lblSize:o.lblSize,insetLayers:o.insetLayers,photoYears:py,scale:o.scale,page:o.page,extent:o.extent})); STORE&&STORE.setItem("fi_mmfirm",o.firm||""); }catch(e){} }
+  STORE&&STORE.setItem("fi_mmopts"+o.kind,JSON.stringify({title:(o.title&&o.title!==o.titleDef)?o.title:"",tbLoc:o.tbLoc!==false,tbOwner:o.tbOwner!==false,tbTotal:o.tbTotal!==false,tbProg:o.tbProg!==false,aerial:o.aerial,plotSize:o.plotSize,plotNums:o.plotNums,plotColor:o.plotColor,plotComps:o.plotComps,layers:o.layers,hatch:o.hatch,plots:o.plots,feats:o.feats,lines:o.lines,names:o.names,otherLeg:o.otherLeg,inset:o.inset,standLabels:o.standLabels,proj:o.proj,actFrom:o.actFrom,actTo:o.actTo,fillAlpha:o.fillAlpha,labelScale:o.labelScale,insetNames:o.insetNames,townArrow:o.townArrow,lblPlace:o.lblPlace,lblTilt:o.lblTilt,lblOut2:o.lblOut2,insetPos:o.insetPos,lblArea:o.lblArea,lblPt:o.lblPt||0,lblLeaderAll:o.lblLeaderAll,waterNames:o.waterNames,lblSize:o.lblSize,insetLayers:o.insetLayers,photoYears:py,scale:o.scale,page:o.page,extent:o.extent})); STORE&&STORE.setItem("fi_mmfirm",o.firm||""); }catch(e){} }
 /* ---- projection ---- */
 /* v396: UTM, zone from the longitude (17 for most of southern Ontario, 18 east of 78°W), forward and inverse.
    The GPS positions are WGS 84; NAD83 (CSRS) differs by under a metre here, so the map is labelled NAD83 / UTM. */
@@ -15157,6 +15204,22 @@ function mmTownArrow_(ctx, V, D, towns, boxes){
 const MM_INSET_NAMES={auto:{fs:13,max:12}, more:{fs:11,max:18}, fewer:{fs:15,max:5}, none:{fs:0,max:0}};
 function rnShort_(name){ const ab={ROAD:"Rd",BOULEVARD:"Blvd",AVENUE:"Ave",STREET:"St",DRIVE:"Dr",CRESCENT:"Cres",COURT:"Crt",CONCESSION:"Conc",SIDEROAD:"Sdrd","SIDE ROAD":"Sdrd",HIGHWAY:"Hwy",TRAIL:"Trl",LANE:"Lane",LINE:"Line",PARKWAY:"Pkwy",PLACE:"Pl",CIRCLE:"Cir",TERRACE:"Terr",EXPRESSWAY:"Expy",REGIONAL:"Reg.",COUNTY:"County"};
   const words=String(name||"").trim().split(/\s+/); return words.map((w,i)=>{ const U=w.toUpperCase(); if(ab[U]&&i>0) return ab[U]; if(/^\d/.test(w)||/^(NE|NW|SE|SW|N|S|E|W)$/.test(U)) return U; if(/^(HWY|RR|CR)$/.test(U)) return U; return (U.charAt(0)+U.slice(1).toLowerCase()).replace(/(['-])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/^(Mc|Mac)([a-z])/,(m,a,b)=>a+b.toUpperCase()); }).join(" "); }
+/* v535: an image on four ground corners (TL, TR, BR, BL — already in page pixels), drawn in a 16×16 mesh of triangles so a rotated or
+   skewed frame lands where the screen shows it. */
+function mmWarpImg_(ctx, img, P, alpha){
+  const W=img.naturalWidth, H=img.naturalHeight, N=16, at=(u,v)=>{ const a=P[0],b=P[1],c=P[2],d=P[3];
+    return [(1-u)*(1-v)*a[0]+u*(1-v)*b[0]+u*v*c[0]+(1-u)*v*d[0], (1-u)*(1-v)*a[1]+u*(1-v)*b[1]+u*v*c[1]+(1-u)*v*d[1]]; };
+  const tri=(s0,s1,s2,d0,d1,d2)=>{ ctx.save(); ctx.beginPath(); const cx=(d0[0]+d1[0]+d2[0])/3, cy=(d0[1]+d1[1]+d2[1])/3, g=q=>{ const dx=q[0]-cx, dy=q[1]-cy, L=Math.hypot(dx,dy)||1; return [q[0]+dx/L*.6,q[1]+dy/L*.6]; };
+    const e0=g(d0),e1=g(d1),e2=g(d2); ctx.moveTo(e0[0],e0[1]); ctx.lineTo(e1[0],e1[1]); ctx.lineTo(e2[0],e2[1]); ctx.closePath(); ctx.clip();
+    const den=(s0[0]*(s2[1]-s1[1])-s1[0]*s2[1]+s2[0]*s1[1]+(s1[0]-s2[0])*s0[1]); if(!den){ ctx.restore(); return; }
+    const a=-(s0[1]*(d2[0]-d1[0])-s1[1]*d2[0]+s2[1]*d1[0]+(s1[1]-s2[1])*d0[0])/den, b=(s1[1]*d2[1]+s0[1]*(d1[1]-d2[1])-s2[1]*d1[1]+(s2[1]-s1[1])*d0[1])/den,
+      c=(s0[0]*(d2[0]-d1[0])-s1[0]*d2[0]+s2[0]*d1[0]+(s1[0]-s2[0])*d0[0])/den, d=-(s1[0]*d2[1]+s0[0]*(d1[1]-d2[1])-s2[0]*d1[1]+(s2[0]-s1[0])*d0[1])/den,
+      e=(s0[0]*(s2[1]*d1[0]-s1[1]*d2[0])+s0[1]*(s1[0]*d2[0]-s2[0]*d1[0])+(s2[0]*s1[1]-s1[0]*s2[1])*d0[0])/den, f=(s0[0]*(s2[1]*d1[1]-s1[1]*d2[1])+s0[1]*(s1[0]*d2[1]-s2[0]*d1[1])+(s2[0]*s1[1]-s1[0]*s2[1])*d0[1])/den;
+    ctx.transform(a,b,c,d,e,f); ctx.drawImage(img,0,0); ctx.restore(); };
+  ctx.save(); ctx.globalAlpha=alpha==null?1:alpha; ctx.beginPath(); ctx.rect(MM_FRAME.x,MM_FRAME.y,MM_FRAME.w,MM_FRAME.h); ctx.clip();
+  for(let i=0;i<N;i++) for(let j=0;j<N;j++){ const u0=i/N,u1=(i+1)/N,v0=j/N,v1=(j+1)/N, s00=[u0*W,v0*H],s10=[u1*W,v0*H],s11=[u1*W,v1*H],s01=[u0*W,v1*H], d00=at(u0,v0),d10=at(u1,v0),d11=at(u1,v1),d01=at(u0,v1);
+    tri(s00,s10,s11,d00,d10,d11); tri(s00,s11,s01,d00,d11,d01); }
+  ctx.restore(); }
 function mmInsetDraw_(ctx, I, B, V, aerial, o){
   let ringI_=null, majN_=null;      /* v529 */
   const F="Arial, Helvetica, sans-serif", bb=I.bbox, lat=(bb[1]+bb[3])/2, cos=Math.cos(lat*Math.PI/180), inchM=0.0254/MM_DPI, EARTH=40075016.686;
@@ -15265,6 +15328,7 @@ async function mmRender_(tract, o, onPct, frozen){
   /* v529 (Chris, 2026-12-02: "when i create a custom map i would like to be able to select the layers to show, such as property boundary,
      compartments etc."): the boundary, the compartments and their labels are layers too. Hidden ones are not drawn and leave the legend;
      the map still fits the property and the key map still marks it. */
+  const present={};
   const lyOn=k=>!(o.layers&&(o.layers[k]===0||o.layers[k]===false)), showOut=lyOn("boundary"), showComp=lyOn("comps"), showLbl=showComp&&lyOn("complabels"), CD=showComp?D.comps:[];
   const cv=document.createElement("canvas"); cv.width=MM_W; cv.height=MM_H;
   const ctx=cv.getContext("2d"); if(!ctx) throw new Error("this phone could not draw the map");
@@ -15282,8 +15346,17 @@ async function mmRender_(tract, o, onPct, frozen){
       if(t.tiles && t.missing===t.tiles && src.id!=="esri" && !isOffline()){ notes.pop(); notes.push(src.name+" gave no photo for this property — Esri was used");
         ctx.fillStyle="#d9d9d9"; ctx.fillRect(MM_FRAME.x,MM_FRAME.y,MM_FRAME.w,MM_FRAME.h); photo=IMAGERY[0]; await mmTiles_(ctx,V,IMAGERY[0],notes,onPct); }
     }catch(e){ notes.push(String(e.message||e)); } }
+  /* v535 (Chris, 2026-12-04: "when I load a PDF and georeference it and then go to print the map, it does not appear. I need … an
+     ability to turn on and off that in the map that I'm producing"): the georeferenced PDF / picture on this phone, drawn over the
+     aerial photo and under every other layer — as on the screen — when "PDF map" is ticked in the map's layers. */
+  try{ if(lyOn("pdf") && o.layers && o.layers.pdf && typeof pdfOverlay!=="undefined" && pdfOverlay && pdfOverlay._img && Array.isArray(pdfCorners) && pdfCorners.length===4){
+      const img=pdfOverlay._img; if(!img.naturalWidth){ try{ await img.decode(); }catch(e){} }
+      if(img.naturalWidth){ const op=Math.max(.1,Math.min(1,(+(($("pdfOpacity")||{}).value)||85)/100));
+        mmWarpImg_(ctx, img, pdfCorners.map(c=>V.toPx(c[0],c[1])), op); present.pdf=1;
+        notes.push("PDF map drawn: "+(typeof pdfName!=="undefined"&&pdfName||"the PDF")); }
+      else notes.push("The PDF map is not ready on this phone yet — open it on the map, then make the map again");
+  } }catch(e){ notes.push("The PDF map could not be drawn ("+String(e&&e.message||e).slice(0,60)+")"); }
   const L=D.layers||{};
-  const present={};
   /* Only what reaches the frame is drawn — and only that counts for the legend. */
   const onMap=g=>{ let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0; const add=q=>{ const p=V.toPx(q[0],q[1]); if(p[0]<x0)x0=p[0]; if(p[0]>x1)x1=p[0]; if(p[1]<y0)y0=p[1]; if(p[1]>y1)y1=p[1]; };
     g.polys.forEach(pg=>(pg[0]||[]).forEach(add)); g.lines.forEach(l=>l.forEach(add)); g.pts.forEach(add);
@@ -15360,6 +15433,7 @@ async function mmRender_(tract, o, onPct, frozen){
   townPts.forEach(t=>boxes.push({x:t.p[0]-12,y:t.p[1]-12,w:24,h:24}));      // v416: the town dots keep their room
   let townArrow=null; try{ if(o.townArrow && o.layers.towns!==false && L.towns){ townArrow=mmTownArrow_(ctx, V, D, L.towns, boxes); if(townArrow) boxes.push(townArrow.box); } }catch(e){ notes.push("Town arrow: "+String(e.message||e)); }
   if(o.layers.roadnames && D.roads) rnTypedBoxes_(ctx, V, tract, D.roads).forEach(b=>boxes.push(b));      // typed road labels are placed by hand too
+  _ftOtherCol=(o.otherLeg==="one")?null:ftOtherCols_(D.feats||[]); present._ftOther=_ftOtherCol;      // v535
   try{ ftDrawOn_(ctx, V, D.feats||[], boxes, o.aerial, present, false, "sym"); }catch(e){ notes.push("Points: "+String(e.message||e)); }   // the symbols cannot move either
   ctx.textAlign="center"; ctx.textBaseline="middle";
   const fg=o.aerial?"#fff":"#111", bg=o.aerial?"#111":"#fff";
@@ -15706,7 +15780,10 @@ function mmTitleBlock_(ctx, d, o, V, present, hc, photo){
   if(present.towns) items.push(["Town / place", (x,y)=>{ ctx.beginPath(); ctx.arc(x+23,y+13,9,0,Math.PI*2); ctx.fillStyle="#fff"; ctx.fill(); ctx.lineWidth=3; ctx.strokeStyle="#111"; ctx.stroke(); ctx.beginPath(); ctx.arc(x+23,y+13,3.5,0,Math.PI*2); ctx.fillStyle="#111"; ctx.fill(); }]);
   if(present.building||present.ft_building) items.push(["Building structure", (x,y)=>{ ctx.beginPath(); ctx.arc(x+23,y+13,10,0,Math.PI*2); ctx.fillStyle=MM_COL.building; ctx.fill(); }]);
   // v388: the points' own symbols (a building point shares the entry above)
-  [["gate","Gate"],["access","Access point"],["sar","Species at risk"],["nest","Stick nest"],["den","Den"],["other","Other feature"]].forEach(k=>{ if(present["ft_"+k[0]]) items.push([k[1], (x,y)=>ftSym_(ctx,k[0],x+23,y+13,11)]); });
+  [["gate","Gate"],["access","Access point"],["sar","Species at risk"],["nest","Stick nest"],["den","Den"]].forEach(k=>{ if(present["ft_"+k[0]]) items.push([k[1], (x,y)=>ftSym_(ctx,k[0],x+23,y+13,11)]); });
+  /* v535: each named "Other" point its own entry, in its own colour; any left unnamed (or past the palette) under "Other feature" */
+  const _fo=present._ftOther||{}; Object.keys(_fo).sort().forEach(k=>{ if(present["fto_"+k]) items.push([_fo[k].label, (x,y)=>ftSym_(ctx,"other",x+23,y+13,11,_fo[k].col)]); });
+  if(present.ft_other) items.push([Object.keys(_fo).some(k=>present["fto_"+k])?"Other feature (unnamed)":"Other feature", (x,y)=>ftSym_(ctx,"other",x+23,y+13,11,present._ftOther?"#555":undefined)]);
   if(present.ft_general) items.push(["Sensitive site, 1 km cell", (x,y)=>{ ctx.save(); ctx.beginPath(); ctx.arc(x+23,y+13,11,0,Math.PI*2); ctx.strokeStyle="#d62828"; ctx.lineWidth=2; mmDash_(ctx,[4,3]); ctx.stroke(); ctx.restore(); }]);
   if(present.lots) items.push(["Lots & concessions", (x,y)=>{ ctx.strokeStyle=MM_COL.lot; ctx.lineWidth=2; mmDash_(ctx,[3,6]); ctx.strokeRect(x+3,y+4,40,18); mmDash_(ctx,[]); }]);   // v394: one symbol on both maps
   if(present.contour) items.push(["Contours"+(present.contourInt?" ("+(present.contourInt%1?present.contourInt.toFixed(1):present.contourInt)+" m)":""), (x,y)=>{ ctx.strokeStyle=MM_COL.contour; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,y+18); ctx.quadraticCurveTo?ctx.quadraticCurveTo(x+23,y-2,x+46,y+18):ctx.lineTo(x+46,y+18); ctx.stroke(); }]);
@@ -16180,7 +16257,7 @@ function mmDownload_(k){ const m=_mmLast; if(!m) return; const b=k==="pdf"?m.pdf
 /* The options, then make it. */
 function mmOpen_(kind){
   const t=_ppTract; if(!t){ toast("Choose the property first",true); return; }
-  const o=mmOpts_(kind), names=Object.assign(kind===8?{boundary:"Property boundary (red outline)",comps:"Compartments (green outlines, fills and hatching)",complabels:"Compartment labels"}:{},{woodland:"Woodland (provincial)",lots:"Lots & concessions",roads:"Roads",roadnames:"Road names",water:"Watercourses",waterbody:"Water bodies",wetland:"Wetlands",building:"Buildings",contour:"Contours",towns:"Towns & places (named points)"});      /* v529: the custom map can leave out the boundary, the compartments or their labels (Chris, 2026-12-02) */
+  const o=mmOpts_(kind), names=Object.assign((typeof pdfOverlay!=="undefined"&&pdfOverlay)?{pdf:"PDF map on this phone ("+((typeof pdfName!=="undefined"&&pdfName)||"PDF")+") — under the other layers"}:{}, kind===8?{boundary:"Property boundary (red outline)",comps:"Compartments (green outlines, fills and hatching)",complabels:"Compartment labels"}:{},{woodland:"Woodland (provincial)",lots:"Lots & concessions",roads:"Roads",roadnames:"Road names",water:"Watercourses",waterbody:"Water bodies",wetland:"Wetlands",building:"Buildings",contour:"Contours",towns:"Towns & places (named points)"});      /* v529: the custom map can leave out the boundary, the compartments or their labels (Chris, 2026-12-02) */
   const chk=(k)=>`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmL_${k}" ${o.layers[k]?"checked":""} style="width:20px;height:20px"> ${esc(names[k])}</label>`;
   const sel=(id,opts,v)=>`<select id="${id}" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+opts.map(x=>`<option value="${esc(x[0])}"${String(v)===x[0]?" selected":""}>${esc(x[1])}</option>`).join("")+`</select>`;
   const inp=(id,v,ph)=>`<input id="${id}" type="text" value="${esc(v)}" placeholder="${esc(ph||"")}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`;
@@ -16220,7 +16297,7 @@ function mmOpen_(kind){
     ((kind===4||kind===6||kind===8)?`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmTownArrow" ${o.townArrow?"checked":""} style="width:20px;height:20px"> Arrow to the nearest town (at the map's edge, with its name and distance — not drawn when the town is on the map)</label>`:"")+
     `<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmFeats" ${o.feats?"checked":""} style="width:20px;height:20px"> Points (buildings, gates, features — the 📍 Points button)</label>`+
     `<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmLines" ${o.lines?"checked":""} style="width:20px;height:20px"> Lines and areas (trails, roads, streams, ponds, wetlands — the ⤳ Lines button)</label>`+
-    `<label style="display:flex;align-items:center;gap:8px;padding:5px 0 5px 28px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmNames" ${o.names?"checked":""} style="width:20px;height:20px"> Their names (${kind===4?"off on Map 4: at this scale the names pile up — the symbols say what is there":kind===8?"printed beside the points and lines":"on Map 6 there is room for them"})</label>`+
+    `<label style="display:flex;align-items:center;gap:8px;padding:5px 0 5px 28px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmNames" ${o.names?"checked":""} style="width:20px;height:20px"> Their names (${kind===4?"off on Map 4: at this scale the names pile up — the symbols say what is there":kind===8?"printed beside the points and lines":"on Map 6 there is room for them"})</label><div style="font-size:12px;color:#a9c9b0;margin:8px 0 3px 28px">"Other" points in the legend</div><div style="padding-left:28px">${sel("mmOtherLeg",[["each","One entry for each name typed (\"What is it?\") — each its own colour"],["one","One entry: \"Other feature\""]],o.otherLeg||"each")}</div>`+
     (ftOf_(t).some(f=>f.sens)?`<div style="font-size:12px;color:#ffd24a;margin:8px 0 3px 28px">Sensitive points (${ftOf_(t).filter(f=>f.sens).length} species-at-risk or other sensitive location${ftOf_(t).filter(f=>f.sens).length===1?"":"s"}) — never remembered between maps</div><div style="padding-left:28px">`+sel("mmSens",[["","Leave off the map"],["general","Generalized: a 1 km cell, no name (for a map that leaves your hands)"],["exact","Exact location and name (your own copy)"]],"")+`</div>`:"")+
     ((kind===6||kind===8)?`<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Photo year (printed in the credit — MFTIP asks for it; the Esri photo's date is on its metadata page)</div><input id="mmPhotoYear" type="text" inputmode="numeric" value="${esc(o.photoYear||"")}" placeholder="e.g. 2025" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`:"")+
     ((kind===6||kind===8)?`<label style="display:flex;align-items:center;gap:8px;padding:9px 0 5px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmStand" ${o.standLabels?"checked":""} style="width:20px;height:20px"> Stand description under each compartment label (composition, age, BA, QMD — from the Sheet's compartment analysis; needs signal once)</label>`:"")+
@@ -16256,7 +16333,7 @@ function mmRead_(kind){
   const pcl=v("mmPlotColor"); if(pcl && MM_PLOT_COLS.some(x=>x[0]===pcl.value)) o.plotColor=pcl.value;
   const pn=v("mmPlotNums"); if(pn) o.plotNums=!!pn.checked;
   const pcs=v("mmPlotComps"); if(pcs) o.plotComps=String(pcs.value||"").trim().slice(0,200);
-  const ft=v("mmFeats"); if(ft) o.feats=!!ft.checked; const ln=v("mmLines"); if(ln) o.lines=!!ln.checked; const nm=v("mmNames"); if(nm) o.names=!!nm.checked; const se=v("mmSens"); o.sensitive=se?(se.value==="exact"?true:(se.value==="general"?"general":false)):false;
+  const ft=v("mmFeats"); if(ft) o.feats=!!ft.checked; const ln=v("mmLines"); if(ln) o.lines=!!ln.checked; const nm=v("mmNames"); if(nm) o.names=!!nm.checked; const ol=v("mmOtherLeg"); if(ol) o.otherLeg=ol.value==="one"?"one":"each"; const se=v("mmSens"); o.sensitive=se?(se.value==="exact"?true:(se.value==="general"?"general":false)):false;
   const f=v("mmFirm"); if(f) o.firm=String(f.value||"").trim().slice(0,60);
   /* v513: labels */
   const lp=v("mmLblPlace"); if(lp) o.lblPlace=lp.value==="out"?"out":"fit"; const lt=v("mmLblTilt"); if(lt) o.lblTilt=!!lt.checked; const lo2=v("mmLblOut"); if(lo2) o.lblOut2=lo2.value==="ring"?"ring":"near";
@@ -16300,23 +16377,27 @@ function rnFetchJson_(url){ return Promise.race([fetch(url).then(r=>{ if(r&&r.ok
 /* One layer for a box: StatCan directly, else by way of the Sheet. */
 async function rnLayer_(layer, bbox){
   const q="/"+layer+"/query?geometry="+bbox.join(",")+"&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=NAME,TYPE,DIR&returnGeometry=true&outSR=4326&geometryPrecision=6&f=geojson";
-  for(const base of RN_SERVICES){ try{ const j=await rnFetchJson_(base+q); if(j&&Array.isArray(j.features)) return j.features; }catch(e){} }
-  if(connected && propBackendOk){
-    const r=await new Promise(res=>jsonp_("action=roadnames&bbox="+bbox.join(",")+"&layer="+layer, x=>res(x), 30000));
-    if(r&&r.ok&&Array.isArray(r.features)) return r.features;
-    throw new Error((r&&r.error)||"the road name service did not answer");
-  }
-  throw new Error("the road name service did not answer");
+  /* v535 (Chris, 2026-12-04: "the road names are not being fetched … when I go to print a map, it says that it can't get the road
+     names"): each way is tried twice, the Sheet's way whenever there is a connection (it used to need the property sync to have
+     answered first), and the note says why each way failed — so the cause shows on the map page. */
+  const why=[];
+  for(const base of RN_SERVICES){ for(let k=0;k<2;k++){ try{ const j=await rnFetchJson_(base+q); if(j&&Array.isArray(j.features)) return j.features;
+      why.push("StatCan: "+((j&&j.error&&(j.error.message||j.error.code))||"no features")); break; }catch(e){ if(k) why.push("StatCan: "+String(e&&e.message||e).slice(0,60)); else await new Promise(r=>setTimeout(r,800)); } } }
+  if(connected && !isOffline()){
+    for(let k=0;k<2;k++){ const r=await new Promise(res=>jsonp_("action=roadnames&bbox="+bbox.join(",")+"&layer="+layer, (x,w)=>res(x||{error:w||"no answer"}), 30000));
+      if(r&&r.ok&&Array.isArray(r.features)) return r.features; if(k) why.push("Sheet: "+String((r&&r.error)||"no answer").slice(0,60)); }
+  } else why.push("no connection");
+  const e=new Error("the road name service did not answer"); e.why=[...new Set(why)].slice(0,3).join("; "); throw e;
 }
 /* The named roads for a box, merged by name: [{name, lines:[[ [lat,lon],… ],…]}]. Kept per property. */
 async function rnRoads_(tract, bbox, notes){
   let cache=null; try{ cache=await ldbGet(rnKey_(tract)); }catch(e){}
   if(cache && lioCovers_(cache.bbox,bbox)) return cache.roads;
   if(isOffline()){ if(cache){ notes.push("Road names: only the area saved earlier (no signal)"); return cache.roads; } notes.push("Road names: none on this phone yet (no signal)"); return []; }
-  const by={}; let failed=0;
+  const by={}; let failed=0, why="";
   await Promise.all(RN_LAYERS.map(async L=>{ try{ (await rnLayer_(L,bbox)).forEach(f=>{ const nm=rnName_(f.properties||{}); if(!nm) return; const g=mmGeomParts_(f.geometry);
-      const r=by[nm]||(by[nm]={name:nm,lines:[]}); g.lines.forEach(l=>r.lines.push(l.map(q=>[+q[0].toFixed(6),+q[1].toFixed(6)]))); }); }catch(e){ failed++; } }));
-  if(failed===RN_LAYERS.length){ notes.push("Road names could not be looked up just now"+(cache?" — the names saved earlier are used":"")); return cache?cache.roads:[]; }
+      const r=by[nm]||(by[nm]={name:nm,lines:[]}); g.lines.forEach(l=>r.lines.push(l.map(q=>[+q[0].toFixed(6),+q[1].toFixed(6)]))); }); }catch(e){ failed++; if(!why&&e&&e.why) why=e.why; } }));
+  if(failed===RN_LAYERS.length){ notes.push("Road names could not be looked up just now"+(why?" ("+why+")":"")+(cache?" — the names saved earlier are used":"")); return cache?cache.roads:[]; }
   if(failed) notes.push("Some road names could not be looked up just now");
   const roads=Object.values(by).sort((a,b)=>a.name.localeCompare(b.name));
   try{ await ldbPut(rnKey_(tract),{bbox:bbox, at:new Date().toISOString(), roads:roads}); }catch(e){}
@@ -16613,7 +16694,16 @@ function ftSvg_(kind, px){ const c=ftCol_(kind); let body="";
   const halo=body.replace(/\s(fill|stroke|stroke-width)="[^"]*"/g,"");
   return `<svg width="${px}" height="${px}" viewBox="0 0 100 100" style="overflow:visible;display:block"><g fill="none" stroke="#fff" stroke-width="${kind==="den"?30:16}" stroke-linejoin="round">${halo}</g>${body}</svg>`; }
 /* On the canvas: s = half the symbol's size in px. */
-function ftSym_(ctx, kind, x, y, s){ const c=ftCol_(kind);
+/* v535: "Other" points told apart by what was typed for them — one colour per name on the printed map, and its own legend entry.
+   The names are sorted so a name keeps its colour from map to map; more than FT_OTHER_PAL names, the rest share "Other feature". */
+const FT_OTHER_PAL=["#1f4fd6","#e07b00","#8e24aa","#00897b","#c2185b","#6d4c41","#7cb342","#283593","#f9a825","#455a64"];
+let _ftOtherCol=null;
+function ftOtherKey_(f){ return String(f&&f.name||"").trim().replace(/\s+/g," ").toLowerCase(); }
+function ftOtherCols_(list){ const seen={}; (list||[]).forEach(f=>{ if(f&&f.kind==="other"){ const k=ftOtherKey_(f); if(k&&!seen[k]) seen[k]=String(f.name).trim().replace(/\s+/g," "); } });
+  const keys=Object.keys(seen).sort(), out={}; keys.forEach((k,i)=>{ if(i<FT_OTHER_PAL.length) out[k]={col:FT_OTHER_PAL[i], label:seen[k].charAt(0).toUpperCase()+seen[k].slice(1)}; }); return out; }
+function ftOtherOf_(f){ if(!_ftOtherCol||!f||f.kind!=="other") return undefined; const e=_ftOtherCol[ftOtherKey_(f)]; return e?e.col:"#555"; }
+function ftMark_(present,f){ if(_ftOtherCol&&f.kind==="other"){ const k=ftOtherKey_(f); if(_ftOtherCol[k]) present["fto_"+k]=1; else present.ft_other=1; } else present["ft_"+f.kind]=1; }
+function ftSym_(ctx, kind, x, y, s, col){ const c=col||ftCol_(kind);
   const path=()=>{ ctx.beginPath();
     if(kind==="building") ctx.arc(x,y,s*0.85,0,Math.PI*2);
     else if(kind==="den") ctx.arc(x,y,s*0.78,0,Math.PI*2);
@@ -16647,12 +16737,12 @@ function ftDrawOn_(ctx, V, list, boxes, aerial, present, names, phase){
      (a symbol cannot move; a label can); "names" adds the names afterwards. No phase = both, as before. */
   if(!list||!list.length) return;
   if(phase==="sym"){ const s=Math.round(MM_DPI*0.07), inF=p=>p[0]>=MM_FRAME.x-s&&p[0]<=MM_FRAME.x+MM_FRAME.w+s&&p[1]>=MM_FRAME.y-s&&p[1]<=MM_FRAME.y+MM_FRAME.h+s;
-    ctx.save(); list.forEach(f=>{ const p=V.toPx(+f.lat,+f.lon); if(f.gen) ftGenRing_(ctx,V,p,present); if(!inF(p)) return; ftSym_(ctx, f.kind, p[0], p[1], s); if(present) present["ft_"+f.kind]=1; boxes.push({x:p[0]-s*1.2,y:p[1]-s*1.2,w:s*2.4,h:s*2.4}); }); ctx.restore(); return; }
+    ctx.save(); list.forEach(f=>{ const p=V.toPx(+f.lat,+f.lon); if(f.gen) ftGenRing_(ctx,V,p,present); if(!inF(p)) return; ftSym_(ctx, f.kind, p[0], p[1], s, ftOtherOf_(f)); if(present) ftMark_(present,f); boxes.push({x:p[0]-s*1.2,y:p[1]-s*1.2,w:s*2.4,h:s*2.4}); }); ctx.restore(); return; }
   const F="Arial, Helvetica, sans-serif", s=Math.round(MM_DPI*0.07), inF=p=>p[0]>=MM_FRAME.x-s&&p[0]<=MM_FRAME.x+MM_FRAME.w+s&&p[1]>=MM_FRAME.y-s&&p[1]<=MM_FRAME.y+MM_FRAME.h+s;
   const free=b=>b.x>MM_FRAME.x+4&&b.y>MM_FRAME.y+4&&b.x+b.w<MM_FRAME.x+MM_FRAME.w-4&&b.y+b.h<MM_FRAME.y+MM_FRAME.h-4&&!boxes.some(a=>mmOverlap_(a,b));      /* v513: a turned label is tested by its corners */
   ctx.save();
   list.forEach(f=>{ const p=V.toPx(+f.lat,+f.lon); if(phase!=="names"&&f.gen) ftGenRing_(ctx,V,p,present); if(!inF(p)) return;
-    if(phase!=="names"){ ftSym_(ctx, f.kind, p[0], p[1], s); if(present) present["ft_"+f.kind]=1; boxes.push({x:p[0]-s*1.2,y:p[1]-s*1.2,w:s*2.4,h:s*2.4}); }
+    if(phase!=="names"){ ftSym_(ctx, f.kind, p[0], p[1], s, ftOtherOf_(f)); if(present) ftMark_(present,f); boxes.push({x:p[0]-s*1.2,y:p[1]-s*1.2,w:s*2.4,h:s*2.4}); }
     const t=String(f.name||"").trim(); if(!t||names===false) return;      // v393: Map 4 prints the symbols only
     ctx.font="bold 24px "+F; ctx.textBaseline="middle"; const w=ctx.measureText(t).width+8, h=30;
     const right={x:p[0]+s*1.4,y:p[1]-h/2,w,h}, left={x:p[0]-s*1.4-w,y:p[1]-h/2,w,h}, below={x:p[0]-w/2,y:p[1]+s*1.3,w,h}, above={x:p[0]-w/2,y:p[1]-s*1.3-h,w,h};
@@ -19237,7 +19327,7 @@ function mvMake_(i){
   const b=$("mvBody"); if(b) b.innerHTML=`<div>Fetching “${esc(it.name)}”…</div>`;
   jsonp_("action=mapverget&id="+encodeURIComponent(it.id), r=>{
     if(!r||!r.ok||!r.data||!r.data.view||!r.data.data){ toast("That version could not be fetched"+(r&&r.error?": "+r.error:""),true); mvOpen_(); return; }
-    const v=r.data, o=Object.assign({}, MM_DEF[v.kind]||MM_DEF[4], v.opts||{}, {kind:v.kind}); if(!v.opts||v.opts.names==null) o.names=true;   // v393: a version saved before v393 printed every name
+    const v=r.data, o=Object.assign({}, MM_DEF[v.kind]||MM_DEF[4], v.opts||{}, {kind:v.kind}); if(!v.opts||v.opts.names==null) o.names=true; if(!v.opts||v.opts.otherLeg==null) o.otherLeg="one";   // v535: a version saved before v535 had one "Other feature" entry   // v393: a version saved before v393 printed every name
     mmMake_(v.kind, v.tract, o, v);
   }, 90000);
 }
