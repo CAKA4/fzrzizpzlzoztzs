@@ -1456,7 +1456,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-07 · v540";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-07 · v542";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -2835,7 +2835,7 @@ function collect(){
   } else { d.POLYNAME=""; d.POLYAREA=""; d.AREASRC=""; }
   /* v480: AGE from the compartment's own record when no boundary file gave it */
   if(String(d.AGE==null?"":d.AGE).trim()===""){ try{ const _t=String(d.TRACT||"").trim(), _n=String(d.POLYNAME||d.STANDID||"").trim();
-    const _f=(_t&&_n)?cfGet_(_t,_n):null, _a=_f&&_f.fields?parseFloat(_f.fields.AGE):NaN; if(isFinite(_a)&&_a>0) d.AGE=String(Math.round(_a)); }catch(e){} }
+    const _f=(_t&&_n)?cfGet_(_t,_n):null, _a=_f&&_f.fields&&!/\d\s*[-–—]\s*\d/.test(String(_f.fields.AGE))?parseFloat(_f.fields.AGE):NaN; if(isFinite(_a)&&_a>0) d.AGE=String(Math.round(_a));      /* v541: a range ("35-100") is the compartment's, not stamped on a plot */ }catch(e){} }
   return d;
 }
 /* v480 — Chris, 2026-11-19: Kathleen's 104 plots this week came in with no POLYNAME/POLYAREA/AREASRC/AGE,
@@ -6796,6 +6796,32 @@ const REP_TABS_=[["Property Description","Property description (written summary)
   ["Site Conditions","Site Conditions"],["Wildlife Habitat","Wildlife Habitat"],["Species by Tract","Species by property"],["Species List","Species List"],
   ["Plantation Survival","Plantation Survival (when a survival report is added)"],["Plot Data","Plot Data (every field recorded at each plot)"],
   ["Data Dictionary","Data Dictionary (what each column means; Sheet and shapefile field names)"],["Plonski & Stocking","Plonski tables and the stocking method"]];
+/* v541 (Chris: "an additional drop down for user to select the fields shown in the compartment summary" and "a checkbox …
+   so the app also produces the compartment summary as a table in word file in Calibri 10pt"). Keys are the Sheet's headings. */
+const REP_CS_=[["Forest Type","Forest type"],["Plots","Number of plots"],["Area ha","Area (ha)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
+  ["BA m²/ha","Basal area (m²/ha)"],["QMD cm","Average diameter (cm)"],["Stems/ha","Stems per hectare"],["Age","Age (years)"],["Age Source","Age source"],["Age Class","Age class"],["Ht m","Average height (m)"],
+  ["Canopy Closure %","Canopy closure (%)"],["% AGS","Acceptable growing stock (%)"],
+  ["BA Sapling 6-8 cm","Basal area, saplings 6–8 cm"],["BA Pole 10-24 cm","Basal area, poles 10–24 cm"],["BA Small 26-36 cm","Basal area, small 26–36 cm"],["BA Medium 38-48 cm","Basal area, medium 38–48 cm"],["BA Large 50-60 cm","Basal area, large 50–60 cm"],["BA XLarge 61+ cm","Basal area, extra-large 61+ cm"],
+  ["Stems Sapling 6-8 cm","Stems/ha, saplings 6–8 cm"],["Stems Pole 10-24 cm","Stems/ha, poles 10–24 cm"],["Stems Small 26-36 cm","Stems/ha, small 26–36 cm"],["Stems Medium 38-48 cm","Stems/ha, medium 38–48 cm"],["Stems Large 50-60 cm","Stems/ha, large 50–60 cm"],["Stems XLarge 61+ cm","Stems/ha, extra-large 61+ cm"],
+  ["Adv Comp","Advance regeneration composition"],["Adv sph","Advance regeneration (stems/ha)"],["Early Comp","Early regeneration composition"],["Early sph","Early regeneration (stems/ha)"],["Regen Class","Regeneration stocking class"],
+  ["% Moss","Moss cover (%)"],["% Herbs","Herb cover (%)"],["% Grasses/Sedges","Grass and sedge cover (%)"],["Ground Species Observed","Ground vegetation species"],["Shrub Comp","Shrub composition"],["Shrub sph","Shrubs (stems/ha)"],
+  ["Vol m³/ha","Total volume (m³/ha)"],["Cords/ha","Volume (cords/ha)"],["Plonski Vol","Plonski normal-yield volume"],["Stocking Ratio","Stocking (BA ÷ Plonski)"],["Vol Ratio","Volume ratio"],["Yield Gap","Yield gap"],
+  ["Cavity/ha","Cavity trees/ha"],["CWD/ha","Coarse woody debris/ha"],["Snags/ha","Snags/ha"],["Total Stems","Total stems"],["Total m³","Total volume (m³)"],["Total Cords","Total volume (cords)"],["Crew Notes","Crew notes summary"]];
+const REP_CS_KEY_=["Forest Type","Plots","Area ha","Comp (>9cm)","BA m²/ha","QMD cm","Stems/ha","Age","Age Source","Ht m","% AGS","Adv Comp","Early Comp","Regen Class","Shrub Comp","Vol m³/ha","Stocking Ratio","Crew Notes"];
+function repCsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repCs"))||"{}")||{}; }catch(e){ o={}; } return o; }
+function repCsHtml_(){ const off=repCsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
+  const n=REP_CS_.filter(c=>off[c[0]]!==false).length; let word=false; try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){}
+  return `<details id="repCsBox" style="margin:10px 0 4px;border:1px solid #33623a;border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:14px;font-weight:600;color:#eafae8">Compartment Summary columns <span id="repCsN" style="color:#8fae95;font-weight:400;font-size:12px">· ${n} of ${REP_CS_.length}</span></summary>`+
+    `<div class="hint" style="margin:4px 0">Stand ID is always shown. Kept on this device.</div>`+
+    `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repCsAll_(1)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repCsAll_(2)">Key figures</button></div>`+
+    REP_CS_.map((c,i)=>`<label ${lbl}><input type="checkbox" id="repC_${i}" data-c="${esc(c[0])}" ${off[c[0]]===false?"":"checked"} onchange="repCsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`).join("")+`</details>`+
+    `<label ${lbl} style="display:flex;align-items:center;gap:8px;padding:8px 0 2px;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" id="repWord" ${word?"checked":""} onchange="repCsSave_()" style="width:20px;height:20px;flex:none"> Also send the Compartment Summary as a Word table (Calibri 10 pt)</label>`; }
+function repCsSave_(){ const o={}; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(x&&!x.checked) o[c[0]]=false; }); try{ if(STORE){ STORE.setItem("fi_repCs",JSON.stringify(o)); const w=$("repWord"); if(w) STORE.setItem("fi_repWord",w.checked?"1":"0"); } }catch(e){}
+  const n=$("repCsN"); if(n) n.textContent=`· ${REP_CS_.length-Object.keys(o).length} of ${REP_CS_.length}`; }
+function repCsAll_(m){ const key=new Set(REP_CS_KEY_); REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repCsSave_(); }
+function repCsParam_(){ const on=[]; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(x?x.checked:repCsGet_()[c[0]]!==false) on.push(c[0]); });
+  const w=$("repWord"); let word=w?w.checked:false; if(!w){ try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){} }
+  return (on.length===REP_CS_.length?"":"&csCols="+encodeURIComponent(JSON.stringify(on)))+(word?"&word=1":""); }
 function repTabsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repTabs"))||"{}")||{}; }catch(e){ o={}; } return o; }      // {name:false} = left out
 function repTabsHtml_(){ const off=repTabsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
   const n=REP_TABS_.filter(t=>off[t[0]]!==false).length;
@@ -6819,14 +6845,14 @@ function repOptsRender_(){
   h+=`<div class="hint" style="margin:10px 0 2px">The inventory summaries are always included, from every plot above.</div>`;
   if(t && (r.stands||[]).length){
     const loc=repPrescLocal_(t), pr=Object.assign({}, loc, r.presc||{});
-    h+=`<div style="margin:8px 0 2px;font-size:14px;font-weight:600;color:#eafae8">Add a survival report for:</div>`+
+    h+=`<details id="repSurvBox"${window._repSurvOpen?" open":""} ontoggle="window._repSurvOpen=this.open" style="margin:10px 0 4px;border:1px solid #33623a;border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:14px;font-weight:600;color:#eafae8">Add a survival report</summary>`+
       `<div class="hint" style="margin-bottom:4px">Tick a compartment and give its prescribed density. List the planted species too, and only they count toward survival — anything else that came in naturally is reported as ingress. Leave all unticked for a plain inventory report.</div>`+
       r.stands.map((x,i)=>{ const p=pr[String(x.s).toLowerCase()]||{};
         return `<div style="border-bottom:1px solid #1f3a24;padding:4px 0"><label ${lbl}><input type="checkbox" id="repS_${i}" data-s="${esc(x.s)}" onchange="repSurvTick_(${i})" ${cb}> <b>${esc(x.s)}</b> <span style="color:#8fae95;font-size:12px">· ${x.n} plot${x.n===1?"":"s"}</span></label>`+
           `<div id="repSB_${i}" style="display:none;padding:0 0 6px 28px"><div style="display:flex;gap:6px;align-items:center"><input id="repSph_${i}" inputmode="numeric" placeholder="stems/ha" value="${esc(p.sph||"")}" style="width:110px;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"> <span style="font-size:12px;color:#a9c9b0">prescribed stems/ha</span></div>`+
-          `<input id="repBy_${i}" placeholder="planted species (optional) — e.g. Ce Ta Pw Sw, or Pw 800; Or 600" value="${esc(p.by||"")}" style="width:100%;box-sizing:border-box;margin-top:5px;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div></div>`; }).join("");
+          `<input id="repBy_${i}" placeholder="planted species (optional) — e.g. Ce Ta Pw Sw, or Pw 800; Or 600" value="${esc(p.by||"")}" style="width:100%;box-sizing:border-box;margin-top:5px;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div></div>`; }).join("")+`</details>`;
   } else if(!t) h+=`<div class="hint" style="margin-top:6px">Choose one property to add a survival report.</div>`;
-  box.innerHTML=h+repTabsHtml_();
+  box.innerHTML=h+repTabsHtml_()+repCsHtml_();
 }
 function repSurvTick_(i){ const c=$("repS_"+i), b=$("repSB_"+i); if(b) b.style.display=(c&&c.checked)?"block":"none"; if(c&&c.checked){ const p=$("repSph_"+i); if(p&&!p.value) try{ p.focus(); }catch(e){} } }
 /* The panel's choices as request parameters; null (with a toast) if something ticked has no density. */
@@ -6845,7 +6871,7 @@ function repOptsParams_(){
   return q;
 }
 /* v540: the Excel button adds the worksheet choice (the PDF keeps every summary) */
-function repOptsParamsXlsx_(){ const q=repOptsParams_(); if(q===null) return null; const tb=repTabsParam_(); if(tb===null){ toast("Tick at least one worksheet",true); return null; } return q+tb;
+function repOptsParamsXlsx_(){ const q=repOptsParams_(); if(q===null) return null; const tb=repTabsParam_(); if(tb===null){ toast("Tick at least one worksheet",true); return null; } return q+tb+repCsParam_();
 }
 function fetchTractList_(preselect){
   const cb="__tl"+Date.now(), sep=SCRIPT_URL.includes("?")?"&":"?", sc=document.createElement("script");
@@ -7840,6 +7866,7 @@ function loadScript(src){ return new Promise((res,rej)=>{ const s=document.creat
 async function loadMapLibs(){
   if(mapLibsLoaded) return;
   if(!window.L) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js");
+  seamFixInit_();
   if(!window.shp) await loadScript("https://unpkg.com/shpjs@4.0.4/dist/shp.min.js");
   mapLibsLoaded=true;
 }
@@ -11619,7 +11646,13 @@ function exportPlotsAnalysisShp(set){
     const feats=[], recs=[];
     plots.forEach(p=>{ const u=utm17n_(p.lat,p.lon); feats.push({pts:[{x:u.x,y:u.y}], box:{xmin:u.x,ymin:u.y,xmax:u.x,ymax:u.y}});
       recs.push([p.stand||"", p.plot||"", p.ft||"", p.dom||"", p.comp||"",
-        num_(p.ba), num_(p.qmd), num_(p.stems), (p.age===""?"":String(p.age)+(p.ageEst?"*":"")), num_(p.ht),
+        num_(p.ba), num_(p.qmd), num_(p.stems),
+        /* v542: AGE = the plot's age as recorded (empty where none was); AGE_USED = the age the analysis used; AGE_SRC = where that came from.
+           A Sheet older than v542 sends no ageRec: AGE then stays as before. */
+        (p.ageRec!==undefined ? (p.ageRec===""||p.ageRec==null?"":String(p.ageRec)) : (p.age===""?"":String(p.age)+(p.ageEst?"*":""))),
+        (p.age===""?"":(p.ageRange?String(p.ageRange).replace(/–/g,"-"):String(p.age))+(p.ageEst&&!p.ageLayer?"*":"")),
+        String(p.ageSrc||(p.age===""?"":p.ageLayer?"Compartment record":p.ageEst?"Estimated from diameter":"Plots")),
+        num_(p.ht),
         num_(p.ags), num_(p.vol), (p.plonVol===""?"":String(p.plonVol)), (p.stk===""?"":String(p.stk)),
         p.cruiser||"", (p.date||"").slice(0,16)]); });
     const {shp,shx}=buildShpSet_(feats,1);
@@ -11627,7 +11660,7 @@ function exportPlotsAnalysisShp(set){
       {name:"STAND",type:"C",len:12},{name:"PLOT",type:"C",len:8},{name:"FORESTTYPE",type:"C",len:16},
       {name:"DOM_SP",type:"C",len:6},{name:"COMP",type:"C",len:60},
       {name:"BA_HA",type:"N",len:10,dec:1},{name:"QMD_CM",type:"N",len:10,dec:1},{name:"STEMS_HA",type:"N",len:10,dec:0},
-      {name:"AGE",type:"C",len:8},{name:"HT_M",type:"N",len:8,dec:1},{name:"PCT_AGS",type:"N",len:6,dec:0},
+      {name:"AGE",type:"C",len:8},{name:"AGE_USED",type:"C",len:10},{name:"AGE_SRC",type:"C",len:60},{name:"HT_M",type:"N",len:8,dec:1},{name:"PCT_AGS",type:"N",len:6,dec:0},
       {name:"VOL_M3HA",type:"N",len:10,dec:1},{name:"PLON_VOL",type:"C",len:10},{name:"STOCKING",type:"C",len:10},
       {name:"CRUISER",type:"C",len:24},{name:"DATE",type:"C",len:16}
     ], recs);
@@ -11664,7 +11697,7 @@ function exportCompartmentsAnalysisShp(set){
         let xmin=1/0,ymin=1/0,xmax=-1/0,ymax=-1/0; u.forEach(p=>{ xmin=Math.min(xmin,p.x); ymin=Math.min(ymin,p.y); xmax=Math.max(xmax,p.x); ymax=Math.max(ymax,p.y); });
         feats.push({pts:u, box:{xmin,ymin,xmax,ymax}});
         recs.push([nm, (a.nplots||0), a.ft||"", a.dom||"", a.comp||"",
-          num_(a.ba), num_(a.qmd), num_(a.stems), (a.age==null||a.age===""?"":String(a.age)+(a.ageEst?"*":"")), num_(a.ht),
+          num_(a.ba), num_(a.qmd), num_(a.stems), (a.age==null||a.age===""?"":(a.ageRange?String(a.ageRange).replace(/–/g,"-"):String(a.age))+(a.ageEst&&!a.ageLayer?"*":"")), String(a.ageSrc||(a.age==null||a.age===""?"":a.ageLayer?"Compartment record":a.ageEst?"Estimated from diameter":"Plots")), num_(a.ht),
           num_(a.ags), num_(a.vol), (a.plonVol==null||a.plonVol===""?"":String(a.plonVol)), (a.stk==null||a.stk===""?"":String(a.stk))]);
       });
     });
@@ -11674,7 +11707,7 @@ function exportCompartmentsAnalysisShp(set){
       {name:"STAND",type:"C",len:12},{name:"NPLOTS",type:"N",len:6,dec:0},{name:"FORESTTYPE",type:"C",len:16},
       {name:"DOM_SP",type:"C",len:6},{name:"COMP",type:"C",len:60},
       {name:"BA_HA",type:"N",len:10,dec:1},{name:"QMD_CM",type:"N",len:10,dec:1},{name:"STEMS_HA",type:"N",len:10,dec:0},
-      {name:"AGE",type:"C",len:8},{name:"HT_M",type:"N",len:8,dec:1},{name:"PCT_AGS",type:"N",len:6,dec:0},
+      {name:"AGE",type:"C",len:8},{name:"AGE_SRC",type:"C",len:60},{name:"HT_M",type:"N",len:8,dec:1},{name:"PCT_AGS",type:"N",len:6,dec:0},
       {name:"VOL_M3HA",type:"N",len:10,dec:1},{name:"PLON_VOL",type:"C",len:10},{name:"STOCKING",type:"C",len:10}
     ], recs);
     const ol=exOutlineShp_(propActiveTract_()?[propActiveTract_()]:propTracts_());
@@ -14184,7 +14217,7 @@ function lioTogglesHtml_(){
     const lb=LIO_LBL_KEYS[L_.k]?`<span class="visdot ${lioLbl[L_.k]!==false&&on?"on":""}" title="${esc(LIO_LBL_KEYS[L_.k])} on the map" onclick="lioLblToggle_('${L_.k}')" style="cursor:pointer;margin-right:6px;${on?"":"opacity:.45"}">Aa ${lioLbl[L_.k]!==false?"ON":"OFF"}</span>`:"";
     return `<div class="visrow"><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)} <small>(${n})</small></span>`+lb+
       `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span></div>`; }).join("")+
-    `<div class="ls-muted" style="font-size:11px;padding:2px 2px 6px">Aa = names on the map (rivers, lakes, wetlands, lots, contour heights). Tap the map for what's there.</div>`;
+    `<div class="ls-muted" style="font-size:11px;padding:2px 2px 6px">Aa = names on the map (roads, rivers, lakes, wetlands, lots, contour heights). Tap the map for what's there.</div>`;
 }
 /* ============ v399 — what the map shows at each zoom ============
    Zoomed out (below MAP_DETAIL_ZOOM) the map is for finding your way: every property's outline and name, roads and
@@ -14408,10 +14441,13 @@ function lioLabels_(){
   try{ lioLabels0_(_it); }finally{ lblSync_(lioLabelLayer,_it); } }      /* v444 */
 /* v504 (Chris, 2026-11-25): river, creek and lake names, wetland names (PSW = provincially significant) and contour
    elevations from the provincial layers' own attributes, each switchable in ◫ Layers (Aa) — shown only when that layer is on. */
-const LIO_LBL_KEYS={lots:"Lot · concession", water:"River & creek names", waterbody:"Lake & pond names", wetland:"Wetland names", contour:"Contour elevations"};
-let lioLbl={lots:true, water:true, waterbody:true, wetland:true, contour:true};
+const LIO_LBL_KEYS={lots:"Lot · concession", roads:"Road names", water:"River & creek names", waterbody:"Lake & pond names", wetland:"Wetland names", contour:"Contour elevations"};
+let lioLbl={lots:true, roads:true, water:true, waterbody:true, wetland:true, contour:true};
 try{ const v=JSON.parse((STORE&&STORE.getItem("fi_liolbl"))||"null"); if(v&&typeof v==="object") Object.assign(lioLbl,v); }catch(e){}
-function lioLblToggle_(k){ lioLbl[k]=!(lioLbl[k]!==false); try{ STORE&&STORE.setItem("fi_liolbl",JSON.stringify(lioLbl)); }catch(e){} lioLabels_(); try{ renderLayerVis_(); }catch(e){} }
+/* v542 (Chris, 2026-12-07: "the label on/off doesnt turn off"): the names went, but the switch was never redrawn — it kept saying
+   "Aa ON", so it looked as if nothing happened and a second tap put the names back. The provincial list is redrawn now. */
+function lioLblToggle_(k){ lioLbl[k]=!(lioLbl[k]!==false); try{ STORE&&STORE.setItem("fi_liolbl",JSON.stringify(lioLbl)); }catch(e){} lioLabels_();
+  try{ const box=$("lioToggles"); if(box) box.innerHTML=lioTogglesHtml_(); }catch(e){} try{ renderLayerVis_(); }catch(e){} }
 function lioLines_(f){ const g=f&&f.geometry; if(!g) return []; const ls=g.type==="LineString"?[g.coordinates]:(g.type==="MultiLineString"?g.coordinates:[]); return ls.map(l=>(l||[]).map(c=>[c[1],c[0]])); }
 function lioInRing_(lat,lon,ring){ let ins=false; for(let i=0,j=ring.length-1;i<ring.length;j=i++){ const yi=ring[i][0], xi=ring[i][1], yj=ring[j][0], xj=ring[j][1];
   if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/(yj-yi)+xi)) ins=!ins; } return ins; }
@@ -14531,6 +14567,13 @@ function lioLabels0_(_it){
       if(!c) return; lblTake_(b,"lio",1,txt); n++;
       const h=`<span style="display:inline-block;transform:translate(-50%,-50%);font:600 10px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;white-space:nowrap">${esc(txt)}</span>`;
       _it.push({k:c.join(",")+"|"+h, make:()=>L.marker(c,{interactive:false,keyboard:false,icon:L.divIcon({className:"lio-lbl",html:h,iconSize:[0,0]})})}); }); } }
+  /* v542 (Chris, 2026-12-07: "include the road names on the map"): the same names the printed maps use — Statistics Canada's
+     Road Network File, else the Ontario Road Network's official street names — with this phone's corrections and typed labels,
+     laid along the road (white, dark halo, readable on the aerial). Asked once per property and kept, like the printed maps' names. */
+  if(lioVis.roads&&lioLbl.roads!==false&&z>=14){ const rs=rnScreen_(); if(rs){ const A_=rnApply_(lioCacheTract, rs), wh="font:700 11px system-ui;color:#fff;letter-spacing:.03em;text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;";
+    A_.typed.forEach(t=>{ const a=fmap.latLngToContainerPoint(t.a), b=fmap.latLngToContainerPoint(t.b); let ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI; if(ang>90) ang-=180; if(ang<-90) ang+=180;
+      const c=[(t.a[0]+t.b[0])/2,(t.a[1]+t.b[1])/2]; if(view.contains(c)) lioPut_(_it,c,[String(t.text).toUpperCase()],11,wh,ang,String(t.text).toUpperCase(),3); });
+    A_.auto.forEach(r=>{ for(const sp of lioLineSpots_(r.lines,view).slice(0,6)) if(lioPut_(_it,sp.ll,[r.text],11,wh,sp.ang,r.text,3)) break; }); } }
   if(on("contour")&&z>=16){ let n=0; lioCache.layers.contour.fc.features.forEach(f=>{ if(n>=30) return; const e=+(f.properties||{}).ELEVATION; if(!isFinite(e)) return; const t=Math.round(e)+" m";
     for(const sp of lioLineSpots_(lioLines_(f),view).slice(0,3)) if(lioPut_(_it,sp.ll,[t],10,brown,sp.ang,t,1)){ n++; break; } }); }
 }
@@ -14780,6 +14823,14 @@ function setImagery_(id, first){
   imgDraw_();
   if(!first){ imgRender_(); toast("Aerial photo: "+src.name); }
 }
+/* v542 (Chris, 2026-12-07: "there are lines on the map from the aerial photo tiles"): the browser draws each 256 px tile on its
+   own, and where a tile edge falls between screen pixels (a phone's 2.6× or 3× screen, mid-zoom) the two edges each cover the
+   pixel only partly and the map background shows through as a hairline grid. The aerial tiles (opaque, so an overlap never
+   shows) are made 1 px larger than their step, so each one overlaps the next. Only layers asked for it (seamFix) — a
+   see-through overlay doubled along a 1 px strip would draw the very line this removes. */
+function seamFixInit_(){ if(!window.L||!L.GridLayer||L.GridLayer.__seamFix) return; L.GridLayer.__seamFix=true;
+  const o=L.GridLayer.prototype._initTile;
+  L.GridLayer.include({ _initTile:function(t){ o.call(this,t); if(this.options&&this.options.seamFix){ const z=this.getTileSize(); t.style.width=(z.x+1)+"px"; t.style.height=(z.y+1)+"px"; } } }); }
 function imgDraw_(srcOverride){
   if(typeof fmap==="undefined"||!fmap||!window.L) return;
   const src=srcOverride||imgSource_();
@@ -14787,12 +14838,12 @@ function imgDraw_(srcOverride){
   if(imgUnder){ try{ fmap.removeLayer(imgUnder); }catch(e){} imgUnder=null; }
   const esri=IMAGERY[0];
   if(src.type==="export"){
-    imgBase=new (imgExportClass_())(src,{maxZoom:22,maxNativeZoom:src.maxNative||22,crossOrigin:!!src.cors,attribution:src.credit});
+    seamFixInit_(); imgBase=new (imgExportClass_())(src,{seamFix:true,maxZoom:22,maxNativeZoom:src.maxNative||22,crossOrigin:!!src.cors,attribution:src.credit});
   } else {
     /* A cache whose first level is standard zoom 10 has nothing below it: Esri fills in there. */
     const minZ=Math.max(0,-(src.zOff||0));
-    imgBase=L.tileLayer(src.url,{maxZoom:22,maxNativeZoom:src.maxNative||19,minZoom:minZ,zoomOffset:src.zOff||0,crossOrigin:!!src.cors,attribution:src.credit});
-    if(minZ>0) imgUnder=L.tileLayer(esri.url,{maxZoom:minZ-1,maxNativeZoom:19,crossOrigin:true}).addTo(fmap);
+    seamFixInit_(); imgBase=L.tileLayer(src.url,{seamFix:true,maxZoom:22,maxNativeZoom:src.maxNative||19,minZoom:minZ,zoomOffset:src.zOff||0,crossOrigin:!!src.cors,attribution:src.credit});
+    if(minZ>0) imgUnder=L.tileLayer(esri.url,{seamFix:true,maxZoom:minZ-1,maxNativeZoom:19,crossOrigin:true}).addTo(fmap);
   }
   imgBase.addTo(fmap); try{ imgBase.setZIndex(0); if(imgUnder) imgUnder.setZIndex(0); }catch(e){}
   try{ if(MAP_ALPHA.photo<100){ imgBase.setOpacity(MAP_ALPHA.photo/100); if(imgUnder) imgUnder.setOpacity(MAP_ALPHA.photo/100); } }catch(e){}      // v401
@@ -15128,7 +15179,10 @@ async function mmTiles_(ctx, V, src, notes, onPct){
   /* set a tile down by three of its corners — on a Mercator page that is the plain axis-aligned draw */
   const put=(im,x,y,sx,sy,sw)=>{ const nw=tileLL(x,y), ne=tileLL(x+1,y), sw_=tileLL(x,y+1), p0=V.toPx(nw[0],nw[1]), p1=V.toPx(ne[0],ne[1]), p2=V.toPx(sw_[0],sw_[1]);
     const ax=(p1[0]-p0[0])/256, ay=(p1[1]-p0[1])/256, bx=(p2[0]-p0[0])/256, by=(p2[1]-p0[1])/256;
-    ctx.save(); ctx.setTransform(ax,ay,bx,by,p0[0],p0[1]); if(sw!=null) ctx.drawImage(im,sx,sy,sw,sw,0,0,256.6,256.6); else ctx.drawImage(im,0,0,256.6,256.6); ctx.restore(); };
+    /* v542: the overlap is 1.5 PAGE pixels. It was 0.6 tile pixels, and a tile is drawn at ½–1× (the next finer level is
+       fetched), so the overlap fell to 0.3 px — under a pixel, which a smoothing canvas leaves as a faint grid line. */
+    const sc=Math.max(1e-6, Math.min(Math.hypot(ax,ay), Math.hypot(bx,by))), ext=256+1.5/sc;
+    ctx.save(); ctx.setTransform(ax,ay,bx,by,p0[0],p0[1]); if(sw!=null) ctx.drawImage(im,sx,sy,sw,sw,0,0,ext,ext); else ctx.drawImage(im,0,0,ext,ext); ctx.restore(); };
   const jobs=[]; for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++) jobs.push({x,y});
   if(jobs.length>420) throw new Error("too many photo tiles at this scale — choose a smaller scale number");
   let done=0, miss=0, coarse=0, k=0;
@@ -16572,6 +16626,16 @@ function rnApply_(tract, roads){
   roads.forEach(r=>{ const ov=u.ov[r.name]||{}; if(ov.hide) return; auto.push({text:String(ov.text||r.name).toUpperCase(), lines:r.lines, src:r.src}); });
   return {auto, typed:(u.add||[]).filter(x=>x&&x.text&&x.a&&x.b)};
 }
+/* v542: the road names for the on-screen map — the property's saved names (the same store the printed maps fill), fetched for the
+   provincial layers' box when there are none or they don't cover it (online only); the labels are redrawn when they arrive. */
+let _rnScr={t:"", roads:null, busy:""};
+function rnScreen_(){ const t=lioCacheTract; if(!t||!lioCache) return null; const k=propK_(t);
+  if(_rnScr.t===k&&_rnScr.roads&&(_rnScr.roads.length||Date.now()-_rnScr.at<600000)) return _rnScr.roads;      /* none found: asked again after 10 min */ if(_rnScr.busy===k) return null; _rnScr.busy=k;
+  (async()=>{ let roads=null; const bb=lioCache&&lioCache.bbox;
+    try{ const c=await ldbGet(rnKey_(t)); if(c&&c.roads&&(!bb||lioCovers_(c.bbox,bb)||isOffline())) roads=c.roads; }catch(e){}
+    if(!roads&&bb&&!isOffline()){ try{ roads=await rnRoads_(t, bb, []); }catch(e){} }
+    if(_rnScr.busy!==k) return; _rnScr={t:k, roads:roads||[], busy:"", at:Date.now()}; try{ lioLabels_(); }catch(e){} })();
+  return null; }
 /* Lay a name along a road: on the longest visible stretch, at the point in its middle, turned to the
    road's direction there (measured over the length of the text), kept upright; skipped where it would
    sit on another label. */
@@ -18743,15 +18807,26 @@ function csAttrOpen_(id){
   const opts=MFTIP_CLASSES.map(o=>`<option value="${esc(o[0])}"${String(rec.cls||"")===o[0]?" selected":""}>${esc(o[1])}</option>`).join("");
   showDataSheet_("Compartment", `<div style="font-size:12px;color:#a9c9b0;margin-bottom:8px">${ha.toFixed(2)} ha · ${(ha*HA_AC).toFixed(2)} ac on the map${parts>1?` · one of ${parts} pieces named ${esc(c.name)} (they count as one compartment)`:""}${(()=>{ const A=propAdjFor_(c.tract,c.name); return A?`<br><span style="color:#e8c35a">Adjusted: ${esc(A.txt)}</span>`:""; })()}</div>`+
     `<label style="display:block;margin-bottom:8px"><span style="display:block;font-size:12px;color:#a9c9b0">Name</span><input id="csName" type="text" value="${esc(c.name)}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label>`+
+    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Age (years) — one age, or a range for a stand of several ages, e.g. 35-100</span><input id="csAge" type="text" autocomplete="off" placeholder="e.g. 45 or 35-100" value="${esc(String(((cfGet_(c.tract,c.name)||{}).fields||{}).AGE||"").replace(/^0$/,""))}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label><label style="display:flex;gap:8px;align-items:flex-start;margin:-4px 0 10px;font-size:13px;color:#cfe3d2"><input id="csAgeOvr" type="checkbox" style="width:20px;height:20px;flex:none;margin-top:1px"${/^(1|true|yes|y)$/i.test(String(((cfGet_(c.tract,c.name)||{}).fields||{}).AGEOVR||""))?" checked":""}><span>Use this age instead of the ages recorded on the plots<br><span style="color:#a9c9b0;font-size:12px">Unticked, it is used only where no plot has an age.</span></span></label>`+
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">MFTIP class</span><select id="csCls" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${opts}</select></label>`+
-    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Property (tract)</span><select id="csTract" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${propTracts_().map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(c.tract)?" selected":""}>${esc(t)}</option>`).join("")}<option value="__new__">New property…</option></select></label>`+
+    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Property (tract)</span><select id="csTract" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${(l=>l.some(t=>propK_(t)===propK_(c.tract))||!c.tract?l:[c.tract].concat(l))(propTracts_()).map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(c.tract)?" selected":""}>${esc(t)}</option>`).join("")}<option value="__new__">New property…</option></select></label>`+
     `<div style="font-size:11px;color:#8fae95;margin-bottom:10px">Give two pieces the same name to count them as one compartment. Choose another property to move this piece to it.</div>`+
     `<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" class="btn submit" style="flex:1" onclick="csAttrSave_('${esc(id)}')">Save</button><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_()">Cancel</button></div>`+
     (_csEd?"":`<div style="display:flex;gap:8px"><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_();csEdit_('${esc(c.tract)}');csMode_('cut')">✂ Cut it</button><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_();csEdit_('${esc(c.tract)}');csMode_('merge')">⊕ Join</button><button type="button" class="btn ghost" style="flex:1;border-color:#7a3a3a;color:#e9c9c9" onclick="csRemove_('${esc(id)}')">🗑 Remove</button></div>`));
 }
 function csAttrSave_(id){ const n=$("csName"), k=$("csCls"), tsel=$("csTract"); const c=(PROPS.shapes||{})[id]; if(!c) return;
   let to=tsel?String(tsel.value||""):""; if(to==="__new__"){ to=prompt("Name of the new property:",""); if(to===null) return; to=String(to).trim(); if(!to) return; }
+  /* v541 (Chris: "add an age that can be edited on the compartment if it is created in the app" — "e.g. 35-100 … for W-1"):
+     kept with the compartment's fields (Compartment Fields on the Sheet), where the summaries look when the plots carry no age */
+  const ag=$("csAge"), agV=ag?String(ag.value||"").trim().replace(/\s*(to|–|—)\s*/i,"-").replace(/\s+/g,""):null;
+  if(agV!=null && agV!=="" && !/^\d{1,3}(-\d{1,3})?$/.test(agV)){ toast("Age: a number of years, or a range such as 35-100",true); return; }
+  if(agV && /-/.test(agV)){ const [a,b]=agV.split("-").map(Number); if(!(b>a)){ toast("Age range: the first number should be the younger, e.g. 35-100",true); return; } }
   if(csSetAttr_(id, n?n.value:"", k?k.value:null)){
+    if(agV!=null){ const nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}); const was=String(f.AGE||"")+"|"+String(f.AGEOVR||"");
+      if(agV) f.AGE=agV; else delete f.AGE;
+      /* v542: "use this age instead of the ages recorded on the plots" — only meaningful with an age */
+      const ov=$("csAgeOvr"); if(ov && ov.checked && agV) f.AGEOVR="1"; else delete f.AGEOVR;
+      if(String(f.AGE||"")+"|"+String(f.AGEOVR||"")!==was){ cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } }
     if(to && propK_(to)!==propK_(c.tract)){ const pc=(PROPS.shapes||{})[id]; try{ taApply_([{src:"piece",pc,name:pc.name,tract:pc.tract}], to); toast(pc.name+" is now a compartment of "+to); }catch(e){ toast("Could not move it: "+String(e&&e.message||e).slice(0,80),true); } }
     closeDataSheet_(); csRender_(); } }
 /* v419 — a piece removed from the layer (a mistaken draw, say); its neighbours are not changed, so the outline keeps a gap there. */
