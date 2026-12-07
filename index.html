@@ -1191,6 +1191,7 @@ try{ (function(){
       </details>
 
       <details class="mgroup" id="mgExport"><summary>📤 Export data</summary>
+        <button type="button" onclick="closeMore();invOpen_()">📦 Plots + photos — Excel and a zip<span class="msub">Every plot in a workbook, and every photo in folders by property and compartment — one property or all</span></button>
         <button type="button" onclick="closeMore();gxOpen_()">🗂 Geodatabase for ArcGIS — with photos<span class="msub">Every layer and the plot photos, for one property or all</span></button>
         <button type="button" onclick="closeMore();areaXlsxOpen_()">📐 Compartment areas → Excel<span class="msub">Every compartment's area to 4 decimals (m², ha, ac, adjusted ac) — any property, with or without plots</span></button>
         <button type="button" onclick="closeMore();openMap().then(()=>openMapExport())">📍 Shapefile or CSV…<span class="msub">Plots or compartments, with or without the analysis — you choose</span></button>
@@ -1455,7 +1456,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-04 · v537";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-07 · v540";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -6786,6 +6787,28 @@ function repOptsLoad_(){
   box.innerHTML=`<div class="hint" style="padding:4px 0">Reading ${t?esc(t)+"'s":"the"} plots…</div>`; _repInfo=null;
   jsonpAction_("exportinfo"+(t?"&tract="+encodeURIComponent(t):""), r=>{ if(seq!==_repSeq) return; _repInfo=(r&&r.ok)?r:{years:{},stands:[],presc:{}}; repOptsRender_(); });
 }
+/* v540 (Chris, 2026-12-07: "when creating the excel file in analyse and email report show a picklist of worksheets to include /
+   exclude in the excel file – not all need to be provided to the client"). The ticks are kept on this device; untick any the
+   client does not need. Sent as tabs=[…] only when some are left out (none = every worksheet, as before). */
+const REP_TABS_=[["Property Description","Property description (written summary)"],["Compartment Summary","Compartment Summary"],["Plot Summary","Plot Summary"],
+  ["Species Summary","Species Summary"],["Tree Marking","Tree Marking"],["Size Class Summary","Size Class Summary"],["Diameter Classes","Diameter Classes"],
+  ["Quality Breakdown","Quality Breakdown"],["DBH Range","DBH Range (what comes out, what stays)"],["Regeneration","Regeneration"],["Ground Vegetation","Ground Vegetation"],
+  ["Site Conditions","Site Conditions"],["Wildlife Habitat","Wildlife Habitat"],["Species by Tract","Species by property"],["Species List","Species List"],
+  ["Plantation Survival","Plantation Survival (when a survival report is added)"],["Plot Data","Plot Data (every field recorded at each plot)"],
+  ["Data Dictionary","Data Dictionary (what each column means; Sheet and shapefile field names)"],["Plonski & Stocking","Plonski tables and the stocking method"]];
+function repTabsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repTabs"))||"{}")||{}; }catch(e){ o={}; } return o; }      // {name:false} = left out
+function repTabsHtml_(){ const off=repTabsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
+  const n=REP_TABS_.filter(t=>off[t[0]]!==false).length;
+  return `<details id="repTabsBox" style="margin:10px 0 4px;border:1px solid #33623a;border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:14px;font-weight:600;color:#eafae8">Worksheets in the Excel file <span id="repTabsN" style="color:#8fae95;font-weight:400;font-size:12px">· ${n} of ${REP_TABS_.length}</span></summary>`+
+    `<div class="hint" style="margin:4px 0">Untick the worksheets the client doesn't need. Your choice is kept on this device.</div>`+
+    `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repTabsAll_(true)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repTabsAll_(false)">The summaries only</button></div>`+
+    REP_TABS_.map((t,i)=>`<label ${lbl}><input type="checkbox" id="repT_${i}" data-t="${esc(t[0])}" ${off[t[0]]===false?"":"checked"} onchange="repTabsSave_()" style="width:20px;height:20px;flex:none"> ${esc(t[1])}</label>`).join("")+`</details>`; }
+function repTabsSave_(){ const o={}; REP_TABS_.forEach((t,i)=>{ const c=$("repT_"+i); if(c&&!c.checked) o[t[0]]=false; }); try{ if(STORE) STORE.setItem("fi_repTabs",JSON.stringify(o)); }catch(e){}
+  const n=$("repTabsN"); if(n) n.textContent=`· ${REP_TABS_.length-Object.keys(o).length} of ${REP_TABS_.length}`; }
+function repTabsAll_(all){ const keep=new Set(["Compartment Summary","Plot Summary","Species Summary","Regeneration","Ground Vegetation","Data Dictionary"]);
+  REP_TABS_.forEach((t,i)=>{ const c=$("repT_"+i); if(c) c.checked=all||keep.has(t[0]); }); repTabsSave_(); }
+function repTabsParam_(){ const on=[]; REP_TABS_.forEach((t,i)=>{ const c=$("repT_"+i); if(c?c.checked:repTabsGet_()[t[0]]!==false) on.push(t[0]); });
+  if(!on.length) return null; return on.length===REP_TABS_.length?"":"&tabs="+encodeURIComponent(JSON.stringify(on)); }
 function repOptsRender_(){
   const box=$("reportOpts"), r=_repInfo; if(!box||!r) return; const t=$("reportTractSel").value;
   const ys=Object.keys(r.years||{}).sort().reverse();
@@ -6803,7 +6826,7 @@ function repOptsRender_(){
           `<div id="repSB_${i}" style="display:none;padding:0 0 6px 28px"><div style="display:flex;gap:6px;align-items:center"><input id="repSph_${i}" inputmode="numeric" placeholder="stems/ha" value="${esc(p.sph||"")}" style="width:110px;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"> <span style="font-size:12px;color:#a9c9b0">prescribed stems/ha</span></div>`+
           `<input id="repBy_${i}" placeholder="planted species (optional) — e.g. Ce Ta Pw Sw, or Pw 800; Or 600" value="${esc(p.by||"")}" style="width:100%;box-sizing:border-box;margin-top:5px;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div></div>`; }).join("");
   } else if(!t) h+=`<div class="hint" style="margin-top:6px">Choose one property to add a survival report.</div>`;
-  box.innerHTML=h;
+  box.innerHTML=h+repTabsHtml_();
 }
 function repSurvTick_(i){ const c=$("repS_"+i), b=$("repSB_"+i); if(b) b.style.display=(c&&c.checked)?"block":"none"; if(c&&c.checked){ const p=$("repSph_"+i); if(p&&!p.value) try{ p.focus(); }catch(e){} } }
 /* The panel's choices as request parameters; null (with a toast) if something ticked has no density. */
@@ -6821,6 +6844,9 @@ function repOptsParams_(){
   if(surv.length){ q+="&surv="+encodeURIComponent(JSON.stringify(surv)); try{ if(STORE) STORE.setItem("fi_presc_"+String(t).toLowerCase(), JSON.stringify(loc)); }catch(e){} }
   return q;
 }
+/* v540: the Excel button adds the worksheet choice (the PDF keeps every summary) */
+function repOptsParamsXlsx_(){ const q=repOptsParams_(); if(q===null) return null; const tb=repTabsParam_(); if(tb===null){ toast("Tick at least one worksheet",true); return null; } return q+tb;
+}
 function fetchTractList_(preselect){
   const cb="__tl"+Date.now(), sep=SCRIPT_URL.includes("?")?"&":"?", sc=document.createElement("script");
   const cleanup=()=>{ try{ delete window[cb]; }catch(e){ window[cb]=undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); };
@@ -6832,7 +6858,7 @@ function fetchTractList_(preselect){
       if(keep && [...sel.options].some(o=>o.value.toLowerCase()===String(keep).toLowerCase())){ setSel(sel,keep); repOptsLoad_(); } }catch(e){} cleanup(); };
   sc.onerror=cleanup; sc.src=SCRIPT_URL+sep+tokQ_()+"action=tractlist&callback="+cb; document.body.appendChild(sc);
 }
-function runReport(){ const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParams_(); if(q===null) return; closeReportModal(); emailReport(t,q); }
+function runReport(){ const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q); }
 function runReportPdf(){ const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q=repOptsParams_(); if(q===null) return; closeReportModal(); emailSummaryPdf(t,q); }
 // Email the workbook (data + all summary tabs) to the person's own address. A tract analyses that property alone.
 /* ---------- v496: the export's progress, with "Send as is" ----------
@@ -15289,11 +15315,37 @@ function mmInsetDraw_(ctx, I, B, V, aerial, o){
   ctx.restore(); ctx.strokeStyle="#111"; ctx.lineWidth=2.5; ctx.strokeRect(B.x,B.y,B.w,B.h);
 }
 /* Everything a map draws, as plain data — gathered live, or taken from a saved version (v385). */
+/* v538 (Chris, 2026-12-04: "When I press make the map, I don't know if it is working and it can take a while") — a panel over
+   everything while a map is made: what it is doing now, the steps done with their seconds, and the time so far. Steps come from
+   mmGather_/mmRender_/mmMake_ through mmStep_, which also lets the screen paint before the long drawing. */
+let _mmProg=null;
+function mmProgShow_(title){ mmProgHide_(); const el=document.createElement("div"); el.id="mmProg";
+  el.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(6,14,8,.72);display:flex;align-items:center;justify-content:center;padding:16px";
+  el.innerHTML=`<div style="background:#13231a;border:1px solid #33623a;border-radius:14px;padding:18px 18px 14px;width:100%;max-width:420px;color:#e8f0e6;font-family:inherit;box-shadow:0 8px 30px rgba(0,0,0,.5)">
+    <div style="display:flex;align-items:center;gap:12px"><div class="mmSpin" style="width:26px;height:26px;border-radius:50%;border:4px solid #2c4a33;border-top-color:#49c37a;flex:none;animation:mmSpin 0.9s linear infinite"></div>
+      <div style="font-size:17px;font-weight:700;line-height:1.25">${esc(title)}</div></div>
+    <div id="mmProgNow" style="font-size:15px;margin:14px 0 4px;color:#ffd24a">Starting…</div>
+    <div style="height:6px;background:#22392a;border-radius:3px;overflow:hidden;margin:6px 0 10px"><div id="mmProgBar" style="height:100%;width:3%;background:#49c37a;transition:width .3s"></div></div>
+    <div id="mmProgDone" style="font-size:13px;color:#a9c9b0;line-height:1.55"></div>
+    <div id="mmProgTime" style="font-size:12px;color:#8fae95;margin-top:8px">0 s</div></div>`;
+  if(!document.getElementById("mmSpinCss")){ const st=document.createElement("style"); st.id="mmSpinCss"; st.textContent="@keyframes mmSpin{to{transform:rotate(360deg)}}"; document.head.appendChild(st); }
+  document.body.appendChild(el);
+  const t0=Date.now(); _mmProg={el, t0, step:null, stepAt:t0, done:[], tick:setInterval(()=>{ const t=$("mmProgTime"); if(t) t.textContent=Math.round((Date.now()-t0)/1000)+" s so far"+(_mmProg&&_mmProg.step?" · this step "+Math.round((Date.now()-_mmProg.stepAt)/1000)+" s":""); },500)}; }
+function mmProgHide_(){ if(_mmProg){ try{ clearInterval(_mmProg.tick); }catch(e){} try{ _mmProg.el.remove(); }catch(e){} } _mmProg=null; const old=document.getElementById("mmProg"); if(old) old.remove(); }
+const MM_STEPS=["Compartments and the property","Provincial layers (roads, water, lots…)","Road names","Locator inset","Stand descriptions from the Sheet","Aerial photo","Drawing the map — labels, symbols, legend","Making the PDF"];
+function mmStep_(txt, pct){ const P=_mmProg; if(!P) return Promise.resolve();
+  if(txt!==P.step){ if(P.step) P.done.push([P.step, Math.round((Date.now()-P.stepAt)/100)/10]); P.step=txt; P.stepAt=Date.now();
+    const d=$("mmProgDone"); if(d) d.innerHTML=P.done.map(x=>`✓ ${esc(x[0])} <span style="opacity:.7">${x[1]} s</span>`).join("<br>"); }
+  const n=$("mmProgNow"); if(n) n.textContent=txt+(pct!=null?" — "+pct+"%":"")+"…";
+  const i=MM_STEPS.indexOf(txt), b=$("mmProgBar"); if(b&&i>=0){ const f=(i+(pct!=null?pct/100:0.3))/MM_STEPS.length; b.style.width=Math.max(3,Math.round(f*100))+"%"; }
+  return new Promise(r=>setTimeout(r,30)); }      // the screen paints before the next long step
 async function mmGather_(tract, o, V, notes){
+  await mmStep_(MM_STEPS[0]);
   const d=mmData_(tract);
+  await mmStep_(MM_STEPS[1]);
   const L=await mmLayers_(tract, V.bbox(), o.layers, notes);
   let roads={auto:[],typed:[]};
-  if(o.layers.roadnames){ try{ roads=rnApply_(tract, await rnRoads_(tract, V.bbox(), notes)); }catch(e){ notes.push("Road names: "+String(e.message||e)); } }
+  if(o.layers.roadnames){ await mmStep_(MM_STEPS[2]); try{ roads=rnApply_(tract, await rnRoads_(tract, V.bbox(), notes)); }catch(e){ notes.push("Road names: "+String(e.message||e)); } }
   let plots=[];
   if(o.plots){ const g=tmapGroupByTract_(), key=Object.keys(g).find(t=>propK_(t)===propK_(tract)), only=mmPlotComps_(o);
     plots=((key&&g[key].plots)||[]).filter(q=>!only.length||only.indexOf(String(q.stand||"").trim().toLowerCase())>=0).map(q=>({lat:q.lat,lon:q.lon,num:q.num,stand:q.stand}));
@@ -15305,9 +15357,10 @@ async function mmGather_(tract, o, V, notes){
   /* v388: the points — sensitive ones only when the map asks for them, and say how many were left off. */
   let feats=[]; if(o.feats!==false){ const ff=ftFor_(tract,o); feats=ff.list; if(ff.left) notes.push(ff.left+" sensitive point"+(ff.left===1?" was":"s were")+" left off the map (choose how sensitive points print on the options page)"); if(ff.general) notes.push(ff.general+" sensitive point"+(ff.general===1?" is":"s are")+" shown generalized to a 1 km cell, without a name"); }
   const lines=o.lines===false?[]:lnFor_(tract);      // v389
+  if(o.inset) await mmStep_(MM_STEPS[3]);
   const inset=o.inset?await mmInsetGather_(tract, propExtent_(tract), notes, o):null;      // v394
   /* v395: the stand description under the compartment label — from the Sheet's compartment analysis */
-  if(o.standLabels){ const fresh=standAnAt&&(Date.now()-standAnAt)<3600000; if(!fresh){ const ok=await pkStandAn_(); if(!ok) notes.push("Stand labels: the Sheet's compartment analysis could not be fetched"+(standAnAt?" — figures from its last answer":" — no stand figures on this map")); }
+  if(o.standLabels){ const fresh=standAnAt&&(Date.now()-standAnAt)<3600000; if(!fresh){ await mmStep_(MM_STEPS[4]); const ok=await pkStandAn_(); if(!ok) notes.push("Stand labels: the Sheet's compartment analysis could not be fetched"+(standAnAt?" — figures from its last answer":" — no stand figures on this map")); }
     d.comps.forEach(c=>{ const a=standAnGet_(c.name, tract); if(!a) return; const v=k=>(a[k]==null||a[k]==="")?"":String(a[k]);
       const bits=[]; if(v("age")) bits.push(v("age")+(a.ageEst?"*":"")+" yr"); if(v("ba")) bits.push("BA "+v("ba")); if(v("qmd")) bits.push("QMD "+v("qmd")); if(v("ht")) bits.push(v("ht")+" m");
       c.stand={comp:v("comp"), figs:bits.join(" · "), ft:v("ft")}; }); }
@@ -15343,6 +15396,7 @@ async function mmRender_(tract, o, onPct, frozen){
   let photo=null;
   if(o.aerial){ ctx.fillStyle="#d9d9d9"; ctx.fillRect(MM_FRAME.x,MM_FRAME.y,MM_FRAME.w,MM_FRAME.h);
     const src=o.src||(frozen&&frozen.imagery&&IMAGERY.find(x=>x.id===frozen.imagery.id))||imgSource_(); photo=src;
+    await mmStep_(MM_STEPS[5]);
     try{ const t=await mmTiles_(ctx,V,src,notes,onPct);
       /* Not one tile: no coverage here, or a server that will not let a photo be printed (no CORS) —
          either way, Esri, and say so. */
@@ -15359,6 +15413,7 @@ async function mmRender_(tract, o, onPct, frozen){
         notes.push("PDF map drawn: "+(typeof pdfName!=="undefined"&&pdfName||"the PDF")); }
       else notes.push("The PDF map is not ready on this phone yet — open it on the map, then make the map again");
   } }catch(e){ notes.push("The PDF map could not be drawn ("+String(e&&e.message||e).slice(0,60)+")"); }
+  await mmStep_(MM_STEPS[6]);
   const L=D.layers||{};
   /* Only what reaches the frame is drawn — and only that counts for the legend. */
   const onMap=g=>{ let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0; const add=q=>{ const p=V.toPx(q[0],q[1]); if(p[0]<x0)x0=p[0]; if(p[0]>x1)x1=p[0]; if(p[1]<y0)y0=p[1]; if(p[1]>y1)y1=p[1]; };
@@ -15851,14 +15906,15 @@ async function mmMake_(kind, tract, o, frozen){
   if(!frozen){ const pf=mmPreflight_(tract,o); if(pf.length && !confirm("Before "+mmName_(kind)+" is drawn — "+pf.length+" thing"+(pf.length===1?"":"s")+" a reviewer would notice:\n\n• "+pf.join("\n• ")+"\n\nMake the map anyway?")) return; }
   _mmBusy=true; if(!frozen) mmSaveOpts_(o);
   try{
-    toast("Drawing "+mmName_(kind)+"…");
-    let r=await mmRender_(tract,o,pct=>toast(mmName_(kind)+" — aerial photo "+pct+"%"),frozen);
+    mmProgShow_("Making "+mmName_(kind)+(tract?" — "+tract:""));
+    let r=await mmRender_(tract,o,pct=>mmStep_(MM_STEPS[5],pct),frozen);
     let jpg=null;
     try{ jpg=r.canvas.toDataURL("image/jpeg",0.9); }
     catch(e){       // a photo server without the headers a canvas needs: draw it again on Esri
       if(!o.aerial) throw e;
       r=await mmRender_(tract,Object.assign({},o,{src:IMAGERY[0]}),null,frozen); r.notes.push("the chosen photo cannot be printed from this phone, so Esri was used");
       jpg=r.canvas.toDataURL("image/jpeg",0.9); }
+    await mmStep_(MM_STEPS[7]);
     const pg=MM_PAGES[MM_PAGE];
     const pdf=tmapPdf_([{bytes:tmapB64ToBytes_(jpg), w:MM_W, h:MM_H}], Math.round(pg.w*72), Math.round(pg.h*72));
     const base=((kind===8?"Map_"+(o.title||"Custom"):"Map"+kind)+"_"+tract).replace(/[^A-Za-z0-9_-]+/g,"_").slice(0,60)+"_"+nowStr().slice(0,10);
@@ -15867,9 +15923,9 @@ async function mmMake_(kind, tract, o, frozen){
     const toDrive=connected && !isOffline();
     _mmLast={kind, tract, base, pdfBlob, jpgBlob, jpg, notes:r.notes, scale:r.scale, toDrive, page:MM_PAGE, o, view:r.view, data:r.data, imagery:r.imagery, frozen:!!frozen};
     if(toDrive){ try{ driveSave_(pdfBlob, base+".pdf", "map"); driveSave_(jpgBlob, base+".jpg", "map"); }catch(e){} }
-    mmShowResult_();
-  } catch(e){ toast(mmName_(kind)+" could not be made: "+String(e&&e.message||e),true); }
-  finally{ _mmBusy=false; }
+    mmProgHide_(); mmShowResult_();
+  } catch(e){ mmProgHide_(); toast(mmName_(kind)+" could not be made: "+String(e&&e.message||e),true); }
+  finally{ _mmBusy=false; mmProgHide_(); }
 }
 function mmShowResult_(){
   const m=_mmLast; if(!m) return;
@@ -16178,6 +16234,76 @@ async function gxPhotos_(want, onStep){ const files=[], match={plots:[],map_poin
   await Promise.all([lane(),lane(),lane()]);
   return {files, match, missing}; }
 /* ---- the sheet ---- */
+/* v539 (Chris, 2026-12-05: "download the inventory and … all the photos zipped … Can we build this into the app as well?") —
+   Menu → Export data → 📦 Plots + photos: the plots from the Sheet in a workbook (Summary · Plots, every column · Photos, one row
+   a photo with a link that opens it) and the photos themselves in a zip, in folders photos/<property>/<compartment>/. A season's
+   photos run to hundreds of MB, so the zip comes in parts of about INV_PART_MB each; the workbook and README go in the last part. */
+let INV_PART_MB=250, _inv=null;
+function invOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="function"&&propActiveTract_())||_ppTract||"";
+  const opt=t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`;
+  showInfoSheet_("📦 Plots + photos",
+    `<div style="font-size:13px;line-height:1.45;margin-bottom:10px">An <b>Excel workbook</b> of the plots from the Sheet — a summary by property, every plot with every column, and a <b>Photos</b> tab with a link to each photo — and the <b>photos</b> in a zip, in a folder for each property and compartment.</div>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="invTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${ts.map(opt).join("")}<option value="*"${cur?"":" selected"}>Every property</option></select>`+
+    `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
+    `<label style="display:block;margin:4px 0"><input type="radio" name="invPh" value="in" checked> The workbook and the photos, zipped <span style="color:#8fae95;font-size:12px">(about 0.6 MB a photo; over ${INV_PART_MB} MB comes in parts — every property: use a laptop on Wi-Fi)</span></label>`+
+    `<label style="display:block;margin:4px 0 12px"><input type="radio" name="invPh" value="link"> The workbook only — the photos as links</label>`+
+    `<div id="invProg" style="font-size:13px;min-height:1.4em;margin-bottom:8px"></div>`+
+    `<div style="display:flex;gap:8px"><button type="button" id="invGo" class="btn" style="flex:2" onclick="invRun_()">Download</button><button type="button" id="invStop" class="btn" style="flex:1;display:none" onclick="if(_inv)_inv.stop=true">Stop</button></div>`); }
+function invSay_(h){ const e=$("invProg"); if(e) e.innerHTML=h; }
+function invSave_(blob, name, share){ if(share){ try{ const f=new File([blob],name,{type:blob.type}); if(navigator.canShare&&navigator.canShare({files:[f]})) return navigator.share({files:[f],title:name}).catch(()=>{ invDl_(blob,name); }); }catch(e){} }
+  invDl_(blob,name); return Promise.resolve(); }
+function invDl_(blob,name){ const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),300000); }
+const invFold_=s=>String(s||"").trim().replace(/[\\/:*?"<>|]+/g,"-").replace(/\s+/g," ").slice(0,60)||"(none)";
+function invNum_(v){ const t=String(v==null?"":v).trim(); return /^-?\d+(\.\d+)?$/.test(t)&&t.length<16?+t:t; }
+function invSheets_(head, rows, link, inZip, tv){ const g={}, plotN=r=>{ const n=parseFloat(r.PLOTNUM); return isFinite(n)?n:1e9; };
+  rows.sort((a,b)=>String(a.TRACT||"").localeCompare(String(b.TRACT||""))||String(a.STANDID||"").localeCompare(String(b.STANDID||""),undefined,{numeric:true})||plotN(a)-plotN(b));
+  const photosRows=[], tot=[0,0,0];
+  rows.forEach(r=>{ const t=String(r.TRACT||"").trim()||"(no property)", ns=gxPhotoNames_(r.PHOTOS); const G=g[t]||(g[t]={n:0,wp:0,ph:0,d:[]}); G.n++; if(ns.length){ G.wp++; G.ph+=ns.length; } const d=String(r.DATE||"").slice(0,10); if(d) G.d.push(d);
+    ns.forEach(n=>{ const u=link(n), zp=inZip?inZip(r,n):""; photosRows.push([t, r.STANDID||"", invNum_(r.PLOTNUM), r.DATE||"", n, zp||"", u?{f:'HYPERLINK("'+u+'","Open")', v:"Open"}:"not found in Drive", r.PlotID||""]); }); });
+  const sum=[["Property","Plots","Plots with photos","Photos","First plot","Last plot"]];
+  Object.keys(g).sort((a,b)=>a.localeCompare(b)).forEach(t=>{ const G=g[t], d=G.d.sort(); sum.push([t,G.n,G.wp,G.ph,d[0]||"",d[d.length-1]||""]); tot[0]+=G.n; tot[1]+=G.wp; tot[2]+=G.ph; });
+  if(Object.keys(g).length>1) sum.push(["All properties",tot[0],tot[1],tot[2],"",""]);
+  return [{name:"Summary", widths:[34,9,16,9,12,12], rows:sum},
+    {name:"Plots", widths:head.map(()=>13), rows:[head].concat(rows.map(r=>head.map(h=>invNum_(r[h]))))},
+    {name:"Photos", widths:[28,13,7,20,40,60,9,24], rows:[["Property","Compartment","Plot","Date","Photo file","In the zip","Open photo","PlotID"]].concat(photosRows)}]; }
+async function invRun_(opts){ if(_inv&&_inv.busy) return; opts=opts||{};
+  const tv=opts.tract!==undefined?opts.tract:(($("invTract")||{}).value||"*"), withPh=opts.photos!==undefined?!!opts.photos:((document.querySelector('input[name="invPh"]:checked')||{value:"in"}).value==="in");
+  _inv={busy:true, stop:false}; const go=$("invGo"), st=$("invStop"); if(go) go.disabled=true; if(st) st.style.display="";
+  const out={parts:[], missing:[], plots:0, photos:0};
+  try{
+    invSay_("Reading the plots from the Sheet…"); const P=await gxPlotsFetch_(tv==="*"?"":tv); out.plots=P.rows.length;
+    if(!P.rows.length) throw new Error("no plots on the Sheet for "+(tv==="*"?"any property":tv));
+    invSay_("Finding the photos in Drive…"); let idx={}; try{ _photoIdx=null; _photoIdxTried=false; idx=(await photoIndex_())||{}; }catch(e){}
+    const ids=Object.assign({}, PROPS.fphotos||{}, idx), link=n=>ids[n]?"https://drive.google.com/file/d/"+ids[n]+"/view":"";
+    const day=new Date().toISOString().slice(0,10), base=(tv==="*"?"All_properties":String(tv).replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,""))+"_plots_"+day.replace(/-/g,"");
+    const zpath=(r,n)=>"photos/"+invFold_(r.TRACT||"(no property)")+"/"+invFold_(r.STANDID||"(no compartment)")+"/"+gxSafeName_(n);
+    const want=[]; if(withPh){ const seen={}; P.rows.forEach(r=>gxPhotoNames_(r.PHOTOS).forEach(n=>{ const zp=zpath(r,n); if(!seen[zp]){ seen[zp]=1; want.push({name:n, path:zp}); } })); }
+    if(withPh && want.length>GX_BIG_PHOTOS && !opts.yes && !confirm(want.length+" photos — about "+Math.round(want.length*0.6)+" MB, in "+Math.max(1,Math.ceil(want.length*0.6/INV_PART_MB))+" zip part(s).\n\nOn a phone this is slow and each part needs saving; a laptop on Wi-Fi is better. Go ahead?")){ invSay_("Not started."); return null; }
+    const got={}; let part=[], bytes=0, done=0, i=0; const enc=new TextEncoder(), share=fileShareFirst_()&&!opts.noSave;
+    const flush=async last=>{ if(!part.length&&!last) return; const n=out.parts.length+1, name=base+(last&&!out.parts.length?"":"_part"+n)+".zip";
+      if(last){ const sheets=invSheets_(P.head.slice(), P.rows, link, withPh?((r,nm)=>got[zpath(r,nm)]?zpath(r,nm):""):null, tv), xb=nurXlsxBlob_(sheets), xbytes=new Uint8Array(await xb.arrayBuffer());
+        const readme="FRI Plot Card — plots and photos — "+(tv==="*"?"every property":tv)+" — "+day+"\n\n"+base+".xlsx — Summary (by property), Plots ("+P.rows.length+", every column from the Sheet), Photos (one row a photo: its plot, the file in this zip, and a link that opens it in Drive)\n"+
+          (withPh?"photos/<property>/<compartment>/ — "+out.photos+" photos"+(out.parts.length?" across "+(out.parts.length+1)+" zip parts (unzip them all into one folder)":"")+"\n":"Photos: as links only (the Photos tab).\n")+
+          (out.missing.length?"\nNot found (no copy on the phone or in Drive): "+out.missing.length+" photo(s):\n"+out.missing.slice(0,300).map(x=>"  "+x).join("\n")+"\n":"");
+        if(!withPh){ const xn=base+".xlsx"; out.parts.push({name:xn, files:[xn], size:xb.size, xlsx:xbytes}); if(!opts.noSave) await invSave_(xb, xn, share); return; }      /* links only: just the workbook */
+        part.push({name:base+".xlsx", data:xbytes},{name:"README.txt", data:enc.encode(readme)}); }
+      const blob=new Blob([nurZip_(part)],{type:"application/zip"}); out.parts.push({name, files:part.map(f=>f.name), size:blob.size, xlsx:(part.find(f=>/\.xlsx$/.test(f.name))||{}).data||null});
+      if(!opts.noSave) await invSave_(blob, name, share&&last&&out.parts.length===1);
+      part=[]; bytes=0; };
+    if(withPh && want.length){
+      const one=async w=>{ let data=null; try{ const rec=await ftPhotoRec_(w.name); if(rec&&rec.data){ const m=String(rec.data).match(/^data:[^;]+;base64,(.*)$/); if(m) data=gxB64_(m[1]); } }catch(e){}
+        if(!data&&ids[w.name]){ const r=await gxPhotoGet_(ids[w.name]); if(r) data=gxB64_(r.data); }
+        if(data){ part.push({name:w.path, data}); bytes+=data.length; got[w.path]=1; out.photos++; } else out.missing.push(w.name);
+        done++; invSay_("Photos "+done+" of "+want.length+(out.parts.length?" · "+out.parts.length+" part(s) saved":"")+"…");
+        if(bytes>=INV_PART_MB*1048576) await flush(false); };
+      const lane=async()=>{ while(i<want.length){ if(_inv.stop) return; await one(want[i++]); } };
+      await Promise.all([lane(),lane(),lane()]);
+      if(_inv.stop){ invSay_("Stopped — "+out.parts.length+" part(s) saved."); return out; } }
+    invSay_("Writing the workbook…"); await flush(true);
+    invSay_("✓ "+P.rows.length+" plots"+(withPh?", "+out.photos+" photos":"")+(out.missing.length?" ("+out.missing.length+" not found — listed in README)":"")+" · "+out.parts.map(p=>esc(p.name)+" ("+(p.size/1048576).toFixed(1)+" MB)").join(", "));
+    return out;
+  }catch(e){ invSay_("✗ "+esc(String(e&&e.message||e))); toast("Download stopped: "+String(e&&e.message||e),true); return null; }
+  finally{ if(_inv) _inv.busy=false; const b=$("invGo"), s2=$("invStop"); if(b) b.disabled=false; if(s2) s2.style.display="none"; } }
 function gxOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="function"&&propActiveTract_())||_ppTract||"";
   const opt=t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`;
   showInfoSheet_("🗂 Export for ArcGIS (geodatabase)",
@@ -19952,6 +20078,7 @@ function nurCol_(i){ let s=""; i++; while(i>0){ const m=(i-1)%26; s=String.fromC
 function nurSheetXml_(sh){ const rows=sh.rows.map((r,ri)=>`<row r="${ri+1}">`+r.map((v,ci)=>{ const ref=nurCol_(ci)+(ri+1); if(v==null||v===""||(typeof v==="number"&&!isFinite(v))) return "";
     if(ri===0) return `<c r="${ref}" t="inlineStr" s="1"><is><t>${nurX_(v)}</t></is></c>`;
     if(typeof v==="number") return `<c r="${ref}"><v>${v}</v></c>`;
+    if(typeof v==="object"&&v.f) return `<c r="${ref}" t="str"><f>${nurX_(v.f)}</f><v>${nurX_(v.v||"")}</v></c>`;      /* v539: a formula — HYPERLINK for the photo links */
     return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${nurX_(v)}</t></is></c>`; }).join("")+"</row>").join("");
   const cols=(sh.widths||[]).map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols?"<cols>"+cols+"</cols>":""}<sheetData>${rows}</sheetData></worksheet>`; }
