@@ -1456,7 +1456,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-07 · v542";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-07 · v543";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -14830,7 +14830,11 @@ function setImagery_(id, first){
    see-through overlay doubled along a 1 px strip would draw the very line this removes. */
 function seamFixInit_(){ if(!window.L||!L.GridLayer||L.GridLayer.__seamFix) return; L.GridLayer.__seamFix=true;
   const o=L.GridLayer.prototype._initTile;
-  L.GridLayer.include({ _initTile:function(t){ o.call(this,t); if(this.options&&this.options.seamFix){ const z=this.getTileSize(); t.style.width=(z.x+1)+"px"; t.style.height=(z.y+1)+"px"; } } }); }
+  /* v543 (Chris, 19:30: "I still see lines on the aerial photos", on every source): Leaflet's own stylesheet draws each tile with
+     mix-blend-mode: plus-lighter, which ADDS colours where tiles meet (its trick against hairline gaps). With v542's 1 px overlap,
+     every join was added twice — a bright line; on an iPhone the same blending already lit the joins before. Opaque photo tiles
+     are drawn plainly (normal), so the overlap hides the join and nothing is added. */
+  L.GridLayer.include({ _initTile:function(t){ o.call(this,t); if(this.options&&this.options.seamFix){ const z=this.getTileSize(); t.style.width=(z.x+1)+"px"; t.style.height=(z.y+1)+"px"; t.style.mixBlendMode="normal"; } } }); }
 function imgDraw_(srcOverride){
   if(typeof fmap==="undefined"||!fmap||!window.L) return;
   const src=srcOverride||imgSource_();
