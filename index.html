@@ -1456,7 +1456,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-07 · v543";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-08 · v544";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7143,7 +7143,7 @@ function structBucket_(sp){
    replace with true coefficients when the Petawawa workbook is to hand. v530: Mn is Norway maple and Mm Manitoba maple
    (Chris, 2026-12-02); Norway maple takes the maple set (Mh/Mm/Mr share one). */
 const PETT_ALIAS={"Sb":"Sw","Ow":"Or","Cc":"Cb","Mn":"Mm"};
-const M3_TO_CORDS=1/5.929;
+const M3_TO_CORDS=1/2.4;   /* v544: 2.4 m³ of solid wood per cord (the old divisor was a per-acre factor; cords/ha were 2.47× too low) */
 function pettCoef(sp){ if(PETT[sp]) return PETT[sp]; if(!sp||structBucket_(sp)) return null;
   if(PETT_ALIAS[sp]&&PETT[PETT_ALIAS[sp]]) return PETT[PETT_ALIAS[sp]];
   return PETT_SOFT.has(sp)?PETT["Pr"]:PETT["Mh"]; }   // still not in list → Pr (conifer) / Mh (hardwood)
