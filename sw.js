@@ -2,7 +2,7 @@
    © 2026 Silv-Econ Ltd. All rights reserved. Proprietary — no license granted.
    Caches the app shell + map libraries so the form (and map shell) open with no signal
    after the first online visit. Bump CACHE when you change index.html so devices update. */
-const CACHE = "fi-plotcard-v552";
+const CACHE = "fi-plotcard-v558";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 // Aerial imagery tiles, kept in their own cache so an app update never wipes them: whatever
 // ground the crew panned over while in signal stays viewable back in the bush. Imagery doesn't
@@ -10,6 +10,13 @@ const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png",
 const TILE_CACHE = "fi-plotcard-tiles";
 const TILE_HOSTS = ["server.arcgisonline.com", "services.arcgisonline.com", "ww2.yorkmaps.ca", "ww3.yorkmaps.ca", "maps.simcoe.ca"];   // v382: York Region and Simcoe County photography too
 const TILE_MAX = 9000;   // roughly 200 MB of imagery; oldest tiles drop off beyond this (v371: room for a downloaded area of up to 6000)
+// v557 (Chris, 2026-12-11: Esri photos "take a little bit to load"): the trim used to list the whole tile cache — up to 9000
+// entries — after EVERY tile it stored, so with a full cache each new tile cost a scan of thousands and the tiles queued
+// behind it. Now it runs at most once a minute (and after the last tile of a burst), which keeps the cache just as bounded.
+let _trimAt = 0, _trimT = 0;
+function trimSoon_() { const now = Date.now(); clearTimeout(_trimT);
+  if (now - _trimAt > 60000) { _trimAt = now; return trimTiles_().catch(() => {}); }
+  _trimT = setTimeout(() => { _trimAt = Date.now(); trimTiles_().catch(() => {}); }, 20000); }
 async function trimTiles_() {
   const c = await caches.open(TILE_CACHE);
   const keys = await c.keys();
@@ -49,7 +56,7 @@ self.addEventListener("fetch", e => {
   if (TILE_HOSTS.indexOf(url.hostname) >= 0) {
     e.respondWith(
       caches.open(TILE_CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(res => {
-        if (res && (res.ok || res.type === "opaque")) { c.put(req, res.clone()).then(trimTiles_).catch(() => {}); }
+        if (res && (res.ok || res.type === "opaque")) { c.put(req, res.clone()).then(trimSoon_).catch(() => {}); }
         return res;
       })))
     );
