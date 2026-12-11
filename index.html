@@ -192,9 +192,6 @@ try{ (function(){
   #layerVisList .visrow, #lioToggles .visrow{ display:flex; align-items:center; gap:8px; padding:10px 12px; margin-top:6px; border-radius:8px; border:1px solid var(--line2,#33623a); background:#16271a; color:#e8f0e6; font-size:13px; cursor:pointer; }
   #layerVisList .visrow span:first-child, #lioToggles .visrow span:first-child{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #layerVisList .visrow small, #lioToggles .visrow small{ color:#7a9a76; }
-  /* v556 (Chris, 2026-12-11: "the names of the provincial layers when shown in the layers list are cut off, not fully readable"): they wrap */
-  #lioToggles .visrow span:first-child{ white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.3; min-width:0; }
-  #lioToggles .visrow small{ white-space:nowrap; }
   #layerVisList .visdot, #lioToggles .visdot{ flex:none; min-width:38px; text-align:center; padding:3px 8px; border-radius:20px; font:700 11px/1 system-ui; letter-spacing:.05em; background:#2a1414; color:#e8b4b4; border:1px solid #5b2b2b; }
   #layerVisList .visdot.on, #lioToggles .visdot.on{ background:#123a1c; color:#8fe6a0; border-color:#2f7a44; }
   #layerVisList .visbtn{ flex:none; width:32px; height:30px; border-radius:7px; background:#16271a; color:#cdebcf; border:1px solid #33623a; font-size:14px; cursor:pointer; }
@@ -1194,7 +1191,6 @@ try{ (function(){
            one asks "⬇ Download to this device" or "✉ Email it to me" before it starts. -->
       <details class="mgroup" id="mgReports"><summary>📗 Reports &amp; printed maps</summary>
         <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:4px 2px 6px">The analysed results — to read, print or send to the client. Each one can be downloaded or emailed to you.</div>
-        <button type="button" onclick="closeMore();csetOpen_()">💼 Saved client setups — make an export again<span class="msub">A client project's properties and its exports (Excel, PDF, geodatabase, client package, areas) kept under a name — add or leave out properties each time</span></button>
         <button type="button" onclick="closeMore();openReportModal()">📊 Inventory report — Excel or PDF<span class="msub">Compartment and plot summaries, species, regeneration and more, for one property or all. You choose the worksheets.</span></button>
         <button type="button" onclick="closeMore();cpOpen_()">📦 Client package — PDF<span class="msub">Pick any of: maps, a compartment inventory table, a plot table (you choose the columns) and a photo book of the plot photos</span></button>
         <button type="button" onclick="closeMore();openCompRpt()">📄 Compartment reports — PDF<span class="msub">A page of results for each compartment — one compartment, a property, or all</span></button>
@@ -1346,7 +1342,6 @@ try{ (function(){
       <button class="btn ghost" type="button" onclick="closeReportModal()">Cancel</button>
       <button class="btn ghost" type="button" onclick="runReportPdf()">📄 Make PDF</button>
       <button class="btn submit" type="button" onclick="runReport()">📊 Make Excel</button>
-      <button class="btn ghost" type="button" style="flex-basis:100%" onclick="csetSaveFromReport_()">💾 Save as a client setup<span style="display:block;font-size:11px;font-weight:400;opacity:.8">to make it again later — 💼 Saved client setups</span></button>
     </div>
   </div>
 </div>
@@ -1472,7 +1467,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-11 · v556";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-10 · v552";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -1751,7 +1746,7 @@ function apiPost_(o, ms){
    Until a readable answer has been seen, saves go the old way (no-cors), so nothing here can make a
    phone that syncs today stop syncing. */
 const POST_REFUSED={};
-const POST_LABEL={exsetsave:"Saving a client export setup", exsetdel:"Deleting a client export setup", proprename:"Renaming a property", compfields:"Saving compartment fields", compfollow:"Moving plots to their compartments", linesave:"Saving map lines", linedel:"Deleting map lines", actsave:"Saving planned activities", actdel:"Deleting planned activities", featsave:"Saving map points", featdel:"Deleting map points", shapesave:"Saving the compartment layer", shapedel:"Deleting compartment pieces",notesave:"Saving map notes", notedel:"Deleting map notes", mapverput:"Saving a map version", photo:"Photo upload", mapfile:"Saving files to Drive", layerput:"Adding a shared layer", propsave:"Saving property details", compsave:"Saving compartment details", compmove:"Moving compartments to another tract", propdel:"Deleting a property", lioput:"Keeping provincial layers in Drive", liolog:"Reporting a provincial-layer problem"};
+const POST_LABEL={proprename:"Renaming a property", compfields:"Saving compartment fields", compfollow:"Moving plots to their compartments", linesave:"Saving map lines", linedel:"Deleting map lines", actsave:"Saving planned activities", actdel:"Deleting planned activities", featsave:"Saving map points", featdel:"Deleting map points", shapesave:"Saving the compartment layer", shapedel:"Deleting compartment pieces",notesave:"Saving map notes", notedel:"Deleting map notes", mapverput:"Saving a map version", photo:"Photo upload", mapfile:"Saving files to Drive", layerput:"Adding a shared layer", propsave:"Saving property details", compsave:"Saving compartment details", compmove:"Moving compartments to another tract", propdel:"Deleting a property", lioput:"Keeping provincial layers in Drive", liolog:"Reporting a provincial-layer problem"};
 let authLimited=false;       // an account other than the administrator's: summaries, emails, exports and AI are not open to it yet
 function isLimited_(){ return !!((authToken&&authLimited) || (!authToken&&limitedPhone_())); }
 /* v379: on an account other than the office's, mail from the app goes to the address on the user's
@@ -9839,19 +9834,7 @@ function plotCard(i,isAudit){
     : `<button class="btn ghost" type="button" onclick="closePlotCard()">Close</button><button class="btn ghost" type="button" style="color:#e9a89f" onclick="plotCardMove()">📍 Move</button><button class="btn ghost" type="button" style="color:#e9a89f" onclick="plotCardDelete()">🗑 Delete</button><button class="btn submit" type="button" onclick="plotCardEdit()">✎ Edit</button>`;
   $("plotCardModal").style.display="flex";
 }
-function closePlotCard(){ $("plotCardModal").style.display="none"; _pcWait=0; }
-let _pcWait=0;
-function pcLoading_(an, stand, plot){ const st=(an&&an.stand)||stand||"—", pl=(an&&an.plot)||plot||"?";
-  _sheetPlot=null; _plotCardIdx=null; _plotCardAudit=false;
-  $("plotCardTitle").textContent="Plot · "+st+" / "+pl;
-  const who=an?(String(an.cruiser||"").trim()||shortEmail_(an.email)||""):"", dt=an?String(an.date||"").replace("T"," ").slice(0,16):"";
-  $("plotCardBody").innerHTML=`<div style="font-size:14px"><div style="background:#14251a;border:1px solid #274b30;border-radius:10px;padding:14px;text-align:center">
-      <div class="pc-spin" style="width:28px;height:28px;margin:4px auto 10px;border:3px solid #2f5a38;border-top-color:#8fd19e;border-radius:50%;animation:pcspin .9s linear infinite"></div>
-      <div style="font:700 15px system-ui;color:#eaf3e8">Fetching data…</div>
-      <div style="font-size:12px;color:#a9c9b0;margin-top:4px">Getting ${esc(st)} · plot ${esc(pl)} from the Sheet${who?" — collected by "+esc(who):""}${dt?", "+esc(dt):""}. This can take a few seconds on a weak signal.</div></div></div>
-    <style>@keyframes pcspin{to{transform:rotate(360deg)}}</style>`;
-  $("plotCardActions").innerHTML=`<button class="btn ghost" type="button" onclick="closePlotCard()">Close</button>`;
-  $("plotCardModal").style.display="flex"; }
+function closePlotCard(){ $("plotCardModal").style.display="none"; }
 
 /* ── A plot that lives on the Sheet, not on this device ─────────────────────────────────────────
    Why this exists. `saved` is this device's localStorage and is never synced down, and
@@ -9876,19 +9859,14 @@ function openSheetPlot_(id, stand, plot, an){
      letting the second attempt fall back to a bare toast after the first showed a card. */
   if(an) _sheetAn=an; else an=_sheetAn;
   if(!connected || isOffline()){ plotCardOffline_(an, "No signal"); return; }
-  /* v553 (Chris, 2026-12-10: "when I click a plot, it takes a while for the popup to appear, can you show a popup with wording saying
-     fetching data while it waits?"): the card opens at once saying so; the answer fills it, unless it was closed meanwhile. */
-  const tok=_pcWait=(_pcWait||0)+1; pcLoading_(an, stand, plot);
+  toast("Fetching the plot…");
   const q = id ? ("action=plotrow&id="+encodeURIComponent(id))
                : ("action=plotrow&stand="+encodeURIComponent(stand||"")+"&plot="+encodeURIComponent(plot||""));
   jsonp_(q, r=>{
-    if(tok!==_pcWait) return;      /* closed, or another plot opened since */
-    _pcWait=0;
     if(!r || !r.ok || !r.plot){
       /* Still open the card. Falling back to a toast would put the crew back where they started -
          a dot they cannot see into - and out in the bush a dropped request is the normal case,
          not the exception. Show what the map already knows and say what is missing. */
-      if(!an) $("plotCardModal").style.display="none";      // v555: nothing known to show — the "Fetching data…" card goes, the toast says why
       plotCardOffline_(an, (r&&r.error==="not found")
         ? "That plot is no longer in the Sheet"
         : (r ? "The Sheet did not have it — the backend may need redeploying (New version)"
@@ -13272,8 +13250,8 @@ const HA_AC=2.4710538146716534;
 const MFTIP_CLASSES=[["","— not set —"],["MFTIP","MFTIP eligible"],["CLTIP","CLTIP"],["INELIGIBLE","Not eligible"]];
 const PROP_CLS_LABEL={MFTIP:"MFTIP eligible",CLTIP:"CLTIP",INELIGIBLE:"Not eligible","":"Not classified"};
 let PROPS={props:{},comps:{},lio:{},notes:{},shapes:{},cfields:{}};          // props[tractKey], comps[tractKey][nameKey], lio[tractKey] = Drive copy info
-let propDirty={props:{},comps:{},notes:{},noteDel:[],shapes:{},shapeDel:[],feats:{},featDel:[],lines:{},lineDel:[],acts:{},actDel:[],compMove:[],propDel:[],cfields:{},compDel:[]};              // waiting for the Sheet
-let propCfOk=false, propCompDelOk=false, propBackendOk=false, propNotesOk=false, propShapesOk=false, propFeatsOk=false, propLinesOk=false, propActsOk=false, _propPushP=null, _propSyncing=false, _propLoaded=false, _propReady=null;
+let propDirty={props:{},comps:{},notes:{},noteDel:[],shapes:{},shapeDel:[],feats:{},featDel:[],lines:{},lineDel:[],acts:{},actDel:[],compMove:[],propDel:[],cfields:{}};              // waiting for the Sheet
+let propCfOk=false, propBackendOk=false, propNotesOk=false, propShapesOk=false, propFeatsOk=false, propLinesOk=false, propActsOk=false, _propPushP=null, _propSyncing=false, _propLoaded=false, _propReady=null;
 /* The same key the Sheet uses: spaces collapsed, case ignored. */
 function propK_(s){ return String(s==null?"":s).replace(/\s+/g," ").trim().toLowerCase(); }
 /* Nothing may sync or save until what was stored on the phone is back: an early sync would otherwise
@@ -13335,7 +13313,7 @@ function islandHoles_(polys){
     if(best<0||alreadyHole(S,XY[best])) return;
     list[best].push(pg[0].map(q=>[q[0],q[1]])); XY[best].push(XY[i][0]); cut++; });
   return cut; }
-function propCompsGeo_(tract, ignoreMade, allLent){      // v555 allLent: every untagged compartment, unfiltered (copying from a file, which names the ones outside itself)
+function propCompsGeo_(tract, ignoreMade){
   /* v387: a property with a compartment layer made from its outline: those pieces are its compartments.
      v391: `ignoreMade` reads the loaded files and drawn areas even when a layer exists (to copy them into it). */
   const made=(!ignoreMade && typeof csOf_==="function")?csOf_(tract):[];
@@ -13355,14 +13333,13 @@ function propCompsGeo_(tract, ignoreMade, allLent){      // v555 allLent: every 
       /* v386: the layer's own hectares / acres / adjusted acres, where filled; the parts of one compartment add up. */
       [["fHa",areaField],["fAc",acField],["fAdj",adjField]].forEach(z=>{ (c["_"+z[0]]||(c["_"+z[0]]=[])).push(propNum_(z[1]&&f.properties?f.properties[z[1]]:null)); }); });
     hits.push(hit); blanks.push(blank); });
-  const anyHit=hits.some(h=>Object.keys(h).length), at=(anyHit||allLent)?null:propAtTest_(tract), atOnly=m=>{ if(!at) return m; const o={}; Object.keys(m).forEach(n=>{ if(at(m[n].polygons)) o[n]=m[n]; }); return o; },
-        use=anyHit?hits:blanks.map(atOnly), out={};      // v555: a file's untagged compartments are lent only to the property they lie at
+  const anyHit=hits.some(h=>Object.keys(h).length), use=anyHit?hits:blanks, out={};
   use.forEach((m,fi)=>Object.keys(m).forEach(n=>{ out[n]={name:m[n].name, polygons:m[n].polygons, src:"file", file:files[fi].name, unassigned:!anyHit, fHa:propPartsVal_(m[n]._fHa), fAc:propPartsVal_(m[n]._fAc), fAdj:propPartsVal_(m[n]._fAdj)}; }));
   const dh={}, db={};
   ((typeof polys!=="undefined"&&polys)||[]).forEach(pg=>{ if(!pg||!pg.pts||pg.pts.length<3) return; const nm=String(pg.name||"").trim(); if(!nm) return;
     const t=propK_(pg.tract), tgt= t===k ? dh : (!t ? db : null); if(!tgt) return;
     const c=tgt[propK_(nm)]||(tgt[propK_(nm)]={name:nm,polygons:[]}); c.polygons.push([pg.pts.map(p=>[p[0],p[1]])]); });
-  const drawn = Object.keys(dh).length ? dh : (Object.keys(out).length ? {} : (at?atOnly(db):db));
+  const drawn = Object.keys(dh).length ? dh : (Object.keys(out).length ? {} : db);
   Object.keys(drawn).forEach(n=>{ if(!out[n]) out[n]={name:drawn[n].name, polygons:drawn[n].polygons, src:"drawn", unassigned:drawn===db}; });
   const recs=PROPS.comps[k]||{};
   Object.keys(recs).forEach(n=>{ if(out[n]) return; const r=recs[n]||{}; const v=(r.calcHa===""||r.calcHa==null)?NaN:Number(r.calcHa);
@@ -13383,23 +13360,6 @@ function propOutlineHa_(rings){
   return Math.max(0,ha);
 }
 function propGet_(tract){ return PROPS.props[propK_(tract)]||null; }
-/* v555 — compartments with no property name (a file without a tract field, shapes drawn without one) are lent to a
-   property only where they lie at it: inside its outline, or, with no outline, near its plots (about 1 km).
-   With neither there is nothing to judge by and they are shown as before, marked unassigned.
-   (Chris, 2026-12-10: Mississauga's compartments had been lent to Enbridge and saved there.) */
-function propAtTest_(tract){
-  const p=propGet_(tract)||{}, rings=(Array.isArray(p.boundary)?p.boundary:[]).filter(r=>r&&r.length>=3);
-  const ring0=pg=>{ const r=pg&&pg[0]; return (r&&r.length>=3)?r:null; };
-  const mid=r=>{ let a=0,b=0; r.forEach(q=>{ a+=+q[0]; b+=+q[1]; }); return [a/r.length,b/r.length]; };
-  if(rings.length) return polys=>(polys||[]).some(pg=>{ const r=ring0(pg); if(!r) return false; const m=mid(r);
-      return rings.some(o=>propRingIn_(r,o)||pointInRing_(m[0],m[1],o)); });
-  const k=propK_(tract); let s=90,n=-90,w=180,e=-180,any=false;
-  ((typeof saved!=="undefined"&&saved)||[]).concat((typeof auditPlots!=="undefined"&&auditPlots)||[]).forEach(q=>{
-    if(!q||propK_(q.TRACT||"")!==k) return; const la=parseFloat(q.Y), lo=parseFloat(q.X); if(!isFinite(la)||!isFinite(lo)) return;
-    any=true; s=Math.min(s,la); n=Math.max(n,la); w=Math.min(w,lo); e=Math.max(e,lo); });
-  if(!any) return null; const P=0.01; s-=P; n+=P; w-=P*1.4; e+=P*1.4;
-  return polys=>(polys||[]).some(pg=>{ const r=ring0(pg); return !!r && r.some(q=>q[0]>=s&&q[0]<=n&&q[1]>=w&&q[1]<=e); });
-}
 function propComp_(tract,name){ const t=PROPS.comps[propK_(tract)]; return (t&&t[propK_(name)])||null; }
 function propTracts_(){ const s={}; (tracts||[]).forEach(t=>{ if(String(t||"").trim()) s[propK_(t)]=String(t).trim(); });
   Object.keys(PROPS.props).forEach(k=>{ const p=PROPS.props[k]; if(p&&p.tract) s[k]=s[k]||p.tract; });
@@ -13544,8 +13504,7 @@ function propSync_(then, opts){
     propFeatsOk=Array.isArray(r.feats);        // v388: the points, the same way
     propLinesOk=Array.isArray(r.lines);        // v389: the lines, the same way
     propActsOk=Array.isArray(r.acts);          // v396: the planned activities, the same way
-    propCfOk=Array.isArray(r.cfields); propCompDelOk=!!r.compdel;      // v555: compdel (an older backend would take it for a plot)
-            // v443: the compartments' layer fields
+    propCfOk=Array.isArray(r.cfields);         // v443: the compartments' layer fields
     /* What was waiting BEFORE this push keeps the phone's version of those fields: the reply above
        was read before the push went. Noted twice (v388): here, and again the moment our push reads the
        queue — a push already on its way delays ours, and anything placed meanwhile is sent by ours and
@@ -13567,7 +13526,6 @@ function propSync_(then, opts){
       const np={}, nc={};
       r.props.forEach(p=>{ const k=propK_(p.tract); if(k) np[k]=p; });
       (r.comps||[]).forEach(c=>{ const k=propK_(c.tract), n=propK_(c.name); if(!k||!n) return; (nc[k]||(nc[k]={}))[n]=c; });
-      (propDirty.compDel||[]).forEach(d=>{ const t=nc[propK_(d.tract)]; if(t) delete t[propK_(d.name)]; });      // v555: dropped here, not yet on the Sheet
       Object.keys(waitP).forEach(k=>{ const mine=PROPS.props[k]; if(!mine) return;
         np[k]=Object.assign({}, np[k]||{tract:mine.tract}, propPick__(mine, waitP[k].f)); });
       Object.keys(waitC).forEach(k=>{ const mine=PROPS.comps[k]||{}; Object.keys(waitC[k]||{}).forEach(n=>{ if(!mine[n]) return;
@@ -13676,11 +13634,6 @@ function propPush1_(){
   (propDirty.propDel||[]).slice().forEach(t=>{ jobs.push(sheetPost_({_action:"propdel", email:String(cruiserEmail||""), tract:t}).then(j=>{
       if(j&&j.ok) propDirty.propDel=(propDirty.propDel||[]).filter(x=>x!==t);
       else if(j&&j.ok===false&&j.error) toast("The Sheet did not delete the property: "+j.error,true); }).catch(()=>{})); });
-  /* v555: area-only records of compartments the layer no longer has */
-  propCompDelOk && (propDirty.compDel||[]).length && (()=>{ const by={}; propDirty.compDel.forEach(d=>{ const b=by[propK_(d.tract)]||(by[propK_(d.tract)]={tract:d.tract,names:[],moved:[]}); (d.moved?b.moved:b.names).push(d.name); });
-    Object.values(by).forEach(b=>{ jobs.push(sheetPost_({_action:"compdel", email:String(cruiserEmail||""), tract:b.tract, names:b.names, moved:b.moved}).then(j=>{
-      if(j&&j.ok){ b.names=b.names.concat(b.moved); const ks=b.names.map(propK_); propDirty.compDel=(propDirty.compDel||[]).filter(d=>!(propK_(d.tract)===propK_(b.tract)&&ks.indexOf(propK_(d.name))>=0)); }
-      else if(j&&j.ok===false&&j.error) toast("The Sheet did not drop the old compartment records: "+j.error,true); }).catch(()=>{})); }); })();
   /* v407: compartments given another tract — the Sheet moves their rows (compartments, activities, pieces) */
   (propDirty.compMove||[]).slice().forEach(mv=>{ jobs.push(sheetPost_({_action:"compmove", email:String(cruiserEmail||""), from:mv.from, to:mv.to, names:mv.names}).then(j=>{
       if(j&&j.ok) propDirty.compMove=(propDirty.compMove||[]).filter(x=>x!==mv);
@@ -13861,7 +13814,7 @@ function propRender_(keep){
     h+=`<div style="font-size:11px;color:#8fae95;line-height:1.45;margin-bottom:6px">Leave “type adjusted” blank to have it shared out from the MPAC acres. Type a figure only where you want that compartment's area fixed.</div>`;
   }
   // v387: the compartment layer made from the outline
-  { const made=csOf_(t), names={}; made.forEach(c=>names[propK_(c.name)]=c.name); const fromFile=propCompsGeo_(t,true,true).filter(c=>c.src==="file"||c.src==="drawn");
+  { const made=csOf_(t), names={}; made.forEach(c=>names[propK_(c.name)]=c.name); const fromFile=propCompsGeo_(t,true).filter(c=>c.src==="file"||c.src==="drawn");
     h+=`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;font:700 13px system-ui;color:#eafae8">Compartment layer from the outline</div>`;
     if(!made.length) h+=`<div style="font-size:11px;color:#8fae95;line-height:1.45;margin-bottom:6px">Copies the property outline, then you cut it into compartments on the map and name them — the compartments fit the property exactly, with no slivers.</div>`+
       `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="csEdit_(_ppTract)" ${b.length?"":"disabled"}>✂ Start from the property outline</button>`+(b.length?"":`<div style="font-size:11px;color:#e8a33a;margin-bottom:6px">Save the property outline first.</div>`)+
@@ -13939,13 +13892,12 @@ function propReadForm_(){
     if(!same(cls,r.cls)) o.cls=cls;
     if(!same(man,r.manual)) o.manual=man;
     if(!same(unit,r.unit||"ac")) o.unit=unit;
-    if(c.polygons.length && !c.unassigned && isFinite(c.calcHa) && !(r.calcHa!==""&&r.calcHa!=null&&Math.abs(Number(r.calcHa)-c.calcHa)<0.00005)) o.calcHa=+c.calcHa.toFixed(4);
+    if(c.polygons.length && isFinite(c.calcHa) && !(r.calcHa!==""&&r.calcHa!=null&&Math.abs(Number(r.calcHa)-c.calcHa)<0.00005)) o.calcHa=+c.calcHa.toFixed(4);
     if(Object.keys(o).length>1) comps.push(o); }
   return {prop:prop, comps:comps};
 }
 function propSaveForm_(thenSummary){
   const f=propReadForm_(); if(!f) return;
-  try{ const L=csOf_(f.prop.tract)||[]; if(L.length) propCompTidy_(f.prop.tract, L, L); }catch(e){}      // v555
   propSaveLocal_(f.prop, f.comps);
   toast(connected&&!isOffline()?"Property saved":"Property saved on this phone — it goes to the Sheet when there is signal");
   try{ lioEnsure_(f.prop.tract,false,true); }catch(e){}
@@ -14029,7 +13981,6 @@ function propRenameLocal_(from,to){ const k=propK_(from), k2=propK_(to), same=k=
   try{ let had=false; tracts=(tracts||[]).filter(x=>{ if(propK_(x)===k||propK_(x)===k2){ had=true; return false; } return true; }); if(had||np){ tracts.push(to); tracts.sort((a,b)=>a.localeCompare(b)); } persistTracts(); tractSelect(); const el=$("TRACT"); if(el&&propK_(el.value)===k) setSel(el,to); }catch(e){}
   try{ if(NUR){ let nn=0; Object.values(NUR.plots||{}).forEach(p=>{ if(p&&propK_(p.tract)===k){ p.tract=to; p._rev=(p._rev||0)+1; nn++; } }); mv(NUR.setups,v=>{ if(v&&v.tract!=null) v.tract=to; }); if(propK_(NUR._last)===k) NUR._last=to; if(propK_(_nurTract)===k) _nurTract=to; if(nn) nurSave_(); } }catch(e){}
   try{ let ch=false; (MS_LIST||[]).forEach(m=>{ if(m&&propK_(m.tract)===k){ m.tract=to; ch=true; } }); if(ch) msPersist_(); }catch(e){}
-  try{ let ch=false; (CSET_LIST||[]).forEach(x=>{ if(x&&Array.isArray(x.tracts)&&x.tracts.some(t=>propK_(t)===k)){ x.tracts=x.tracts.map(t=>propK_(t)===k?to:t).filter((t,i,a)=>a.findIndex(u=>propK_(u)===propK_(t))===i); ch=true; } }); if(ch) csetPersist_(); }catch(e){}      // v556: the Sheet renames its copy
   try{ _csUndo=(_csUndo||[]).map(u=>{ if(u&&propK_(u.tract)===k) u.tract=to; return u; }); }catch(e){}
   try{ (boundFiles||[]).forEach(bf=>(bf.features||[]).forEach(f=>{ if(tractField&&f&&f.properties&&propK_(f.properties[tractField])===k) f.properties[tractField]=to; })); if(propK_(manualTract)===k) manualTract=to; cacheBoundaries(); }catch(e){}
   try{ ldbGet(lioKey_(from)).then(v=>{ if(v!=null&&!same){ ldbPut(lioKey_(to),v); ldbDelete_(lioKey_(from)); } }).catch(()=>{}); }catch(e){}
@@ -14402,7 +14353,6 @@ function twNearest_(fc, lat, lon){ let best=null; ((fc&&fc.features)||[]).forEac
     const kd=(f.properties||{}).KIND, town=kd==="town"||kd==="muni"; const score=d+(kd==="town"?0:kd==="muni"?2:15);      // a real town up to 15 km further still wins over a hamlet; v440: a municipality's own centre counts as a town
     if(!best||score<best.score) best={name:(f.properties||{}).NAME, kind:(f.properties||{}).KIND, lat:q[1], lon:q[0], km:d, bearing:Math.atan2(dx,dy), score}; }); return best; }
 function lioToggle_(k){ lioVis[k]=!lioVis[k]; try{ STORE&&STORE.setItem("fi_liovis",JSON.stringify(lioVis)); }catch(e){} lioRender_();
-  if(lioViewOn){ if(lioVis[k]) lioViewSoon_(0); return; }      /* v553: following the map — fetched for the view */
   const L_=LIO_LAYERS.find(x=>x.k===k); if(L_&&L_.lazy&&lioVis[k]&&!(lioCache&&lioCache.layers&&lioCache.layers[k]&&lioCache.layers[k].fc)) lioFetchOne_(L_); }
 /* v552 — a layer fetched only when it is turned on (soils, physiography): this property's box, added to its saved layers */
 async function lioFetchOne_(L_){ const t=propActiveTract_(); if(!t){ toast("Choose the property first (Layers → Property)",true); return; } const ext=propExtent_(t); if(!ext){ toast("The property needs an outline or compartments first",true); return; }
@@ -14414,51 +14364,13 @@ async function lioFetchOne_(L_){ const t=propActiveTract_(); if(!t){ toast("Choo
     try{ Promise.resolve(ldbPut(lioKey_(t),cache)).catch(()=>{}); }catch(e){} if(propK_(propActiveTract_())===propK_(t)){ lioUse_(t,cache); lioRender_(); }
     toast(L_.label+": "+fc.features.length+" area"+(fc.features.length===1?"":"s")+" around "+t); }
   catch(e){ lioStatus_(""); toast("Couldn't fetch "+L_.label+": "+String(e&&e.message||e).slice(0,80),true); } }
-/* v553 — provincial layers wherever the map is (Chris, 2026-12-10: "The provincial layers only showing for a selected property. How do I
-   clear that so I see provincial layers when I zoom to an area" — "Yes" to a switch). With 🌐 on, the layers that are turned on are fetched
-   for the part of the map on screen (zoom 14 and closer), in tiles of 0.02° kept on the phone (liov:x_y), and drawn from those instead of
-   the property's copy. Exports and printed maps keep using the property's own layers. */
-let lioViewOn=false; try{ lioViewOn=(STORE&&STORE.getItem("fi_lioview"))==="1"; }catch(e){}
-let lioViewData=null, _lioViewT=null, _lioViewBusy=false, _lioViewAgain=false; const LV_TILE=0.02, LV_MINZ=14, LV_MAXT=16, _lioViewMem={};
-function lioSrc_(){ if(lioViewOn) return lioViewData; return (lioCache&&propK_(lioCacheTract)===propK_(propActiveTract_()))?lioCache:null; }
-function lioViewSet_(on){ lioViewOn=!!on; try{ STORE&&STORE.setItem("fi_lioview",on?"1":"0"); }catch(e){} lioViewData=null; lioRender_();
-  if(on){ lioViewSoon_(0); toast("Provincial layers now follow the map — zoom in to an area to see them"); } else toast("Provincial layers: back to the chosen property"); }
-function lioViewSoon_(ms){ if(!lioViewOn) return; clearTimeout(_lioViewT); _lioViewT=setTimeout(()=>{ lioViewRun_(); }, ms==null?700:ms); }
-function lioViewTiles_(b){ const T=LV_TILE, out=[]; const x0=Math.floor(b[0]/T), x1=Math.floor(b[2]/T), y0=Math.floor(b[1]/T), y1=Math.floor(b[3]/T);
-  for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++) out.push({x,y,key:"liov:"+x+"_"+y,bbox:[x*T,y*T,(x+1)*T,(y+1)*T]}); return out; }
-function lioViewMerge_(recs){ const out={v:1, view:true, layers:{}};
-  LIO_LAYERS.forEach(L_=>{ const seen=new Set(), feats=[]; let have=false;
-    recs.forEach(r=>{ const d=r&&r.layers&&r.layers[L_.k]; if(!d||!d.fc) return; have=true; d.fc.features.forEach(f=>{ const p=f.properties||{}, id=p.OGF_ID!=null?"o"+p.OGF_ID:p.OBJECTID!=null?"b"+p.OBJECTID:p.FID!=null?"f"+p.FID:JSON.stringify(f.geometry&&f.geometry.coordinates).slice(0,80);
-      if(seen.has(id)) return; seen.add(id); feats.push(f); }); });
-    if(have) out.layers[L_.k]={fc:{type:"FeatureCollection",features:feats}, n:feats.length}; });
-  return out; }
-async function lioViewRun_(){ if(!lioViewOn||typeof fmap==="undefined"||!fmap) return; if(_lioViewBusy){ _lioViewAgain=true; return; }
-  if(fmap.getZoom()<LV_MINZ){ lioStatus_("🌐 Zoom in closer to see the provincial layers here."); return; }
-  const B=fmap.getBounds(), tiles=lioViewTiles_([B.getWest(),B.getSouth(),B.getEast(),B.getNorth()]).slice(0,LV_MAXT);
-  const want=LIO_LAYERS.filter(L_=>L_.k!=="towns"&&lioVis[L_.k]);
-  _lioViewBusy=true; let fetched=0, failed=0;
-  try{
-    const recs=[];
-    for(const T of tiles){ let rec=_lioViewMem[T.key]; if(!rec){ try{ rec=await Promise.race([ldbGet(T.key), new Promise(r=>setTimeout(()=>r(null),1500))]); }catch(e){ rec=null; } }
-      rec=rec||{v:1, bbox:T.bbox, layers:{}}; rec.layers=rec.layers||{}; _lioViewMem[T.key]=rec; recs.push(rec); }
-    lioViewData=lioViewMerge_(recs); lioRender_();
-    if(!isOffline()) for(let i=0;i<tiles.length;i++){ const T=tiles[i], rec=recs[i]; const miss=want.filter(L_=>!rec.layers[L_.k]); if(!miss.length) continue;
-      lioStatus_(`🌐 Fetching the provincial layers here… (${i+1} of ${tiles.length})`);
-      for(const L_ of miss){ try{ const fc=await lioFetchLayer_(L_, T.bbox); rec.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:new Date().toISOString()}; fetched++; }catch(e){ failed++; } }
-      try{ Promise.resolve(ldbPut(T.key,rec)).catch(()=>{}); }catch(e){}
-      if(!lioViewOn) return; lioViewData=lioViewMerge_(recs); lioRender_(); }
-    lioStatus_(failed?`🌐 Some provincial layers didn't come back here (${failed}) — they are asked again next time.`:fetched?"🌐 Provincial layers shown for this area.":"");
-  } finally { _lioViewBusy=false; if(_lioViewAgain){ _lioViewAgain=false; lioViewSoon_(300); } } }
 function lioTogglesHtml_(){
-  const SRC=lioSrc_();
-  return `<div class="layer-hd" style="margin-top:2px">Provincial layers</div>`+
-    `<div class="visrow"><span onclick="lioViewSet_(${!lioViewOn})" style="flex:1;cursor:pointer">🌐 Show wherever I look <small style="display:block;color:#8fae95">${lioViewOn?"On: fetched for the area on screen when zoomed in":"Off: shown around the chosen property"}</small></span><span class="visdot ${lioViewOn?"on":""}" onclick="lioViewSet_(${!lioViewOn})" style="cursor:pointer">${lioViewOn?"ON":"OFF"}</span></div>`+
-    LIO_LAYERS.filter(L_=>L_.k!=="towns").map(L_=>{ const n=(SRC&&SRC.layers&&SRC.layers[L_.k]&&SRC.layers[L_.k].n)||0, on=!!lioVis[L_.k];
+  return `<div class="layer-hd" style="margin-top:2px">Provincial layers</div>`+LIO_LAYERS.filter(L_=>L_.k!=="towns").map(L_=>{ const n=(lioCache&&lioCache.layers&&lioCache.layers[L_.k]&&lioCache.layers[L_.k].n)||0, on=!!lioVis[L_.k];
     const lb=LIO_LBL_KEYS[L_.k]?`<span class="visdot ${lioLbl[L_.k]!==false&&on?"on":""}" title="${esc(LIO_LBL_KEYS[L_.k])} on the map" onclick="lioLblToggle_('${L_.k}')" style="cursor:pointer;margin-right:6px;${on?"":"opacity:.45"}">Aa ${lioLbl[L_.k]!==false?"ON":"OFF"}</span>`:"";
     return (L_.grp?`<div class="layer-hd" style="margin-top:8px;font-size:12px">${esc(L_.grp)} <span style="font-weight:400;color:#8fae95">— fetched when turned on</span></div>`:"")+`<div class="visrow"><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)} <small>(${n})</small></span>`+lb+
       `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span></div>`+
       /* v545: how many contour heights on the screen (the printed maps have their own choice in the map options) */
-      (L_.k==="contour"&&on&&lioLbl.contour!==false?`<div class="visrow" style="padding-left:14px"><span style="flex:1;font-size:12px">Contour height labels</span><select id="lioCtSel" onchange="lioCtSet_(this.value)" style="width:auto;flex:none;font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
+      (L_.k==="contour"&&on&&lioLbl.contour!==false?`<div class="visrow" style="padding-left:14px"><span style="flex:1;font-size:12px">Contour heights</span><select id="lioCtSel" onchange="lioCtSet_(this.value)" style="font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
         [["fewer","Fewer"],["normal","Normal"],["more","More"]].map(x=>`<option value="${x[0]}"${lioCtLbl===x[0]?" selected":""}>${x[1]}</option>`).join("")+`</select></div>`:""); }).join("")+
     `<div class="ls-muted" style="font-size:11px;padding:2px 2px 6px">Aa = names on the map (roads, rivers, lakes, wetlands, lots, contour heights). Tap the map for what's there.</div>`;
 }
@@ -14655,11 +14567,11 @@ function lioRender_(){
   if(typeof fmap==="undefined"||!fmap||!window.L) return;
   if(!lioRenderer){ try{ fmap.createPane("lioPane"); fmap.getPane("lioPane").style.zIndex=350; fmap.getPane("lioPane").style.pointerEvents="none"; }catch(e){}
     lioRenderer=L.canvas({pane:"lioPane",padding:0.5}); lioLayer=L.layerGroup().addTo(fmap); lioLabelLayer=L.layerGroup().addTo(fmap); propLineLayer=L.layerGroup().addTo(fmap);
-    fmap.on("zoomend moveend",lioLabels_); fmap.on("moveend",()=>{ if(lioViewOn) lioViewSoon_(); }); }
+    fmap.on("zoomend moveend",lioLabels_); }
   lioLayer.clearLayers(); propLineLayer.clearLayers();
-  const t=propActiveTract_(), SRC=lioSrc_();      /* v553: the property's copy, or the map view's */
+  const t=propActiveTract_(), sameTract=lioCache&&propK_(lioCacheTract)===propK_(t);
   let any=false;
-  if(SRC) LIO_LAYERS.forEach(L_=>{ const d=SRC.layers[L_.k]; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc||!d.fc.features.length) return; any=true;      /* v442: towns are names on the zoomed-out map now (twMapRender_), gone when zoomed in */
+  if(sameTract) LIO_LAYERS.forEach(L_=>{ const d=lioCache.layers[L_.k]; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc||!d.fc.features.length) return; any=true;      /* v442: towns are names on the zoomed-out map now (twMapRender_), gone when zoomed in */
     const st=Object.assign({pane:"lioPane",renderer:lioRenderer,interactive:false}, LIO_STYLE[L_.k]);
     L.geoJSON(d.fc,{renderer:lioRenderer, filter:L_.k==="building"?lioBldgShown_:undefined, style:f=>{ if(L_.k==="water"&&/intermit/i.test(String(f.properties&&f.properties.PERMANENCY||""))) return Object.assign({},st,{dashArray:"5 4"}); return st; },
       pointToLayer:(f,ll)=>{ if(L_.k==="towns"){ const m=L.circleMarker(ll,Object.assign({radius:6},st)); try{ m.bindTooltip(String((f.properties||{}).NAME||""),{permanent:true,direction:"right",offset:[6,0],className:"town-tip"}); }catch(e){} return m; } return L.circleMarker(ll,Object.assign({radius:3},st)); }, interactive:false, pane:"lioPane"}).addTo(lioLayer); });
@@ -14719,10 +14631,10 @@ function lioTxt_(c, txt, css, ang){ const h=`<span style="display:inline-block;t
 const LIO_FLD={OFFICIAL_NAME_LABEL:"Name", WATERCOURSE_TYPE:"Type", WATERBODY_TYPE:"Type", PERMANENCY:"Permanency", WETLAND_TYPE:"Type", WETLAND_SIGNIFICANCE:"Significance",
   EVALUATED_WETLAND_NAME:"Name", LOT_IDENT:"Lot", CONCESSION_IDENT:"Concession", GEOGRAPHIC_TOWNSHIP_NAME:"Township", ROAD_ELEMENT_TYPE:"Road type", ELEVATION:"Elevation (m)",
   BUILDING_TYPE:"Type", WOODED_AREA_TYPE:"Type"};
-function lioHits_(ll){ const out=[]; const SRC=lioSrc_(); if(!SRC||!fmap) return out;
+function lioHits_(ll){ const out=[]; if(!lioCache||!fmap||propK_(lioCacheTract)!==propK_(propActiveTract_())) return out;
   const tp=fmap.latLngToContainerPoint(ll), TOL=14;
   const segD=(p,a,b)=>{ const dx=b.x-a.x, dy=b.y-a.y, L2=dx*dx+dy*dy; let t=L2?((p.x-a.x)*dx+(p.y-a.y)*dy)/L2:0; t=Math.max(0,Math.min(1,t)); const x=a.x+t*dx-p.x, y=a.y+t*dy-p.y; return Math.sqrt(x*x+y*y); };
-  LIO_LAYERS.forEach(L_=>{ const d=SRC.layers[L_.k]; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc) return; let best=null;
+  LIO_LAYERS.forEach(L_=>{ const d=lioCache.layers[L_.k]; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc) return; let best=null;
     d.fc.features.forEach(f=>{ const g=f.geometry||{};
       if(/Polygon/.test(g.type||"")){ if(featPolys_(f).some(pg=>lioInPoly_(ll.lat,ll.lng,pg))&&!best) best={f, dist:0}; return; }
       lioLines_(f).forEach(l=>{ for(let i=1;i<l.length;i++){ const dd=segD(tp,fmap.latLngToContainerPoint(l[i-1]),fmap.latLngToContainerPoint(l[i])); if(dd<=TOL&&(!best||dd<best.dist)) best={f,dist:dd}; } }); });
@@ -14789,23 +14701,23 @@ function lioPut_(_it, ll, lines, px, css, ang, txt, rank){ const sz=lblSize_(lin
   const h=lioLblHtml_(lines,css,ang); _it.push({k:ll.join(",")+"|"+h, make:()=>L.marker(ll,{interactive:false,keyboard:false,icon:L.divIcon({className:"lio-lbl",html:h,iconSize:[0,0]})})}); return true; }
 function lioLabels0_(_it){
   lblClear_("lio");
-  const SRC=lioSrc_(); if(!SRC) return;      /* v553 */
+  if(!lioCache||propK_(lioCacheTract)!==propK_(propActiveTract_())) return;
   const z=fmap.getZoom(), halo="text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 1px #fff;";
   /* the part of the map not under the right-hand rail: names are looked for there (a lake half under the buttons is named on its open half) */
   let view=fmap.getBounds(); try{ const rl=document.querySelector("#mapView .map-rail"), mc=fmap.getContainer().getBoundingClientRect(), sz=fmap.getSize();
     if(rl&&rl.getBoundingClientRect().width){ const x=rl.getBoundingClientRect().left-mc.left-4; if(x>sz.x*0.5) view=L.latLngBounds(fmap.containerPointToLatLng([0,sz.y]), fmap.containerPointToLatLng([x,0])); } }catch(e){}
-  const on=k=>lioVis[k]&&lioLbl[k]!==false&&SRC.layers[k]&&SRC.layers[k].fc;
+  const on=k=>lioVis[k]&&lioLbl[k]!==false&&lioCache.layers[k]&&lioCache.layers[k].fc;
   const blueA="font:italic 600 12px system-ui;color:#0b4f8a;letter-spacing:.02em;"+halo, blueL="font:italic 600 11px system-ui;color:#0b4f8a;"+halo, green="font:italic 600 11px system-ui;color:#155e48;"+halo, brown="font:600 10px system-ui;color:#7a4b1c;"+halo;
   /* polygons by name: one label per name, on the biggest visible piece that has room */
   const polyNames=(k, nameOf, css, px, minZ)=>{ if(!on(k)||z<minZ) return; const by={};
-    SRC.layers[k].fc.features.forEach(f=>{ const t=nameOf(f.properties||{}); if(t) (by[t]=by[t]||[]).push(...featPolys_(f)); });
+    lioCache.layers[k].fc.features.forEach(f=>{ const t=nameOf(f.properties||{}); if(t) (by[t]=by[t]||[]).push(...featPolys_(f)); });
     Object.keys(by).forEach(t=>{ const lines=lblWrap_(t,22), sz=lblSize_(lines,px); let done=false;
       for(const pc of lioVisPieces_(by[t],view).slice(0,4)){ if(done) break;
         const b0=fmap.latLngToContainerPoint([pc.pg[0].reduce((m,q)=>Math.min(m,q[0]),90),pc.pg[0].reduce((m,q)=>Math.min(m,q[1]),180)]), b1=fmap.latLngToContainerPoint([pc.pg[0].reduce((m,q)=>Math.max(m,q[0]),-90),pc.pg[0].reduce((m,q)=>Math.max(m,q[1]),-180)]);
         if(Math.abs(b1.x-b0.x)<Math.min(sz.w,70)*0.6||Math.abs(b1.y-b0.y)<14) continue;      /* too small on screen for its name */
         for(const c of lioPolyCands_(pc.pg)) if(lioPut_(_it,c,lines,px,css,0,t,2)){ done=true; break; } } }); };
   polyNames("waterbody", pr=>String(pr.OFFICIAL_NAME_LABEL||"").trim(), blueA, 12, 14);
-  if(on("water")&&z>=14){ const by={}; SRC.layers.water.fc.features.forEach(f=>{ const nm=String((f.properties||{}).OFFICIAL_NAME_LABEL||"").trim(); if(nm) (by[nm]=by[nm]||[]).push(...lioLines_(f)); });
+  if(on("water")&&z>=14){ const by={}; lioCache.layers.water.fc.features.forEach(f=>{ const nm=String((f.properties||{}).OFFICIAL_NAME_LABEL||"").trim(); if(nm) (by[nm]=by[nm]||[]).push(...lioLines_(f)); });
     Object.keys(by).forEach(nm=>{ for(const sp of lioLineSpots_(by[nm],view).slice(0,6)) if(lioPut_(_it,sp.ll,[nm],11,blueL,sp.ang,nm,2)) break; }); }
   polyNames("wetland", pr=>{ const nm=String(pr.EVALUATED_WETLAND_NAME||"").trim(), psw=/provinc/i.test(String(pr.WETLAND_SIGNIFICANCE||"")); return nm?(nm+(psw?" (PSW)":"")):(psw?"PSW":""); }, green, 11, 15);
   /* v552: soil, region and landform names */
@@ -14815,7 +14727,7 @@ function lioLabels0_(_it){
   /* the planning and natural-heritage layers: named by their own fields (L_.lbl, first one filled; codes joined) */
   LIO_LAYERS.filter(L_=>L_.lbl).forEach(L_=>polyNames(L_.k, pr=>{ if(L_.k==="ecodist") return [pr.ECODISTRICT_CODE,pr.ECODISTRICT_NAME].filter(Boolean).join(" "); if(L_.k==="ansi"){ const n=String(pr.ANSI_NAME||"").trim(); return n?n+(pr.CLASS_SUBTYPE?" ("+String(pr.CLASS_SUBTYPE).replace(/ Science$/i,"")+" ANSI)":" (ANSI)"):""; }
       for(const f of L_.lbl){ const v=String(pr[f]==null?"":pr[f]).trim(); if(v) return v; } return ""; }, "font:600 11px system-ui;color:"+((LIO_STYLE[L_.k]||{}).color||"#333")+";"+halo, 11, 13));
-  if(lioVis.lots&&lioLbl.lots!==false&&z>=15){ const d=SRC.layers.lots; if(d&&d.fc){ let n=0;
+  if(lioVis.lots&&lioLbl.lots!==false&&z>=15){ const d=lioCache.layers.lots; if(d&&d.fc){ let n=0;
     d.fc.features.forEach(f=>{ if(n>=60) return; const pr=f.properties||{}, txt=[pr.LOT_IDENT,pr.CONCESSION_IDENT].filter(Boolean).join(" · "); if(!txt) return;
       const pcs=lioVisPieces_(featPolys_(f),view); if(!pcs.length) return; const sz=lblSize_([txt],10); let c=null, b=null;
       for(const q of lioPolyCands_(pcs[0].pg)){ const bb=lblBox_(q,sz.w,sz.h,0); if(lblInView_(bb)&&lblFree_(bb,0,txt)){ c=q; b=bb; break; } }
@@ -14825,12 +14737,12 @@ function lioLabels0_(_it){
   /* v542 (Chris, 2026-12-07: "include the road names on the map"): the same names the printed maps use — Statistics Canada's
      Road Network File, else the Ontario Road Network's official street names — with this phone's corrections and typed labels,
      laid along the road (white, dark halo, readable on the aerial). Asked once per property and kept, like the printed maps' names. */
-  if(!lioViewOn&&lioVis.roads&&lioLbl.roads!==false&&z>=14){ const rs=rnScreen_(); if(rs){ const A_=rnApply_(lioCacheTract, rs), wh="font:700 11px system-ui;color:#fff;letter-spacing:.03em;text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;";
+  if(lioVis.roads&&lioLbl.roads!==false&&z>=14){ const rs=rnScreen_(); if(rs){ const A_=rnApply_(lioCacheTract, rs), wh="font:700 11px system-ui;color:#fff;letter-spacing:.03em;text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;";
     A_.typed.forEach(t=>{ const a=fmap.latLngToContainerPoint(t.a), b=fmap.latLngToContainerPoint(t.b); let ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI; if(ang>90) ang-=180; if(ang<-90) ang+=180;
       const c=[(t.a[0]+t.b[0])/2,(t.a[1]+t.b[1])/2]; if(view.contains(c)) lioPut_(_it,c,[String(t.text).toUpperCase()],11,wh,ang,String(t.text).toUpperCase(),3); });
     A_.auto.forEach(r=>{ for(const sp of lioLineSpots_(r.lines,view).slice(0,6)) if(lioPut_(_it,sp.ll,[r.text],11,wh,sp.ang,r.text,3)) break; }); } }
   const CTS=LIO_CT_[lioCtLbl]||LIO_CT_.normal;
-  if(on("contour")&&z>=CTS.z){ let n=0; SRC.layers.contour.fc.features.forEach(f=>{ if(n>=CTS.max) return; const e=+(f.properties||{}).ELEVATION; if(!isFinite(e)) return; const t=Math.round(e)+" m";
+  if(on("contour")&&z>=CTS.z){ let n=0; lioCache.layers.contour.fc.features.forEach(f=>{ if(n>=CTS.max) return; const e=+(f.properties||{}).ELEVATION; if(!isFinite(e)) return; const t=Math.round(e)+" m";
     let k=0; for(const sp of lioLineSpots_(lioLines_(f),view).slice(0,3*CTS.per)) if(lioPut_(_it,sp.ll,[t],10,brown,sp.ang,t+(k?"#"+k:""),1)){ n++; k++; if(k>=CTS.per||n>=CTS.max) break; } }); }
 }
 /* When the map opens: the chosen property's layers, fetched if this phone has none yet. */
@@ -16851,8 +16763,7 @@ function gxOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     gxFieldsHtml_()+
     `<div id="gxProg" style="font-size:13px;min-height:1.4em;margin-bottom:8px"></div>`+
     deliverPick_()+`<div style="font-size:11px;color:#8fae95;margin:-4px 0 8px">To email it, "As Drive links only" keeps it small enough; with the photos in it, it is usually sent as a Drive link.</div>`+
-    `<button type="button" id="gxGo" class="btn" style="width:100%" onclick="deliverChosen_();gxRun_()">Build the package</button>`+
-    `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="csetSaveFromGx_()">💾 Save as a client setup</button>`); }
+    `<button type="button" id="gxGo" class="btn" style="width:100%" onclick="deliverChosen_();gxRun_()">Build the package</button>`); }
 function gxSay_(s){ const e=$("gxProg"); if(e) e.innerHTML=s; }
 /* v551 — the main soil and the physiography under a compartment: one point query per compartment (a point inside its largest piece) */
 const GX_PHYSIO_URL_="https://services2.arcgis.com/zVN3OC2fz0Sgv7ip/arcgis/rest/services/Physiography_of_Southern_Ontario__MRD228_/FeatureServer/";
@@ -17810,164 +17721,6 @@ function pkShowResult_(){ const m=_pkLast; if(!m) return;
 function pkDownload_(how){ const m=_pkLast; if(!m) return; const name=m.base+".pdf";
   if(how!=="dl") try{ if(typeof File!=="undefined" && navigator.canShare){ const f=new File([m.blob],name,{type:"application/pdf"}); if(navigator.canShare({files:[f]})){ navigator.share({files:[f],title:name}).catch(()=>{}); return; } } }catch(e){}
   const url=URL.createObjectURL(m.blob), a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000); }
-/* ============ v556 — 💼 Saved client setups: an export recipe kept under a name, made again later ============
-   Chris, 2026-12-11: "When creating an export of an excel file, geodatabase etc for a client can we save the settings for that project
-   so it can be repeated in the future. Future productions may include or exclude properties."
-   A setup holds the client project's properties and which exports to make, each with its choices: the Excel report (worksheets,
-   Compartment / Plot Summary columns, the Word table), the PDF summary, the geodatabase for ArcGIS Pro (compartment fields, photos in
-   or as links), the client package (its parts, photos a page, maps) and the compartment areas workbook; and download or email.
-   Kept on the Sheet ("Export Setups" tab; exsetsave / exsetdel / exsetlist), so every device of the account sees them; on this device
-   in fi_exsets. Making it again: the properties can be ticked or unticked for that run (and kept in the setup if wanted).
-   The device's own export choices are put back after a setup is edited or made. */
-const CSET_OUTS_=[["xlsx","📊 Inventory report — Excel","the worksheets and columns below"],["pdf","📄 Inventory report — PDF summary",""],
-  ["gx","🗂 Geodatabase for ArcGIS Pro","compartment fields and photos below"],["pkg","📦 Client package — PDF","one for each property"],["areas","📐 Compartment areas — Excel","one for each property"]];
-let CSET_LIST=(function(){ try{ return JSON.parse((STORE&&STORE.getItem("fi_exsets"))||"[]")||[]; }catch(e){ return []; } })(), _csetFetchedAt=0, _csetBusy=false, _csetSnap=null;
-let _csetOk=(function(){ try{ return STORE&&STORE.getItem("fi_exok")==="1"; }catch(e){ return false; } })();      /* the Sheet has said it keeps them */
-function csetPersist_(){ try{ STORE&&STORE.setItem("fi_exsets",JSON.stringify(CSET_LIST.slice(0,300))); }catch(e){} }
-function csetNewId_(){ return "X"+Date.now().toString(36).toUpperCase()+Math.floor(Math.random()*1296).toString(36).toUpperCase(); }
-function csetDels_(){ try{ return JSON.parse((STORE&&STORE.getItem("fi_exsetdel"))||"[]")||[]; }catch(e){ return []; } }
-function csetFetch_(force, then){ if(!connected||isOffline()){ if(then) then(); return; } if(!force && Date.now()-_csetFetchedAt<5*60000){ if(then) then(); return; } _csetFetchedAt=Date.now();
-  try{ jsonp_("action=exsetlist", r=>{ if(r&&r.ok&&r.exsets===true&&Array.isArray(r.items)){
-      if(!_csetOk){ _csetOk=true; try{ STORE&&STORE.setItem("fi_exok","1"); }catch(e){} }
-      const pend=CSET_LIST.filter(s=>s._pending), dels=csetDels_();
-      CSET_LIST=r.items.filter(x=>dels.indexOf(x.id)<0).map(x=>{ const p=pend.find(q=>q.id===x.id); return p||x; }).concat(pend.filter(p=>!r.items.some(x=>x.id===p.id)));
-      csetPersist_(); csetPush_(); }
-    if(then) then(); }, 30000); }catch(e){ if(then) then(); } }
-/* an older backend would file an unknown POST as a plot row: nothing is sent until exsetlist has answered with exsets:true */
-function csetPush_(){ if(!_csetOk||!connected||isOffline()) return; const pend=CSET_LIST.filter(s=>s._pending), dels=csetDels_();
-  if(pend.length) sheetPost_({_action:"exsetsave", email:String(cruiserEmail||""), setups:pend.map(s=>({id:s.id, name:s.name, tracts:s.tracts, opts:s.opts}))}).then(j=>{ const ok=(j&&Array.isArray(j.savedIds))?j.savedIds:[];
-    CSET_LIST.forEach(s=>{ if(ok.indexOf(s.id)>=0) delete s._pending; }); csetPersist_(); if(j&&j.ok===false&&j.error) toast("The Sheet did not keep the setup: "+j.error,true); }).catch(()=>{});
-  if(dels.length) sheetPost_({_action:"exsetdel", ids:dels}).then(j=>{ if(j&&j.ok){ try{ STORE&&STORE.setItem("fi_exsetdel",JSON.stringify(csetDels_().filter(x=>dels.indexOf(x)<0))); }catch(e){} } }).catch(()=>{}); }
-try{ window.addEventListener("online",()=>setTimeout(()=>csetFetch_(true),5000)); setTimeout(()=>{ try{ csetFetch_(true); }catch(e){} },15000); }catch(e){}
-
-/* ---- the device's export choices: read into a setup, put from a setup, kept aside and put back ---- */
-const CSET_KEYS_=["fi_repTabs","fi_repCs","fi_repPs","fi_repWord","fi_gxcols","fi_cpkg","fi_deliver"];
-function csetSnap_(){ const o={}; CSET_KEYS_.forEach(k=>{ try{ o[k]=STORE?STORE.getItem(k):null; }catch(e){ o[k]=null; } }); return o; }
-function csetRestore_(o){ if(!o) return; CSET_KEYS_.forEach(k=>{ try{ if(!STORE) return; if(o[k]==null) STORE.removeItem(k); else STORE.setItem(k,o[k]); }catch(e){} }); }
-function csetFromDevice_(){ let word=false; try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){}
-  const cp=cpOpts_(); return {tabs:repTabsGet_(), cs:repCsGet_(), ps:repPsGet_(), word, gxCols:gxCfChosen_(), gxPhotos:"in",
-    pkg:{title:cp.title, maps:cp.maps, mapMode:cp.mapMode, comps:cp.comps, plots:cp.plots, photos:cp.photos, per:cp.per, intro:cp.intro||""}, deliver:deliverHow_("mail")}; }
-function csetToDevice_(o){ o=o||{}; try{ if(!STORE) return;
-  STORE.setItem("fi_repTabs",JSON.stringify(o.tabs||{})); STORE.setItem("fi_repCs",JSON.stringify(o.cs||{})); STORE.setItem("fi_repPs",JSON.stringify(o.ps||{})); STORE.setItem("fi_repWord",o.word?"1":"0");
-  if(Array.isArray(o.gxCols)) gxCfSave_(o.gxCols);
-  const cp=Object.assign({}, cpOpts_(), o.pkg||{}); cp.cs=REP_CS_.filter(c=>(o.cs||{})[c[0]]!==false).map(c=>c[0]); cp.ps=REP_PS_.filter(c=>(o.ps||{})[c[0]]!==false).map(c=>c[0]); cpSaveOpts_(cp);
-  if(o.deliver) deliverSet_(o.deliver); }catch(e){} }
-function csetOutsTxt_(s){ const on=(s.opts&&s.opts.outs)||{}; return CSET_OUTS_.filter(x=>on[x[0]]).map(x=>x[1].replace(/ —.*$/,"").replace(/^\S+\s/,"")).join(" · ")||"nothing ticked"; }
-function csetAllTracts_(extra){ const s={}; propTracts_().forEach(t=>{ s[propK_(t)]=t; }); (extra||[]).forEach(t=>{ if(t&&!s[propK_(t)]) s[propK_(t)]=t; });
-  return Object.values(s).sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})); }
-function csetKnown_(t){ return propTracts_().some(x=>propK_(x)===propK_(t)); }
-
-/* ---- the list ---- */
-function csetOpen_(){ csetFetch_(false, ()=>{ try{ if(($("infoSheet")||{}).style&&$("infoSheet").style.display!=="none"&&$("csetList")) $("csetList").innerHTML=csetListHtml_(); }catch(e){} });
-  showInfoSheet_("💼 Saved client setups",
-    `<div style="font-size:13px;line-height:1.45;color:#cfe6d4;margin-bottom:10px">A setup keeps a client project's properties and the exports you make for it — the Excel report with its worksheets and columns, the PDF summary, the geodatabase, the client package, the compartment areas — so the next production is one tap. Properties can be added or left out each time. Kept on the Sheet, so every device of the account has them.</div>`+
-    `<div id="csetList">${csetListHtml_()}</div>`+
-    `<button type="button" class="btn submit" style="width:100%;margin-top:10px" onclick="csetEdit_(null)">＋ New setup</button>`); }
-function csetListHtml_(){ const L=CSET_LIST.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));
-  if(!L.length) return `<div class="hint" style="padding:6px 0;line-height:1.45">No setups yet. Make one here, or with <b>💾 Save as a client setup</b> in the Inventory report, the geodatabase or the client package.</div>`;
-  return L.map(s=>{ const n=(s.tracts||[]).length, miss=(s.tracts||[]).filter(t=>!csetKnown_(t)).length;
-    return `<div style="border:1px solid #2f7a44;border-radius:10px;padding:9px 10px;margin:0 0 8px;background:#10240f">`+
-      `<div style="font-size:15px;font-weight:600;color:#eafae8">${esc(s.name)}${s._pending?` <span style="font-size:11px;color:#e9c46a;font-weight:400">· not yet on the Sheet</span>`:""}</div>`+
-      `<div style="font-size:12px;color:#a9c9b0;margin:2px 0 6px;line-height:1.4">${n} propert${n===1?"y":"ies"}${miss?` <span style="color:#e9c46a">(${miss} not on this device)</span>`:""} · ${esc(csetOutsTxt_(s))}${s.by?` · by ${esc(String(s.by).replace(/@.*$/,""))}`:""}${s.at?` · ${esc(String(s.at).slice(0,10))}`:""}</div>`+
-      `<div style="display:flex;gap:6px"><button type="button" class="btn submit" style="flex:2;padding:8px" onclick="csetRun_('${s.id}')">▶ Make it again</button><button type="button" class="btn ghost" style="flex:1;padding:8px" onclick="csetEdit_('${s.id}')">✎ Change</button><button type="button" class="btn ghost" style="flex:none;padding:8px 10px" title="Copy" onclick="csetCopy_('${s.id}')">⧉</button><button type="button" class="btn ghost" style="flex:none;padding:8px 10px" title="Delete" onclick="csetDelete_('${s.id}')">🗑</button></div></div>`; }).join(""); }
-
-/* ---- making or changing one ---- */
-function csetTractsHtml_(chosen, pfx){ const ch=new Set((chosen||[]).map(propK_)), all=csetAllTracts_(chosen);
-  if(!all.length) return `<div class="hint">No properties on this device yet.</div>`;
-  return `<div style="display:flex;gap:6px;margin:0 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="document.querySelectorAll('.${pfx}').forEach(function(i){i.checked=true})">All</button><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="document.querySelectorAll('.${pfx}').forEach(function(i){i.checked=false})">None</button></div>`+
-    `<div style="max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">`+all.map(t=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" class="${pfx}" value="${esc(t)}"${ch.has(propK_(t))?" checked":""} style="width:20px;height:20px;flex:none"><span>${esc(t)}${csetKnown_(t)?"":` <span style="color:#e9c46a;font-size:12px">· not on this device (renamed or deleted?)</span>`}</span></label>`).join("")+`</div>`; }
-function csetChosen_(pfx){ return [...document.querySelectorAll("."+pfx)].filter(i=>i.checked).map(i=>i.value); }
-function csetEdit_(id, preset){ const s=id?CSET_LIST.find(x=>x.id===id):null; if(id&&!s) return;
-  if(!_csetSnap) _csetSnap=csetSnap_();      /* the pickers below save as they are ticked: the device's own choices come back after */
-  const o=s?JSON.parse(JSON.stringify(s.opts||{})):Object.assign(csetFromDevice_(), {outs:{xlsx:true}}, (preset&&preset.opts)||{});
-  csetToDevice_(o);
-  const tr=s?(s.tracts||[]):((preset&&preset.tracts)||[propActiveTract_()].filter(Boolean)), outs=o.outs||{}, pk=Object.assign({}, CP_DEF_, o.pkg||{});
-  const lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"', cb='style="width:20px;height:20px;flex:none"';
-  const out=(k,inner)=>{ const x=CSET_OUTS_.find(q=>q[0]===k); return `<div style="border:1px solid #33623a;border-radius:10px;padding:6px 10px;margin:0 0 8px"><label ${lbl} style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:15px;font-weight:600;color:#eafae8;text-transform:none;letter-spacing:normal"><input type="checkbox" id="csetO_${k}" ${outs[k]?"checked":""} ${cb}> ${x[1]}</label>${x[2]?`<div style="font-size:11px;color:#8fae95;margin:0 0 2px 28px">${x[2]}</div>`:""}${inner||""}</div>`; };
-  showInfoSheet_(s?"✎ Change the setup":"＋ New client setup",
-    `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">Name — the client or project</div><input id="csetName" type="text" maxlength="80" value="${esc(s?s.name:((preset&&preset.name)||""))}" placeholder="e.g. City of Mississauga — woodlot inventory" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:10px">`+
-    `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">Properties</div>`+csetTractsHtml_(tr,"csetT")+
-    `<div style="font-size:12px;color:#a9c9b0;margin:12px 0 4px">What to make</div>`+
-    out("xlsx", repTabsHtml_()+repCsHtml_()+repPsHtml_())+
-    out("pdf")+
-    out("gx", gxFieldsHtml_()+`<label ${lbl}><input type="radio" name="csetGxPh" value="in" ${o.gxPhotos!=="link"?"checked":""}> Photos in the package (attached in the geodatabase)</label><label ${lbl}><input type="radio" name="csetGxPh" value="link" ${o.gxPhotos==="link"?"checked":""}> Photos as Drive links only</label>`)+
-    out("pkg", `<div style="margin:2px 0 4px 28px">`+[["title","Title page and contents"],["maps","Maps"],["comps","Compartment inventory table"],["plots","Plot table"],["photos","Photo book"]].map(x=>`<label ${lbl}><input type="checkbox" id="csetP_${x[0]}" ${pk[x[0]]?"checked":""} ${cb}> ${x[1]}</label>`).join("")+
-      `<select id="csetPMap" style="width:100%;padding:7px;border-radius:8px;font-size:14px;margin:4px 0">${[["auto","Maps: one, or one for each group of compartments when far apart"],["one","Maps: one of the whole property"],["groups","Maps: one for each group of compartments"]].map(x=>`<option value="${x[0]}"${pk.mapMode===x[0]?" selected":""}>${x[1]}</option>`).join("")}</select>`+
-      `<select id="csetPPer" style="width:100%;padding:7px;border-radius:8px;font-size:14px;margin:4px 0">${[1,2,4,6,9].map(n=>`<option value="${n}"${+pk.per===n?" selected":""}>Photo book: ${n} photo${n===1?"":"s"} a page</option>`).join("")}</select>`+
-      `<div style="font-size:11px;color:#8fae95">The tables use the Compartment and Plot Summary columns chosen above.</div></div>`)+
-    out("areas")+
-    deliverPick_("", o.deliver||"mail")+
-    `<div style="font-size:12px;color:#a9c9b0;margin:6px 0 4px">Note (optional)</div><textarea id="csetNote" rows="2" placeholder="e.g. delivered each March; Gord wants the Word table" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:10px">${esc(o.note||"")}</textarea>`+
-    `<button type="button" class="btn submit" style="width:100%" onclick="csetSave_(${s?`'${s.id}'`:"null"})">💾 Save the setup</button>`, ()=>{ csetRestore_(_csetSnap); _csetSnap=null; }); }
-function csetReadForm_(){ const o=csetFromDevice_(); o.outs={}; CSET_OUTS_.forEach(x=>{ const c=$("csetO_"+x[0]); if(c&&c.checked) o.outs[x[0]]=true; });
-  try{ gxFldRead_(); o.gxCols=gxCfChosen_(); }catch(e){}
-  o.gxPhotos=((document.querySelector('input[name="csetGxPh"]:checked')||{}).value==="link")?"link":"in";
-  ["title","maps","comps","plots","photos"].forEach(k=>{ const c=$("csetP_"+k); if(c) o.pkg[k]=!!c.checked; });
-  o.pkg.mapMode=(($("csetPMap")||{}).value)||"auto"; o.pkg.per=+((($("csetPPer")||{}).value)||4);
-  o.note=String((($("csetNote")||{}).value)||"").trim().slice(0,500); return o; }
-function csetSave_(id){ const name=String((($("csetName")||{}).value)||"").trim().slice(0,80); if(!name){ toast("Give the setup a name",true); return; }
-  const tracts=csetChosen_("csetT"); if(!tracts.length){ toast("Tick at least one property",true); return; }
-  const opts=csetReadForm_(); if(!Object.keys(opts.outs).length){ toast("Tick at least one thing to make",true); return; }
-  const same=CSET_LIST.find(x=>x.id!==id&&String(x.name).toLowerCase()===name.toLowerCase()); if(same&&!confirm("“"+name+"” exists already. Replace it with this one?")) return;
-  const keep=id||(same&&same.id)||csetNewId_();
-  const s={id:keep, name, tracts, opts, by:String(cruiserEmail||cruiser||""), at:new Date().toISOString(), _pending:true};
-  CSET_LIST=CSET_LIST.filter(x=>x.id!==keep); CSET_LIST.push(s); csetPersist_(); csetPush_(); if(!_csetOk) csetFetch_(true);
-  toast("💾 Saved the setup “"+name+"”"+(_csetOk?"":" on this device — it goes to the Sheet once the Sheet's script is updated (New version)"));
-  csetRestore_(_csetSnap); _csetSnap=null; csetOpen_(); }
-function csetCopy_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s) return; csetEdit_(null, {name:s.name+" (copy)", tracts:(s.tracts||[]).slice(), opts:JSON.parse(JSON.stringify(s.opts||{}))}); }
-function csetDelete_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s||!confirm("Delete the setup “"+s.name+"”? Files already made are not affected.")) return;
-  CSET_LIST=CSET_LIST.filter(x=>x.id!==id); csetPersist_(); if(!s._pending||_csetOk){ const d=csetDels_(); if(d.indexOf(id)<0) d.push(id); try{ STORE&&STORE.setItem("fi_exsetdel",JSON.stringify(d)); }catch(e){} }
-  csetPush_(); const L=$("csetList"); if(L) L.innerHTML=csetListHtml_(); toast("Deleted “"+s.name+"”"); }
-
-/* ---- making it again ---- */
-function csetRun_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s) return; const outs=(s.opts&&s.opts.outs)||{};
-  const lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"', cb='style="width:20px;height:20px;flex:none"';
-  showInfoSheet_("▶ "+s.name,
-    (s.opts&&s.opts.note?`<div style="font-size:13px;color:#cfe6d4;background:#10240f;border-radius:8px;padding:7px 9px;margin-bottom:10px">${esc(s.opts.note)}</div>`:"")+
-    `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">Properties this time — tick any to add, untick any to leave out</div>`+csetTractsHtml_(s.tracts,"csetR")+
-    `<label ${lbl} style="display:flex;align-items:center;gap:8px;padding:8px 0 4px;margin:0;font-size:13px;color:#cfe6d4;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" id="csetKeep" ${cb}> Keep this property list in the setup for next time</label>`+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 4px">What to make</div>`+CSET_OUTS_.map(x=>`<label ${lbl}><input type="checkbox" id="csetRO_${x[0]}" ${outs[x[0]]?"checked":""} ${cb}> ${x[1]}</label>`).join("")+
-    `<div style="font-size:12px;color:#8fae95;margin:6px 0 8px">${(s.opts&&s.opts.deliver)==="dl"?"⬇ Each file downloads to this device":"✉ Each file is emailed to "+(mailNeedsEmail_()?"you (add your email in “Entered by” first)":esc(mailToWords_()))} — change it with ✎ Change.</div>`+
-    `<div id="csetProg" style="font-size:13px;line-height:1.5;min-height:1.4em;margin:4px 0 6px;color:#e8f0e6"></div><div id="gxProg" style="font-size:12px;color:#a9c9b0"></div><div id="cpProg" style="font-size:12px;color:#a9c9b0;margin-bottom:8px"></div>`+
-    `<button type="button" id="csetGo" class="btn submit" style="width:100%" onclick="csetGo_('${s.id}')">▶ Make them</button>`); }
-function csetSay_(h){ const e=$("csetProg"); if(e) e.innerHTML+=h+"<br>"; }
-/* the Excel report's request from the setup's worksheet and column choices (put on the device just before) */
-function csetXlsxQ_(){ const tb=repTabsParam_(); return (tb||"")+repCsParam_()+repPsParam_(); }
-async function csetGo_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s||_csetBusy) return;
-  const tracts=csetChosen_("csetR"); if(!tracts.length){ toast("Tick at least one property",true); return; }
-  const outs={}; CSET_OUTS_.forEach(x=>{ const c=$("csetRO_"+x[0]); if(c&&c.checked) outs[x[0]]=true; }); if(!Object.keys(outs).length){ toast("Tick at least one thing to make",true); return; }
-  if(!connected||isOffline()){ if(outs.xlsx||outs.pdf||outs.gx||outs.pkg){ toast("Needs a connection to the Sheet",true); return; } }
-  if(($("csetKeep")||{}).checked){ s.tracts=tracts.slice(); s.at=new Date().toISOString(); s._pending=true; csetPersist_(); csetPush_(); }
-  const o=s.opts||{}, how=o.deliver==="dl"?"dl":"mail", dl=how==="dl"?"&dl=1":"", joined=tracts.join("\n"), snap=csetSnap_();
-  _csetBusy=true; const b=$("csetGo"); if(b) b.disabled=true; const pe=$("csetProg"); if(pe) pe.innerHTML="";
-  try{
-    csetToDevice_(o);
-    if(outs.xlsx){ if(o.tabs&&repTabsParam_()===null) csetSay_("⚠ Excel report: no worksheet ticked in the setup — left out");
-      else { csetSay_("📊 Excel report for "+esc(tracts.join(", "))+" — "+(how==="dl"?"downloads":"emailed")+" when the Sheet has made it"); emailReport(joined, csetXlsxQ_()+dl); } }
-    if(outs.pdf){ csetSay_("📄 PDF summary — "+(how==="dl"?"downloads":"emailed")+" when ready"); emailSummaryPdf(joined, dl); }
-    if(outs.areas){ for(const t of tracts){ if(!areaTracts_().some(x=>propK_(x)===propK_(t))){ csetSay_("📐 "+esc(t)+": no compartments on this device — left out"); continue; }
-        try{ await areaXlsx_(t, how); csetSay_("📐 Compartment areas — "+esc(t)); }catch(e){ csetSay_("⚠ 📐 "+esc(t)+": "+esc(String(e&&e.message||e))); } } }
-    if(outs.gx){ csetSay_("🗂 Geodatabase for "+esc(tracts.join(", "))+" — building…");
-      try{ await gxRun_({tract:tracts.length===1?tracts[0]:joined, photos:o.gxPhotos!=="link"}); csetSay_("🗂 Geodatabase — done"); }catch(e){ csetSay_("⚠ 🗂 Geodatabase: "+esc(String(e&&e.message||e))); } }
-    if(outs.pkg){ const pk=cpOpts_(); for(const t of tracts){ csetSay_("📦 Client package — "+esc(t)+"…");
-        try{ await cpMake_(t, pk, how); }catch(e){ csetSay_("⚠ 📦 "+esc(t)+": "+esc(String(e&&e.message||e))); } } }
-    csetSay_("<b>✓ All started.</b> The Excel and PDF reports follow in the panel at the bottom of the screen.");
-  } finally { csetRestore_(snap); _csetBusy=false; if(b) b.disabled=false; } }
-
-/* ---- 💾 Save as a client setup — from the Inventory report, the geodatabase and the client package ---- */
-function csetSaveFromReport_(){ let t=""; try{ t=repTracts_(); }catch(e){} if(String(t).indexOf(AREA_ONLY_)===0){ toast("A setup needs properties with plots — or tick 📐 Compartment areas in ＋ New setup",true); return; }
-  try{ repTabsSave_(); repCsSave_(); repPsSave_(); }catch(e){}
-  const tr=t?String(t).split("\n").filter(Boolean):propTracts_(); try{ closeReportModal(); }catch(e){} csetEdit_(null, {tracts:tr, opts:{outs:{xlsx:true}}}); }
-function csetSaveFromGx_(){ let tv=(($("gxTract")||{}).value)||"*"; const tr=tv==="~"?[...document.querySelectorAll(".gxMt")].filter(i=>i.checked).map(i=>i.value):(tv==="*"?propTracts_():[tv]);
-  try{ gxFldRead_(); }catch(e){} const ph=((document.querySelector('input[name="gxPh"]:checked')||{}).value==="link")?"link":"in";
-  csetEdit_(null, {tracts:tr, opts:{outs:{gx:true}, gxPhotos:ph, gxCols:gxCfChosen_()}}); }
-function csetSaveFromPkg_(){ const o=cpOpts_(), v=id=>$(id);
-  ["title","maps","comps","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
-  o.mapMode=(v("cpMapMode")||{}).value||o.mapMode; o.per=+((v("cpPer")||{}).value||o.per); o.intro=String((v("cpIntro")||{}).value||o.intro||"").slice(0,600);
-  const cs={}, ps={}; const csOn=cpColsRead_("cpC_",REP_CS_), psOn=cpColsRead_("cpP_",REP_PS_); REP_CS_.forEach(c=>{ if(csOn.indexOf(c[0])<0) cs[c[0]]=false; }); REP_PS_.forEach(c=>{ if(psOn.indexOf(c[0])<0) ps[c[0]]=false; });
-  const t=((v("cpTract")||{}).value)||"";
-  csetEdit_(null, {tracts:t?[t]:[], opts:{outs:{pkg:true}, cs, ps, pkg:{title:o.title, maps:o.maps, mapMode:o.mapMode, comps:o.comps, plots:o.plots, photos:o.photos, per:o.per, intro:o.intro}}}); }
-
 /* ============ v548 — 📦 Client package: maps, compartment table, plot table, photo book — one PDF ============
    Chris, 2026-12-09 19:08: "an option to include a PDF of the plot photos with a user option to select how many photos per page are shown
    each photo should be labelled with the plot number and compartment number. A nice package would be the map or series of maps depending
@@ -17998,8 +17751,7 @@ function cpOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     chk("cpPhotos",o.photos,"Photo book — the plot photos","Each photo labelled with its compartment and plot number")+box(sel("cpPer",[[1,"1 photo a page"],[2,"2 photos a page"],[4,"4 photos a page"],[6,"6 photos a page"],[9,"9 photos a page"]],o.per))+
     deliverPick_("a photo book is often too big to email; it then downloads")+
     `<div id="cpProg" style="font-size:13px;min-height:1.4em;margin:4px 0 8px;color:#e8f0e6"></div>`+
-    `<button type="button" id="cpGo" class="btn submit" style="width:100%" onclick="cpGo_()">Make the package</button>`+
-    `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="csetSaveFromPkg_()">💾 Save as a client setup</button>`); }
+    `<button type="button" id="cpGo" class="btn submit" style="width:100%" onclick="cpGo_()">Make the package</button>`); }
 function cpSay_(h){ const e=$("cpProg"); if(e) e.innerHTML=h; else toast(String(h).replace(/<[^>]+>/g,"")); }
 function cpGo_(){ const o=cpOpts_(), v=id=>$(id);
   ["title","maps","comps","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
@@ -19027,7 +18779,6 @@ function csCommit_(tract, list, label, noUndo, bnd){
   const stamp=Date.now();
   Object.values(now).forEach(c=>{ const was=PROPS.shapes[c.id]; if(was && JSON.stringify([was.name,was.rings])===JSON.stringify([c.name,c.rings])) return;
     PROPS.shapes[c.id]=c; propDirty.shapes[c.id]=stamp; propDirty.shapeDel=propDirty.shapeDel.filter(x=>x!==c.id); });
-  try{ propCompTidy_(tract, before, Object.values(now)); }catch(e){}      // v555
   void k; propPersist_(); csRender_();
   try{ const r=csPlotsFollow_(tract, before, Object.values(now)); if(r&&(r.changed||r.kept)) setTimeout(()=>toast(r.msg, !!r.kept&&!r.changed), 1300); }catch(e){}      // v426
   /* v427: the layer as it was before the first change not yet on the Sheet — the Sheet moves its plots from this */
@@ -19035,25 +18786,6 @@ function csCommit_(tract, list, label, noUndo, bnd){
   try{ propAutoOutline_(tract, true); }catch(e){}      // v403: the outline follows the compartments
   if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500);
 }
-/* v555 — a property with a compartment layer: a record of a compartment the layer no longer has is dropped, on this phone
-   and on the Sheet, when it holds only the calculated area (an area the layer works out again). A renamed piece takes its
-   class and typed area to the new name first; a record with a class or typed area of a compartment that is simply gone
-   is kept — that is the cruiser's to delete. (Chris, 2026-12-10: Enbridge kept P-1…P-5 after they became B-1…E-1.) */
-function propCompTidy_(tract, before, after){
-  if(!(after||[]).length) return 0; const k=propK_(tract), recs=PROPS.comps[k]; if(!recs) return 0;
-  const names=new Set(after.map(c=>propK_(c.name))), byId={}; after.forEach(c=>{ byId[c.id]=c; });
-  const ren={}; (before||[]).forEach(c=>{ const o=propK_(c.name), a=byId[c.id]; if(a&&propK_(a.name)!==o&&!names.has(o)) (ren[o]||(ren[o]=new Set())).add(a.name); });
-  const blank=v=>v===""||v==null, carry=[]; let n=0;
-  Object.keys(recs).forEach(nm=>{ if(names.has(nm)) return; const r=recs[nm]||{};
-    const to=ren[nm]&&ren[nm].size===1?[...ren[nm]][0]:null;
-    if(to&&(!blank(r.cls)||!blank(r.manual))){ const t=recs[propK_(to)]||{}; const o={name:to}; let any=false;
-      if(!blank(r.cls)&&blank(t.cls)){ o.cls=r.cls; any=true; } if(!blank(r.manual)&&blank(t.manual)){ o.manual=r.manual; o.unit=r.unit||"ac"; any=true; }
-      if(any) carry.push(o); if(!blank(t.cls)&&!blank(r.cls)&&String(t.cls)!==String(r.cls)||!blank(t.manual)&&!blank(r.manual)&&String(t.manual)!==String(r.manual)) return; }      // two different values: both kept
-    else if(!blank(r.cls)||!blank(r.manual)) return;
-    delete recs[nm]; if(propDirty.comps[k]) delete propDirty.comps[k][nm];
-    propDirty.compDel=propDirty.compDel||[]; if(!propDirty.compDel.some(d=>propK_(d.tract)===k&&propK_(d.name)===nm)) propDirty.compDel.push(Object.assign({tract:String(tract).trim(), name:r.name||nm}, (to&&(!blank(r.cls)||!blank(r.manual)))?{moved:true}:{})); n++; });
-  if(carry.length) propSaveLocal_({tract:String(tract).trim()}, carry); else if(n) propPersist_();
-  return n; }
 /* v427 — once a property's changed pieces are all on the Sheet, the Sheet moves its plots (every crew member's and the
    imported ones) by the same rules as csPlotsFollow_, from the layer as it was before the change. */
 function propFollowPush_(){ const F=propDirty.follow||{}, keys=Object.keys(F); if(!keys.length) return Promise.resolve();
@@ -19181,10 +18913,10 @@ function csCoveredShare_(pc, have, P){ try{ const pcX=globalThis.polygonClipping
   return a/A; }catch(e){ return 0; } }
 /* v435: the loaded file's compartments of a property that its layer has no compartment of the same name for */
 function csMissingFromFile_(t){ const have={}; csOf_(t).forEach(c=>{ have[propK_(c.name)]=1; });
-  return propCompsGeo_(t,true,true).filter(c=>(c.src==="file"||c.src==="drawn")&&!have[propK_(c.name)]).map(c=>c.name); }
+  return propCompsGeo_(t,true).filter(c=>(c.src==="file"||c.src==="drawn")&&!have[propK_(c.name)]).map(c=>c.name); }
 function csFromFile_(tract, o){ o=o||{};
   const t=tract||_ppTract||propActiveTract_(); if(!t){ toast("Choose the property first",true); return false; }
-  const comps=propCompsGeo_(t,true,true).filter(c=>c.src==="file"||c.src==="drawn");
+  const comps=propCompsGeo_(t,true).filter(c=>c.src==="file"||c.src==="drawn");
   if(!comps.length){ toast("No compartment polygons are loaded for this property — open the file under Layers first (and set its stand and tract fields)",true); return false; }
   if(csOf_(t).length && !o.noConfirm && !o.addMissing && !confirm("Start the compartment layer again from the loaded file? The "+csOf_(t).length+" pieces made so far are replaced (Undo can bring them back).")) return false;
   const pieces=[];
