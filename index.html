@@ -1334,7 +1334,8 @@ try{ (function(){
   <div class="modal-card">
     <div class="modal-title">📊 Inventory report — Excel or PDF</div>
     <div class="hint" style="margin-bottom:8px">The analysed results for a property: compartment and plot summaries, species, regeneration and the rest — the report for the client. Built fresh from the plots in the Sheet. Choose the worksheets below.</div>
-    <div><label class="n">Property / tract</label><select id="reportTractSel" onchange="repOptsLoad_()"></select></div>
+    <div><label class="n">Property / tract</label><select id="reportTractSel" onchange="repOptsLoad_();var d=document.getElementById('repMore'); if(d) d.open=false;"></select>
+      <details id="repMore" ontoggle="repMoreToggle_(this)" style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">＋ More properties in the same report</summary><div id="repMoreList" style="max-height:180px;overflow:auto;padding:4px 2px"></div><div style="font-size:11px;color:#8fae95">Ticked properties are summarised together with the one chosen above (a survival report needs one property).</div></details></div>
     <div id="reportOpts" style="max-height:46vh;overflow:auto;margin-top:6px"></div>
     <div id="reportDlv"></div>
     <div class="modal-actions">
@@ -1466,7 +1467,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-09 · v548";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-10 · v552";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -2845,7 +2846,7 @@ function collect(){
   } else { d.POLYNAME=""; d.POLYAREA=""; d.AREASRC=""; }
   /* v480: AGE from the compartment's own record when no boundary file gave it */
   if(String(d.AGE==null?"":d.AGE).trim()===""){ try{ const _t=String(d.TRACT||"").trim(), _n=String(d.POLYNAME||d.STANDID||"").trim();
-    const _f=(_t&&_n)?cfGet_(_t,_n):null, _a=_f&&_f.fields&&!/\d\s*[-–—]\s*\d/.test(String(_f.fields.AGE))?parseFloat(_f.fields.AGE):NaN; if(isFinite(_a)&&_a>0) d.AGE=String(Math.round(_a));      /* v541: a range ("35-100") is the compartment's, not stamped on a plot */ }catch(e){} }
+    const _f=(_t&&_n)?cfGet_(_t,_n):null, _a=_f&&_f.fields&&!/\d\s*[-–—]\s*\d/.test(String(_f.fields.AGE))?parseFloat(ageNowTxt_(_f.fields)):NaN;      /* v550: the age as it is this year */ if(isFinite(_a)&&_a>0) d.AGE=String(Math.round(_a));      /* v541: a range ("35-100") is the compartment's, not stamped on a plot */ }catch(e){} }
   return d;
 }
 /* v480 — Chris, 2026-11-19: Kathleen's 104 plots this week came in with no POLYNAME/POLYAREA/AREASRC/AGE,
@@ -6175,6 +6176,8 @@ function crewPhotoHtml_(p){
              `style="width:78px;height:78px;object-fit:cover;border-radius:6px;border:1px solid #5a7a62"></a>`;
     }).join("")+`</div>`;
 }
+let _crewDetail=null;      /* v549: redraw the Sheet's plots when the zoom crosses LABEL_ZOOM_MIN (numbered dots up close) */
+function crewZoom_(){ try{ const d=!!(fmap&&fmap.getZoom()>=LABEL_ZOOM_MIN); if(d!==_crewDetail && crewShown && crewData && crewData.length) renderCrewPlots(crewData,true); }catch(e){} }
 function renderCrewPlots(rows, silent, auto){
   if(!crewLayer) return;
   crewData = rows||[];                       // cache so re-labelling doesn't need a re-fetch
@@ -6225,13 +6228,31 @@ function renderCrewPlots(rows, silent, auto){
                when:String(r.date||"").replace("T"," ").slice(0,16) })); });
   const latest={}; pts.forEach(p=>{ if(!latest[p.who] || p.t>latest[p.who].t) latest[p.who]=p; });
   const bounds=[];
+  /* v549 (Chris, 2026-12-10: "when I open a map and some data has been collected by another user, sometimes their dots are not the
+     full size dots that appear when I load the sheet … I'd like to have all the dots the same size" and "the plots that are not in the
+     analysis, they're gray … make sure that they're also numbered and accessible for editing"): the Sheet's plots are drawn as the
+     device's own are — zoomed in (LABEL_ZOOM_MIN), the 30 px dot with the plot number; zoomed out, a dot of PLOT_DOT_R — in the
+     cruiser's colour; a plot left out of the analysis is the same size: the cruiser's colour inside a grey band, still numbered. A tap opens the
+     plot's card from the Sheet (with Edit), as before. */
+  const detail = !!(fmap && fmap.getZoom && fmap.getZoom() >= LABEL_ZOOM_MIN); _crewDetail = detail;
+  /* Chris, 09:11: "i don't want the dots to be any bigger … make the color of the person … a little smaller and then fill in the rest
+     with the gray so that all plot dots are equal size" — a plot left out of the analysis: the cruiser's colour in the middle, a grey
+     band round it, the same outside size as every other plot. */
+  const EXG="#9e9e9e";
+  const crewDot=(lat,lon,col,num,excl,onClick)=>{
+    if(detail){ const st=excl?`background:radial-gradient(circle, ${col} 0 44%, ${EXG} 47%);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.6)`:`background:${col};border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.6)`;
+      const icon=L.divIcon({className:"",html:`<div class="pdot min${excl?" pexcl":""}" style="${st}"><span class="lm">${esc(String(num||"?"))}</span></div>`,iconSize:null,iconAnchor:[15,15]});
+      return L.marker([lat,lon],{icon}).on("click",onClick); }
+    return excl ? L.circleMarker([lat,lon],{radius:PLOT_DOT_R-1.5,color:EXG,weight:5.5,fillColor:col,fillOpacity:1,opacity:1,className:"plot-excl"}).on("click",onClick)      /* outside: (9 − 1.5) + 5.5/2 = 9 + 2.5/2, as an ordinary dot */
+                : L.circleMarker([lat,lon],{radius:PLOT_DOT_R,color:"#fff",weight:2.5,fillColor:col,fillOpacity:.95}).on("click",onClick); };
+  const tipOff = detail ? [0,-15] : [0,-8];
   // pass 1: ordinary plots (small dots) — get an analyzed label when a field is chosen
   let hidDup=0;
   pts.forEach(p=>{ if(latest[p.who]===p) return;
     if(heldHere(p)){ hidDup++; bounds.push([p.lat,p.lon]); return; }   // the device pin already draws it
     const col=crewColorFor(p.who);
-    const mk=L.circleMarker([p.lat,p.lon],{radius:PLOT_DOT_R,color:"#fff",weight:2.5,fillColor:col,fillOpacity:.95}).on("click",()=>openSheetPlot_(p.id,p.stand,p.plot,p)).addTo(crewLayer);
-    if(labelled){ const t=plotLabelText_(p); if(t) mk.bindTooltip(t,{permanent:true,direction:"top",offset:[0,-8],className:"plot-tip"}); }
+    const mk=crewDot(p.lat,p.lon,col,p.plot,false,()=>openSheetPlot_(p.id,p.stand,p.plot,p)).addTo(crewLayer);
+    if(labelled){ const t=plotLabelText_(p); if(t) mk.bindTooltip(t,{permanent:true,direction:"top",offset:tipOff,className:"plot-tip"}); }
     bounds.push([p.lat,p.lon]); });
   /* v534 (Chris, 2026-12-04: "Why are not those plots that were not in the analysis not shown on the map?" — Clarke Tract
      Extension showed 13 dots for 16 plots): plots marked "not in analysis" as hollow grey dashed dots; a tap says so and opens the plot. */
@@ -6239,21 +6260,21 @@ function renderCrewPlots(rows, silent, auto){
     if(!isFinite(lat)||!isFinite(lon)||(lat===0&&lon===0)) return;
     if(onlyK&&String(r.tract||"").trim()&&propK_(r.tract)!==onlyK) return;
     if(heldHere(Object.assign({},r,{lat,lon}))) return;
-    const mk=L.circleMarker([lat,lon],{radius:PLOT_DOT_R,color:"#7d7d7d",weight:2.5,dashArray:"3,3",fillColor:"#ffffff",fillOpacity:.55,className:"plot-excl"})
-      .on("click",()=>{ try{ openSheetPlot_(r.id,r.stand,r.plot,Object.assign({excluded:true},r)); }catch(e){} }).addTo(crewLayer);      /* the card shows "In the analysis: N" */
-    mk.bindTooltip(labelled?"not in analysis":`${r.stand||""}-${r.plot||""} · not in analysis`,{direction:"top",offset:[0,-8],className:"plot-tip"});
+    const ewho=((r.cruiser||"").trim()) || shortEmail_(r.email) || "Unknown";
+    const mk=crewDot(lat,lon,crewColorFor(ewho),r.plot,true,()=>{ try{ openSheetPlot_(r.id,r.stand,r.plot,Object.assign({excluded:true},r)); }catch(e){} }).addTo(crewLayer);      /* the card shows "In the analysis: N" */
+    mk.bindTooltip(labelled?"not in analysis":`${r.stand||""}-${r.plot||""} · not in analysis`,{direction:"top",offset:tipOff,className:"plot-tip"});
     bounds.push([lat,lon]); });
   // pass 2: each cruiser's latest plot (halo + larger dot) on top
   /* The halo is how you see where each cruiser has got to, so it is drawn even when the plot is
      already on this device — but then ONLY the ring, with no fill and no tooltip on a second dot,
      so it reads as a ring around the device pin instead of covering it. */
   Object.keys(latest).forEach(who=>{ const p=latest[who], col=crewColorFor(who);
-    L.circleMarker([p.lat,p.lon],{radius:13,color:col,weight:2.5,fill:false,opacity:.95}).addTo(crewLayer);
+    L.circleMarker([p.lat,p.lon],{radius:detail?20:13,color:col,weight:2.5,fill:false,opacity:.95}).addTo(crewLayer);      /* v549: the ring clears the full-size dot */
     bounds.push([p.lat,p.lon]);
     if(heldHere(p)){ hidDup++; return; }
-    const m=L.circleMarker([p.lat,p.lon],{radius:8,color:"#fff",weight:3,fillColor:col,fillOpacity:1}).on("click",()=>openSheetPlot_(p.id,p.stand,p.plot,p)).addTo(crewLayer);
+    const m=crewDot(p.lat,p.lon,col,p.plot,false,()=>openSheetPlot_(p.id,p.stand,p.plot,p)).addTo(crewLayer);      /* v549: the same size as every other plot (was radius 8) */
     const tip = labelled ? plotLabelText_(p) : p.who;   // analyzed value when labelling, else cruiser name
-    if(tip) m.bindTooltip(tip,{permanent:true,direction:"top",offset:[0,-11],className:labelled?"plot-tip":"crew-tip"});
+    if(tip) m.bindTooltip(tip,{permanent:true,direction:"top",offset:detail?[0,-20]:[0,-11],className:labelled?"plot-tip":"crew-tip"});
   });
   /* Do NOT force the layer back on here. A refresh (and there is one on a timer) used to switch
      the Sheet plots on again a few seconds after they were hidden. Honour the user's choice. */
@@ -6928,8 +6949,14 @@ function fetchTractList_(preselect){
       if(keep && [...sel.options].some(o=>o.value.toLowerCase()===String(keep).toLowerCase())){ setSel(sel,keep); repOptsLoad_(); } }catch(e){} cleanup(); };
   sc.onerror=cleanup; sc.src=SCRIPT_URL+sep+tokQ_()+"action=tractlist&callback="+cb; document.body.appendChild(sc);
 }
-function runReport(){ const how=deliverChosen_("mail"); const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q+(how==="dl"?"&dl=1":"")); }
-function runReportPdf(){ const how=deliverChosen_("mail"); const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q=repOptsParams_(); if(q===null) return; closeReportModal(); emailSummaryPdf(t,q+(how==="dl"?"&dl=1":"")); }
+/* v551 — the report for several properties: the chosen one plus those ticked under "＋ More properties", one per line */
+function repMoreHtml_(){ const sel=$("reportTractSel"); if(!sel) return ""; const cur=sel.value; const ts=[...sel.options].map(o=>o.value).filter(v=>v&&String(v).indexOf(AREA_ONLY_)!==0&&v!==cur);
+  return ts.length?ts.map(t=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" class="repMt" value="${esc(t)}"><span>${esc(t)}</span></label>`).join(""):`<div style="font-size:12px;color:#8fae95">No other properties with plots.</div>`; }
+function repMoreToggle_(d){ if(d&&d.open){ const b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); } }
+function repTracts_(){ const t=$("reportTractSel").value; if(!t||String(t).indexOf(AREA_ONLY_)===0) return t; const more=[...document.querySelectorAll(".repMt")].filter(i=>i.checked).map(i=>i.value).filter(v=>v!==t);
+  return more.length?[t].concat(more).join("\n"):t; }
+function runReport(){ const how=deliverChosen_("mail"); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q+(how==="dl"?"&dl=1":"")); }
+function runReportPdf(){ const how=deliverChosen_("mail"); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q=repOptsParams_(); if(q===null) return; closeReportModal(); emailSummaryPdf(t,q+(how==="dl"?"&dl=1":"")); }
 // Email the workbook (data + all summary tabs) to the person's own address. A tract analyses that property alone.
 /* ---------- v496: the export's progress, with "Send as is" ----------
    Chris (2026-11-24): pressing export gave no sign it was working or how far along it was, and no way to have the file
@@ -6970,8 +6997,8 @@ function emailReport(tract, extra){
   const dl=/&dl=1/.test(extra||"");      /* v547: ⬇ Download to this device */
   if(!dl && mailNeedsEmail_()){ toast("Add your email in “Entered by” first — that's where the report goes",true); openCruiser(); return; }
   if(isOffline()){ toast("Need internet to make the report",true); return; }
-  const t=String(tract||"").trim();
-  toast(dl?`Analyzing ${t?`“${t}”`:"all plots"} — the workbook downloads when it's ready; the panel below follows it`:`Analyzing ${t?`“${t}”`:"all plots"} and emailing to ${mailToWords_()} — the panel below follows it`);      /* says where it goes (other accounts: the address on the login) */
+  const t=String(tract||"").trim(), tShow=t.replace(/\n/g,", ");      // v551: several properties
+  toast(dl?`Analyzing ${t?`“${tShow}”`:"all plots"} — the workbook downloads when it's ready; the panel below follows it`:`Analyzing ${t?`“${tShow}”`:"all plots"} and emailing to ${mailToWords_()} — the panel below follows it`);      /* says where it goes (other accounts: the address on the login) */
   const job="x"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);      /* v496: so the phone can follow it and stop the notes */
   xpOpen_(job, t);
   const cb="__mail"+Date.now(), sep=SCRIPT_URL.includes("?")?"&":"?";
@@ -7990,7 +8017,7 @@ function initMap(){
   fpins=L.layerGroup().addTo(fmap); fauditpins=L.layerGroup().addTo(fmap); fboundLayer=L.layerGroup().addTo(fmap); flabelLayer=L.layerGroup().addTo(fmap); refLayer=L.layerGroup().addTo(fmap); freflabelLayer=L.layerGroup().addTo(fmap); crewLayer=L.layerGroup().addTo(fmap); liveLayer=L.layerGroup().addTo(fmap); crewRouteLayer=L.layerGroup().addTo(fmap); photoLayer=L.layerGroup().addTo(fmap);
   applyLayerVis_();
   fmap.on("moveend zoomend",rememberMapView_);
-  fmap.on("zoomend",()=>{ try{ mapZoomDetail_(); }catch(e){} });      // v399
+  fmap.on("zoomend",()=>{ try{ mapZoomDetail_(); }catch(e){} try{ crewZoom_(); }catch(e){} });      // v399; v549 the Sheet's plots
   /* v417: one handler for a tap on the map. Leaflet turns a touch into a click on most phones; some Android browsers
      (Samsung Internet, WebViews) do not when a canvas renderer is under the finger, so a short, still touch that is not
      followed by a click within 450 ms is handled the same way (Chris, 2026-10-13: no popup on Android). */
@@ -14102,7 +14129,24 @@ const LIO_LAYERS=[
   {k:"building",  label:"Buildings",          svc:"LIO_Open01", id:34, name:"Building To Scale",         fields:"OGF_ID,BUILDING_TYPE", on:false},
   /* v383: for Map 4's woodland shading around the property. Open07/29, checked 2026-10-08: no token,
      polygons, WOODED_AREA_TYPE "Treed", "within 10 metres". */
-  {k:"woodland",  label:"Woodland",           svc:"LIO_Open07", id:29, name:"Wooded Area",               fields:"OGF_ID,WOODED_AREA_TYPE", off:0.00002, on:false, opt:true}
+  {k:"woodland",  label:"Woodland",           svc:"LIO_Open07", id:29, name:"Wooded Area",               fields:"OGF_ID,WOODED_AREA_TYPE", off:0.00002, on:false, opt:true},
+  /* v552 (Chris, 2026-12-10: physiography "should be a layer to turn on off, same with soils"): soils (LIO_Open05, the link he sent) and
+     the OGS Physiography of Southern Ontario (MRD228) regions and landforms. Off to start, optional (a failure does not make the set partial). */
+  {k:"soils",     grp:"Land, soils & ecology", label:"Soils",                svc:"LIO_Open05", id:9,  name:"Soil Survey Complex",       fields:"OGF_ID,SOIL_NAME1,DRAINAGE1,PERCENT1,SOIL_NAME2,PERCENT2,SOIL_NAME3,PERCENT3", off:0.00002, on:false, opt:true, lazy:true},
+  {k:"physio",    label:"Physiographic regions",   url:"https://services2.arcgis.com/zVN3OC2fz0Sgv7ip/arcgis/rest/services/Physiography_of_Southern_Ontario__MRD228_/FeatureServer/2", fields:"*", off:0.0002, on:false, opt:true, lazy:true},
+  {k:"landform",  label:"Physiographic landforms", url:"https://services2.arcgis.com/zVN3OC2fz0Sgv7ip/arcgis/rest/services/Physiography_of_Southern_Ontario__MRD228_/FeatureServer/3", fields:"*", off:0.0001, on:false, opt:true, lazy:true},
+  {k:"ecodist",   label:"Ecodistricts",            svc:"LIO_Open03", id:15, name:"Ecodistrict", fields:"OGF_ID,ECODISTRICT_NAME,ECODISTRICT_CODE,ECOREGION_NAME,ECOREGION_CODE", off:0.0005, on:false, opt:true, lazy:true, lbl:["ECODISTRICT_CODE","ECODISTRICT_NAME"]},
+  {k:"watershed", label:"Watersheds (quaternary)", svc:"LIO_Open04", id:1,  name:"OWB Quaternary Watersheds", fields:"OGF_ID,WATERSHED_NAME,WATERSHED_CODE", off:0.0003, on:false, opt:true, lazy:true, lbl:["WATERSHED_NAME"]},
+  /* v552 (Chris: "any other useful provincial layers like NC areas or significant wildlife habitat, Oak Ridges Moraine, Greenbelt, whatever you
+     think would be handy"). Significant wildlife habitat is not published openly (it is mapped by the municipality / MNR on request). */
+  {k:"ansi",      grp:"Natural heritage & planning", label:"ANSIs (natural & scientific interest)", svc:"LIO_Open05", id:3, name:"ANSI", fields:"OGF_ID,ANSI_NAME,CLASS_SUBTYPE,ANSI_SIGNIFICANCE", off:0.00005, on:false, opt:true, lazy:true, lbl:["ANSI_NAME"]},
+  {k:"nhs",       label:"Natural heritage system",  svc:"LIO_Open06", id:22, name:"Natural Heritage System Area", fields:"OGF_ID,AREA_TYPE,AREA_NAME,ENABLING_PLAN", off:0.0001, on:false, opt:true, lazy:true, lbl:["AREA_NAME","AREA_TYPE"]},
+  {k:"orm",       label:"Oak Ridges Moraine (Natural Core, Linkage…)", svc:"LIO_Open06", id:28, name:"ORM Land Use Designation", fields:"OGF_ID,LAND_USE_DESIGNATION", off:0.0001, on:false, opt:true, lazy:true, lbl:["LAND_USE_DESIGNATION"]},
+  {k:"greenbelt", label:"Greenbelt designation",    svc:"LIO_Open06", id:15, name:"Greenbelt Designation", fields:"OGF_ID,DESIGNATION", off:0.0001, on:false, opt:true, lazy:true, lbl:["DESIGNATION"]},
+  {k:"nep",       label:"Niagara Escarpment Plan",  svc:"LIO_Open06", id:26, name:"Niagara Escarpment Plan Designation", fields:"OGF_ID,DESIGNATION", off:0.0001, on:false, opt:true, lazy:true, lbl:["DESIGNATION"]},
+  {k:"ppark",     label:"Provincial parks",         svc:"LIO_Open03", id:4,  name:"Provincial Park Regulated", fields:"OGF_ID,PROTECTED_AREA_NAME_ENG,PROVINCIAL_PARK_CLASS_ENG", off:0.0001, on:false, opt:true, lazy:true, lbl:["PROTECTED_AREA_NAME_ENG"]},
+  {k:"cres",      label:"Conservation reserves",    svc:"LIO_Open03", id:2,  name:"Conservation Reserve Regulated", fields:"OGF_ID,PROTECTED_AREA_NAME_ENG", off:0.0001, on:false, opt:true, lazy:true, lbl:["PROTECTED_AREA_NAME_ENG"]},
+  {k:"ca",        label:"Conservation authority",   svc:"LIO_Open03", id:11, name:"Conservation Authority Admin Area", fields:"OGF_ID,COMMON_NAME,LEGAL_NAME", off:0.0005, on:false, opt:true, lazy:true, lbl:["COMMON_NAME","LEGAL_NAME"]}
 ];
 const LIO_PAGE=1000, LIO_MAX_PAGES=25, LIO_TIMEOUT_MS=20000;
 let lioVis={}; LIO_LAYERS.forEach(L_=>{ lioVis[L_.k]=L_.on; });
@@ -14151,15 +14195,15 @@ function lioFetchJson_(url){
    duplicates on OGF_ID — both seen in the live tests of 2026-10-06. */
 async function lioFetchLayer_(L_, bbox){
   if(L_.src==="pc") return twFetch_(bbox);      // v416
-  const ids=await lioResolve_(L_.svc); const want=String(L_.name).toLowerCase();
-  const id=(ids&&ids[want]!=null)?ids[want]:L_.id;
+  const ids=L_.url?null:await lioResolve_(L_.svc); const want=String(L_.name||"").toLowerCase();
+  const id=(ids&&ids[want]!=null)?ids[want]:L_.id, base=L_.url?L_.url:LIO_BASE+L_.svc+"/MapServer/"+id;      /* v552: a layer from another service by its URL */
   const seen={}, feats=[]; let ended=false;
   for(let page=0; page<LIO_MAX_PAGES; page++){
     const q=["geometry="+bbox.join(","),"geometryType=esriGeometryEnvelope","inSR=4326","spatialRel=esriSpatialRelIntersects",
-      "outFields="+L_.fields,"returnGeometry=true","outSR=4326","geometryPrecision=6","orderByFields=OBJECTID",
-      "resultOffset="+(page*LIO_PAGE),"resultRecordCount="+LIO_PAGE,"f=geojson"];
+      "outFields="+L_.fields,"returnGeometry=true","outSR=4326","geometryPrecision=6"].concat(L_.url?[]:["orderByFields=OBJECTID"]).concat([
+      "resultOffset="+(page*LIO_PAGE),"resultRecordCount="+LIO_PAGE,"f=geojson"]);
     if(L_.off) q.push("maxAllowableOffset="+L_.off);
-    const j=await lioFetchJson_(LIO_BASE+L_.svc+"/MapServer/"+id+"/query?"+q.join("&"));
+    const j=await lioFetchJson_(base+"/query?"+q.join("&"));
     const fs=(j&&Array.isArray(j.features))?j.features:null;
     if(!fs) throw new Error("no features in the reply");
     if(!fs.length){ ended=true; break; }
@@ -14207,6 +14251,7 @@ async function lioEnsure_(tract, force, quiet){
     stIf(`Fetching the provincial layers for <b>${esc(tract)}</b>…`);
     const out={v:1, tract:tract, bbox:want, at:new Date().toISOString(), layers:{}}, failed=[], failedOpt=[];
     for(const L_ of LIO_LAYERS){
+      if(L_.lazy && !lioVis[L_.k]){ const old=cache&&cache.layers&&cache.layers[L_.k]; if(old) out.layers[L_.k]=old; continue; }      /* v552: soils / physiography only once turned on */
       try{ const fc=await lioFetchLayer_(L_, want); out.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:out.at, cut:!!fc.cut, tv:fc.tv}; }
       catch(e){ (L_.opt?failedOpt:failed).push(L_.label+": "+String(e&&e.message||e).slice(0,60));      // v416: an optional layer (woodland, towns) failing does not make the set partial
         const old=cache&&cache.layers&&cache.layers[L_.k]; if(old) out.layers[L_.k]=Object.assign({},old,{stale:true}); }
@@ -14252,6 +14297,19 @@ const LIO_STYLE={
   contour:  {color:"#d7b377", weight:1, opacity:0.7, fill:false},
   building: {color:"#212121", weight:1, opacity:0.9, fillColor:"#eeeeee", fillOpacity:0.6},
   woodland: {color:"#7cbf72", weight:1, opacity:0.6, fillColor:"#9ed39a", fillOpacity:0.3},
+  soils:    {color:"#8d6e63", weight:1, opacity:0.85, fillColor:"#bcaaa4", fillOpacity:0.12},
+  physio:   {color:"#ab47bc", weight:2, opacity:0.85, fillColor:"#ce93d8", fillOpacity:0.06, dashArray:"8 5"},
+  ecodist:  {color:"#5c6bc0", weight:2, opacity:0.8, fill:false, dashArray:"10 6"},
+  watershed:{color:"#0288d1", weight:2, opacity:0.75, fill:false, dashArray:"2 5"},
+  ansi:     {color:"#c62828", weight:2, opacity:0.9, fillColor:"#ef9a9a", fillOpacity:0.18},
+  nhs:      {color:"#2e7d32", weight:1, opacity:0.8, fillColor:"#66bb6a", fillOpacity:0.15},
+  orm:      {color:"#6d4c41", weight:2, opacity:0.85, fillColor:"#a1887f", fillOpacity:0.15},
+  greenbelt:{color:"#388e3c", weight:2, opacity:0.85, fillColor:"#a5d6a7", fillOpacity:0.12, dashArray:"6 3"},
+  nep:      {color:"#8e24aa", weight:2, opacity:0.85, fillColor:"#e1bee7", fillOpacity:0.12},
+  ppark:    {color:"#1b5e20", weight:2, opacity:0.9, fillColor:"#81c784", fillOpacity:0.15},
+  cres:     {color:"#33691e", weight:2, opacity:0.9, fillColor:"#c5e1a5", fillOpacity:0.15, dashArray:"4 3"},
+  ca:       {color:"#00838f", weight:2, opacity:0.8, fill:false, dashArray:"12 4 2 4"},
+  landform: {color:"#ef6c00", weight:1, opacity:0.8, fillColor:"#ffcc80", fillOpacity:0.15},
   towns:    {color:"#111", weight:2, opacity:1, fillColor:"#fff", fillOpacity:1}
 };
 /* ---- v416: towns & places — Statistics Canada 2021 population centres (PC) and designated places (DPL), the
@@ -14294,11 +14352,22 @@ async function twFetch_(bbox){
 function twNearest_(fc, lat, lon){ let best=null; ((fc&&fc.features)||[]).forEach(f=>{ if(!f.geometry||f.geometry.type!=="Point") return; const q=f.geometry.coordinates, dx=(q[0]-lon)*111.32*Math.cos(lat*Math.PI/180), dy=(q[1]-lat)*111.132, d=Math.hypot(dx,dy);
     const kd=(f.properties||{}).KIND, town=kd==="town"||kd==="muni"; const score=d+(kd==="town"?0:kd==="muni"?2:15);      // a real town up to 15 km further still wins over a hamlet; v440: a municipality's own centre counts as a town
     if(!best||score<best.score) best={name:(f.properties||{}).NAME, kind:(f.properties||{}).KIND, lat:q[1], lon:q[0], km:d, bearing:Math.atan2(dx,dy), score}; }); return best; }
-function lioToggle_(k){ lioVis[k]=!lioVis[k]; try{ STORE&&STORE.setItem("fi_liovis",JSON.stringify(lioVis)); }catch(e){} lioRender_(); }
+function lioToggle_(k){ lioVis[k]=!lioVis[k]; try{ STORE&&STORE.setItem("fi_liovis",JSON.stringify(lioVis)); }catch(e){} lioRender_();
+  const L_=LIO_LAYERS.find(x=>x.k===k); if(L_&&L_.lazy&&lioVis[k]&&!(lioCache&&lioCache.layers&&lioCache.layers[k]&&lioCache.layers[k].fc)) lioFetchOne_(L_); }
+/* v552 — a layer fetched only when it is turned on (soils, physiography): this property's box, added to its saved layers */
+async function lioFetchOne_(L_){ const t=propActiveTract_(); if(!t){ toast("Choose the property first (Layers → Property)",true); return; } const ext=propExtent_(t); if(!ext){ toast("The property needs an outline or compartments first",true); return; }
+  if(isOffline()){ toast("No signal — "+L_.label+" is fetched when there is",true); return; }
+  lioStatus_(`Fetching ${esc(L_.label)} for <b>${esc(t)}</b>…`);
+  try{ const fc=await lioFetchLayer_(L_, lioPad_(ext,LIO_MARGIN_M)); let cache=(lioCache&&propK_(lioCacheTract)===propK_(t))?lioCache:null; if(!cache) try{ cache=await ldbGet(lioKey_(t)); }catch(e){}
+    cache=cache||{v:1, tract:t, bbox:lioPad_(ext,LIO_MARGIN_M), at:new Date().toISOString(), layers:{}}; cache.layers=cache.layers||{};
+    cache.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:new Date().toISOString(), cut:!!fc.cut};
+    try{ Promise.resolve(ldbPut(lioKey_(t),cache)).catch(()=>{}); }catch(e){} if(propK_(propActiveTract_())===propK_(t)){ lioUse_(t,cache); lioRender_(); }
+    toast(L_.label+": "+fc.features.length+" area"+(fc.features.length===1?"":"s")+" around "+t); }
+  catch(e){ lioStatus_(""); toast("Couldn't fetch "+L_.label+": "+String(e&&e.message||e).slice(0,80),true); } }
 function lioTogglesHtml_(){
   return `<div class="layer-hd" style="margin-top:2px">Provincial layers</div>`+LIO_LAYERS.filter(L_=>L_.k!=="towns").map(L_=>{ const n=(lioCache&&lioCache.layers&&lioCache.layers[L_.k]&&lioCache.layers[L_.k].n)||0, on=!!lioVis[L_.k];
     const lb=LIO_LBL_KEYS[L_.k]?`<span class="visdot ${lioLbl[L_.k]!==false&&on?"on":""}" title="${esc(LIO_LBL_KEYS[L_.k])} on the map" onclick="lioLblToggle_('${L_.k}')" style="cursor:pointer;margin-right:6px;${on?"":"opacity:.45"}">Aa ${lioLbl[L_.k]!==false?"ON":"OFF"}</span>`:"";
-    return `<div class="visrow"><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)} <small>(${n})</small></span>`+lb+
+    return (L_.grp?`<div class="layer-hd" style="margin-top:8px;font-size:12px">${esc(L_.grp)} <span style="font-weight:400;color:#8fae95">— fetched when turned on</span></div>`:"")+`<div class="visrow"><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)} <small>(${n})</small></span>`+lb+
       `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span></div>`+
       /* v545: how many contour heights on the screen (the printed maps have their own choice in the map options) */
       (L_.k==="contour"&&on&&lioLbl.contour!==false?`<div class="visrow" style="padding-left:14px"><span style="flex:1;font-size:12px">Contour heights</span><select id="lioCtSel" onchange="lioCtSet_(this.value)" style="font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
@@ -14527,8 +14596,8 @@ function lioLabels_(){
   try{ lioLabels0_(_it); }finally{ lblSync_(lioLabelLayer,_it); } }      /* v444 */
 /* v504 (Chris, 2026-11-25): river, creek and lake names, wetland names (PSW = provincially significant) and contour
    elevations from the provincial layers' own attributes, each switchable in ◫ Layers (Aa) — shown only when that layer is on. */
-const LIO_LBL_KEYS={lots:"Lot · concession", roads:"Road names", water:"River & creek names", waterbody:"Lake & pond names", wetland:"Wetland names", contour:"Contour elevations"};
-let lioLbl={lots:true, roads:true, water:true, waterbody:true, wetland:true, contour:true};
+const LIO_LBL_KEYS={lots:"Lot · concession", roads:"Road names", water:"River & creek names", waterbody:"Lake & pond names", wetland:"Wetland names", contour:"Contour elevations", soils:"Soil names", physio:"Region names", landform:"Landform names", ecodist:"Ecodistrict", watershed:"Watershed names", ansi:"ANSI names", nhs:"Area names", orm:"Designations", greenbelt:"Designations", nep:"Designations", ppark:"Park names", cres:"Reserve names", ca:"Authority name"};
+let lioLbl={lots:true, roads:true, water:true, waterbody:true, wetland:true, contour:true, soils:true, physio:true, landform:true, ecodist:true, watershed:true, ansi:true, nhs:true, orm:true, greenbelt:true, nep:true, ppark:true, cres:true, ca:true};
 /* v545 (Chris: "more labels or less labels" for the contour elevations): fewer = zoom 17+, 12 · normal = 16+, 30 (as before) ·
    more = 15+, 60, two along a long contour. Kept per phone (fi_ctlbl). */
 let lioCtLbl=(()=>{ try{ const v=localStorage.getItem("fi_ctlbl"); return ["fewer","more"].indexOf(v)>=0?v:"normal"; }catch(e){ return "normal"; } })();
@@ -14651,6 +14720,13 @@ function lioLabels0_(_it){
   if(on("water")&&z>=14){ const by={}; lioCache.layers.water.fc.features.forEach(f=>{ const nm=String((f.properties||{}).OFFICIAL_NAME_LABEL||"").trim(); if(nm) (by[nm]=by[nm]||[]).push(...lioLines_(f)); });
     Object.keys(by).forEach(nm=>{ for(const sp of lioLineSpots_(by[nm],view).slice(0,6)) if(lioPut_(_it,sp.ll,[nm],11,blueL,sp.ang,nm,2)) break; }); }
   polyNames("wetland", pr=>{ const nm=String(pr.EVALUATED_WETLAND_NAME||"").trim(), psw=/provinc/i.test(String(pr.WETLAND_SIGNIFICANCE||"")); return nm?(nm+(psw?" (PSW)":"")):(psw?"PSW":""); }, green, 11, 15);
+  /* v552: soil, region and landform names */
+  polyNames("soils", pr=>gxSoilTxt_(pr), brown, 10, 15);
+  polyNames("physio", pr=>gxPickTxt_(pr,[/^REGION$/i,/REGION/i,/PHYSIO/i,/NAME/i]), "font:italic 600 12px system-ui;color:#6a1b9a;"+halo, 12, 12);
+  polyNames("landform", pr=>gxPickTxt_(pr,[/^DESCRIPTION$/i,/DESC/i,/LANDFORM/i,/FORM/i,/TYPE/i,/NAME/i]), "font:600 10px system-ui;color:#a04a00;"+halo, 10, 14);
+  /* the planning and natural-heritage layers: named by their own fields (L_.lbl, first one filled; codes joined) */
+  LIO_LAYERS.filter(L_=>L_.lbl).forEach(L_=>polyNames(L_.k, pr=>{ if(L_.k==="ecodist") return [pr.ECODISTRICT_CODE,pr.ECODISTRICT_NAME].filter(Boolean).join(" "); if(L_.k==="ansi"){ const n=String(pr.ANSI_NAME||"").trim(); return n?n+(pr.CLASS_SUBTYPE?" ("+String(pr.CLASS_SUBTYPE).replace(/ Science$/i,"")+" ANSI)":" (ANSI)"):""; }
+      for(const f of L_.lbl){ const v=String(pr[f]==null?"":pr[f]).trim(); if(v) return v; } return ""; }, "font:600 11px system-ui;color:"+((LIO_STYLE[L_.k]||{}).color||"#333")+";"+halo, 11, 13));
   if(lioVis.lots&&lioLbl.lots!==false&&z>=15){ const d=lioCache.layers.lots; if(d&&d.fc){ let n=0;
     d.fc.features.forEach(f=>{ if(n>=60) return; const pr=f.properties||{}, txt=[pr.LOT_IDENT,pr.CONCESSION_IDENT].filter(Boolean).join(" · "); if(!txt) return;
       const pcs=lioVisPieces_(featPolys_(f),view); if(!pcs.length) return; const sz=lblSize_([txt],10); let c=null, b=null;
@@ -16239,15 +16315,150 @@ function gxPlotsFetch_(tract){ return new Promise((res,rej)=>{ jsonp_("action=pl
 function gxPhotoNames_(cell){ return String(cell||"").split(/[;,]/).map(x=>x.trim()).filter(Boolean); }
 function gxScalar_(o, skip){ const v={}; Object.keys(o||{}).forEach(k=>{ if(skip&&skip.indexOf(k)>=0) return; const x=o[k]; if(x==null||typeof x==="object"||typeof x==="function") return; v[k]=typeof x==="boolean"?(x?"Y":"N"):x; }); return v; }
 /* v545: the inventory summary on each compartment in the geodatabase — [field, value from the standanalysis record] */
+/* v550 — year established = this year − the age (Chris, 2026-12-10: "add a field to the compartment layer called year established …
+   calculated based on the current age subtracted from the current year"). "65" → 1961; a range "35-100" → "1926-1991"; an
+   estimated age ("65*") gives "1961*". Blank when there is no age. */
+function yearEst_(age, yr){ const s=String(age==null?"":age).trim(); if(!s) return ""; const Y=yr||new Date().getFullYear(), star=/\*/.test(s)?"*":"";
+  const m=s.replace(/[–—]/g,"-").match(/^(\d{1,3}(?:\.\d+)?)\s*(?:-\s*(\d{1,3}(?:\.\d+)?))?/); if(!m) return "";
+  const a=Math.round(parseFloat(m[1])), b=m[2]!=null?Math.round(parseFloat(m[2])):null; if(!(a>0)) return "";
+  if(b!=null&&b>0&&b!==a) return (Y-Math.max(a,b))+"-"+(Y-Math.min(a,b))+star; return String(Y-a)+star; }
+/* v550 — the year established is the fixed fact and the age moves on with the years (Chris: "update the stand age based on that
+   current year"; "all the ages are true to 2026"). A compartment's AGE is true for its AGEYR (set when it is typed in the app),
+   else AGE_BASE_YEAR_; read now it is AGE + (this year − that year). */
+const AGE_BASE_YEAR_=2026;
+/* Which year the AGE was true for: AGEYR (typed in the app) first; else the file's YEAREST is the fact itself; else the year of its
+   INVEDATE (a compartment file's inventory date — the 2022 Mississauga file: AGE + YEAREST = 2022); else AGE_BASE_YEAR_. */
+function ageYrOf_(v){ const m=String(v==null?"":(v instanceof Date&&!isNaN(v)?v.getFullYear():v)).match(/(?:^|\D)((?:18|19|20|21)\d\d)(?:\D|$)/); const y=m?+m[1]:NaN; return (y>=1800&&y<=new Date().getFullYear())?y:null; }
+function ageYr_(f){ const a=ageYrOf_(f&&f.AGEYR); if(a) return a; const i=ageYrOf_(f&&f.INVEDATE); return i||AGE_BASE_YEAR_; }
+function ageYrEstFix_(f){ if(f&&ageYrOf_(f.AGEYR)) return null; const y=parseInt(f&&f.YEAREST,10); return (y>=1700&&y<=new Date().getFullYear())?y:null; }      // the file's own year established
+function ageNowTxt_(f){ const s=String(f&&f.AGE!=null?f.AGE:"").trim(); if(!s||!(parseFloat(s)>0)) return ""; const Y=new Date().getFullYear(), ye=ageYrEstFix_(f);
+  if(ye&&!/\d\s*[-–—]\s*\d/.test(s)) return String(Y-ye);
+  const up=Math.max(0,Y-ageYr_(f)); if(!up) return s; return s.replace(/\d+(?:\.\d+)?/g, d=>String(Math.round(parseFloat(d))+up)); }
+function yrEstCf_(f){ const s=String(f&&f.AGE!=null?f.AGE:"").trim(); if(!s||!(parseFloat(s)>0)) return ""; const ye=ageYrEstFix_(f); if(ye&&!/\d\s*[-–—]\s*\d/.test(s)) return String(ye); return yearEst_(s, ageYr_(f)); }
+/* the window: typing a year established gives the age (this year − it); a range of years gives a range of ages */
+function ageFromYrEst_(v){ const Y=new Date().getFullYear(), m=String(v||"").replace(/[–—]/g,"-").match(/^\s*(\d{4})\s*(?:-\s*(\d{4}))?\s*$/); if(!m) return "";
+  const a=+m[1], b=m[2]?+m[2]:null; if(a<1700||a>Y||(b!=null&&(b<1700||b>Y))) return ""; if(b!=null&&b!==a) return (Y-Math.max(a,b))+"-"+(Y-Math.min(a,b)); return String(Y-a); }
 const GX_SA_COLS_=[["PLOTS",a=>a.nplots||0],["FOREST_TYPE",a=>a.ft||""],["DOM_SP",a=>a.dom||""],["SP_COMP",a=>a.comp||""],
   ["BA_M2HA",a=>num_(a.ba)],["QMD_CM",a=>num_(a.qmd)],["STEMS_HA",a=>num_(a.stems)],
   ["AGE",a=>(a.age==null||a.age==="")?"":(a.ageRange?String(a.ageRange).replace(/\u2013/g,"-"):String(a.age))+(a.ageEst&&!a.ageLayer?"*":"")],
+  ["YEAR_EST",a=>(a.age==null||a.age==="")?"":yearEst_((a.ageRange?String(a.ageRange):String(a.age))+(a.ageEst&&!a.ageLayer?"*":""))],
   ["AGE_SOURCE",a=>String(a.ageSrc||(a.age==null||a.age===""?"":a.ageLayer?"Compartment record":a.ageEst?"Estimated from diameter":"Plots"))],
   ["HT_M",a=>num_(a.ht)],["PCT_AGS",a=>num_(a.ags)],["VOL_M3HA",a=>num_(a.vol)],["CORDS_HA",a=>num_(a.cords)],
   ["STOCKING",a=>(a.stk==null||a.stk==="")?"":String(a.stk)],["CROWN_CLOSURE",a=>num_(a.cc)],["SITE_INDEX",a=>num_(a.si)],
   ["ADV_REGEN_COMP",a=>a.advComp||""],["ADV_REGEN_SPH",a=>num_(a.advSph)],["EARLY_REGEN_COMP",a=>a.earlyComp||""],["EARLY_REGEN_SPH",a=>num_(a.earlySph)],
   ["REGEN_CLASS",a=>a.regenClass||""],["SNAGS_HA",a=>num_(a.snags)],["CAVITY_HA",a=>num_(a.cavity)],["CWD",a=>num_(a.cwd)],["CREW_NOTES",a=>a.notes||""]];
-function gxLayers_(plots, tracts, lio, SA){ const K={}; tracts.forEach(t=>{ K[propK_(t)]=t; }); const inT=t=>!!K[propK_(t)];
+/* v551 — the compartment layer's inventory fields: every column of the Excel export's Compartment Summary and Site Conditions, under
+   the field names of the FRI compartment layer (the City of Mississauga 2022 delivery), chosen in the export window (Chris, 2026-12-10:
+   "all the fields that are in the Excel should be … options to include in the geodatabase … an ability to select the fields we want").
+   [field, what it is, group, Compartment Summary heading (or a test on it) | null when worked out here] */
+const GX_CF_=[
+  ["FORTYPE","Forest type (the app's — Plonski working groups)","Stand","Forest Type"],["FORTYPE_MI","Forest type — Mississauga scheme (Maple, Oak, Hickory, Elm and willow, Walnut, Plantation, Meadow, Wetland)","Stand",null],
+  ["ELC","ELC vegetation type (Southern Ontario, from the species composition)","Stand",null],["LANDCLASS","Land class (Natural forest / Plantation / Meadow / Wetland)","Stand",null],
+  ["PLOTS","Number of plots","Stand","Plots"],["INVEDATE","Inventory date (latest plot)","Stand",null],["HA","Area (ha)","Stand","Area ha"],
+  ["SPECCOMP","Species composition (≥10 cm, by basal area)","Composition","Comp (>9cm)"],["SAPLCOMP","Sapling composition (6–9 cm)","Composition","Sap Comp"],["DOMSP","Leading species","Composition",null],
+  ["AGE","Age (years)","Age","Age"],["AGESOURCE","Age source","Age","Age Source"],["AGECLASS","Age class","Age","Age Class"],["YEAREST","Year established","Age",null],
+  ["BASAAREA","Basal area (m²/ha)","Structure","BA m²/ha"],["BASATOTA","Basal area, whole area (m²)","Structure",null],["AVERDBH","Average diameter — QMD (cm)","Structure","QMD cm"],
+  ["OVERDENS","Stems per ha (≥10 cm)","Structure","Stems/ha"],["OVERSTEM","Stems, whole area","Structure","Total Stems"],["HT","Height (m)","Structure","Ht m"],
+  ["CANOPCLOS","Canopy closure (%)","Structure","Canopy Closure %"],["AGSPCNT","Acceptable growing stock (% of BA)","Structure","% AGS"],
+  ["BASAPLI","BA saplings 6–8 cm (m²/ha)","Size classes",/^BA Sapling/],["BAPOLES","BA poles 10–24 cm","Size classes",/^BA Pole/],["BASMALL","BA small 26–36 cm","Size classes",/^BA Small/],
+  ["BAMEDIUM","BA medium 38–48 cm","Size classes",/^BA Medium/],["BALARGE","BA large 50–60 cm","Size classes",/^BA Large/],["BAXLARGE","BA extra large 61+ cm","Size classes",/^BA XLarge/],
+  ["DENSAPLI","Stems/ha saplings","Size classes",/^Stems Sapling/],["DENPOLES","Stems/ha poles","Size classes",/^Stems Pole/],["DENSMALL","Stems/ha small","Size classes",/^Stems Small/],
+  ["DENMEDIU","Stems/ha medium","Size classes",/^Stems Medium/],["DENLARGE","Stems/ha large","Size classes",/^Stems Large/],["DENXLARG","Stems/ha extra large","Size classes",/^Stems XLarge/],
+  ["TOTSAPLI","Saplings, whole area","Size classes",null],["TOTPOLES","Poles, whole area","Size classes",null],["TOTSMALL","Small, whole area","Size classes",null],
+  ["TOTMEDIU","Medium, whole area","Size classes",null],["TOTLARGE","Large, whole area","Size classes",null],["TOTXLARG","Extra large, whole area","Size classes",null],
+  ["COMPADVA","Advance regeneration composition (>1.3 m)","Regeneration","Adv Comp"],["DENSADVA","Advance regeneration (stems/ha)","Regeneration","Adv sph"],["TOTADV","Advance regeneration, whole area","Regeneration",null],
+  ["COMPEARL","Early regeneration composition (<1.3 m)","Regeneration","Early Comp"],["DENSEARL","Early regeneration (stems/ha)","Regeneration","Early sph"],["TOTEARL","Early regeneration, whole area","Regeneration",null],
+  ["REGNSTATE","Regeneration stocking class","Regeneration","Regen Class"],
+  ["PCTMOSS","Moss cover (%)","Ground & shrubs","% Moss"],["PCTHERB","Herb cover (%)","Ground & shrubs","% Herbs"],["PCTGRASS","Grass & sedge cover (%)","Ground & shrubs","% Grasses/Sedges"],
+  ["GRNDSPEC","Ground species observed","Ground & shrubs","Ground Species Observed"],["COMPSHRU","Shrub composition","Ground & shrubs","Shrub Comp"],["DENSSHRU","Shrubs (stems/ha)","Ground & shrubs","Shrub sph"],
+  ["VTOTPETHA","Total volume (m³/ha)","Volume & stocking","Vol m³/ha"],["VTOTPET","Total volume, whole area (m³)","Volume & stocking","Total m³"],["CORDSHA","Cords/ha","Volume & stocking","Cords/ha"],
+  ["CORDSTOT","Cords, whole area","Volume & stocking","Total Cords"],["VHAFUEL","Total volume (m³/ha) — as VHAFUEL, the Mississauga name","Volume & stocking",null],["VFUELTOT","Total volume, whole area — as VFUELTOT","Volume & stocking",null],["VHAPLONKHA","Plonski normal volume (m³/ha)","Volume & stocking","Plonski Vol"],["STOCKING","Stocking ratio","Volume & stocking","Stocking Ratio"],
+  ["VOLRATIO","Volume ratio","Volume & stocking","Vol Ratio"],["YIELDGAP","Yield gap (m³/ha)","Volume & stocking","Yield Gap"],["SITEINDEX","Site index","Volume & stocking",null],
+  ["DENSSNAG","Snags/ha","Wildlife","Snags/ha"],["DENSCAV","Cavity trees/ha","Wildlife","Cavity/ha"],["DENSCWD","Coarse woody debris (pieces/ha)","Wildlife","CWD/ha"],
+  ["SOILTEXT","Soil / texture","Site","site:Soil / Texture"],["MOISTURE","Moisture regime","Site","site:Moisture"],["SOILDEPTH","Soil depth","Site","site:Depth"],
+  ["TOPOGRAPH","Topography","Site","site:Topography"],["ROCKINESS","Rockiness","Site","site:Rockiness"],["ACCESS","Access","Site","site:Access"],
+  ["SOILS","Soil (province's Soil Survey Complex, main soil under the compartment)","Site",null],["PHYSIO","Physiographic region (Chapman & Putnam)","Site",null],["LANDFORM","Physiographic landform (Chapman & Putnam)","Site",null],
+  ["COMMENT","Crew notes summary","Notes","Crew Notes"]];
+/* v551 — the City of Mississauga's forest type and ELC vegetation type from the species composition (Chris, 2026-12-10: "the app should
+   be able to use the species data that's collected for each compartment and assign an appropriate ELC"; "you'll see in the Excel file …
+   how the forest type matches the species composition and ELC … come up with a criteria"). Rules read from the 2022 delivery (60
+   compartments): forest type agrees on 59, the ELC vegetation type on 55. Meadow, wetland and plantation come from the land class. */
+/* the classifier, as it will go in the app */
+function compParse_(s){ const o={}; let txt=String(s||"");
+  /* "Mh5 Or3 Be1 ( By Cb Pw )1" or "(Iw, Mm, Ap)": brackets = under 5 %, counted as 0.3 of a tenth each */
+  const br=[]; txt=txt.replace(/\(([^)]*)\)\s*\d*/g,(m,g)=>{ br.push(g); return " "; });
+  txt.replace(/([A-Z][a-z]{0,2})\s*(\d+(?:\.\d+)?)/g,(m,c,n)=>{ o[c]=(o[c]||0)+ +n; return m; });
+  br.join(" ").split(/[\s,]+/).filter(Boolean).forEach(c=>{ if(/^[A-Z][a-z]{0,2}$/.test(c)&&!(c in o)) o[c]=0.3; });
+  return o; }
+const MI_CONIF_=["Pw","Pr","Ps","Pj","Pp","Sw","Sn","Sb","Sr","Ce","He","La","Lb","Bf","Cw","Jr","Pa","Px","Sx","Lj","Le"];
+const MI_DECID_CONIF_EXC_=["Lb"];      // black locust is Lb in these files — a deciduous tree
+function miForest_(comp, land){
+  const o=compParse_(comp), L=String(land||"").toLowerCase(), g=l=>l.reduce((t,c)=>t+(o[c]||0),0);
+  if(/meadow/.test(L)) return {ft:"Meadow", elc:"Dry - Moist Old Field Meadow Type"};
+  if(/wetland/.test(L)) return {ft:"Wetland", elc:"Wetland"};
+  const sp=Object.keys(o).filter(c=>c!=="Bt"&&c!=="Bb");       // buckthorns left out
+  if(!sp.length) return {ft:"", elc:""};
+  if(/plantation/.test(L)){ const con=sp.filter(c=>MI_CONIF_.indexOf(c)>=0&&MI_DECID_CONIF_EXC_.indexOf(c)<0), tot=g(sp), cf=g(con)/(tot||1);
+    const lead=con.sort((a,b)=>o[b]-o[a])[0], nm={Pw:"White Pine",Pr:"Red Pine",Ps:"Scots Pine",Sw:"White Spruce",Sn:"Norway Spruce",Ce:"White Cedar",La:"Larch",He:"Hemlock",Pj:"Jack Pine"}[lead]||"";
+    return {ft:"Plantation", elc:cf>=0.75?((nm?nm+" ":"")+"Coniferous Plantation Type"):cf<=0.25?"Deciduous Plantation":"Mixed Plantation"}; }
+  const lead=sp.slice().sort((a,b)=>o[b]-o[a]||a.localeCompare(b))[0];
+  const oak=g(["Or","Ow","Ob","Oc","Ok","Osw","Op"]), map=g(["Mh","Ms","Mr","Mb"]), hic=g(["Hs","Hi","Hb","Hc"]), elw=g(["El","Wi","Ew","Er"]), wal=g(["Wn"]);
+  const most=Math.max(oak,map,hic,elw,wal);
+  let ft;
+  if(hic>0&&["Hs","Hi","Hb","Hc"].indexOf(lead)>=0&&hic>=2) ft="Hickory";
+  else if(lead==="Wn"&&wal>=5) ft="Walnut";
+  else if(elw>0&&elw===most&&elw>oak&&elw>map) ft="Elm and willow";
+  else if(oak>0&&oak>=map) ft="Oak";
+  else if(map>0) ft="Maple";
+  else ft={Po:"Poplar",Pt:"Poplar",Pb:"Poplar",Be:"Beech",Aw:"Ash",Ag:"Ash",Bw:"Birch",Cb:"Cherry",Bd:"Basswood",Iw:"Ironwood"}[lead]||"Mixed hardwood";
+  let elc="";
+  if(ft==="Maple"){ const as=[["Beech",g(["Be"])],["Oak",oak],["Ironwood",g(["Iw"])],["Hickory",hic],["Basswood",g(["Bd"])],["Black Cherry",g(["Cb"])]].filter(x=>x[1]>=0.3).sort((a,b)=>b[1]-a[1]||({Basswood:0,Beech:1,"Black Cherry":2,Hickory:3,Ironwood:4,Oak:5}[a[0]])-({Basswood:0,Beech:1,"Black Cherry":2,Hickory:3,Ironwood:4,Oak:5}[b[0]]));
+    elc=as.length?"Dry - Fresh Sugar Maple - "+as[0][0]+" Deciduous Forest Type":"Dry - Fresh Sugar Maple Deciduous Forest Type"; }
+  else if(ft==="Oak"){ const oaks=["Or","Ow","Ob"].filter(c=>o[c]).sort((a,b)=>o[b]-o[a]), lo=oaks[0], mh=o.Mh||0, top=Math.max(...sp.filter(c=>c!=="Bt").map(c=>o[c]));
+    if(lo==="Ob"&&map<3) elc="Fresh - Moist Bur Oak Deciduous Forest Type";
+    else if(top<=2&&mh<1) elc="Dry - Fresh Oak Hardwood Deciduous Forest Type";
+    else if(lo==="Ob"||!mh) elc="Fresh - Moist Oak - Maple Deciduous Forest Type";
+    else if(lo==="Or"&&(o.Or||0)>=0.8*oak&&hic<2) elc="Fresh - Moist Red Oak - Sugar Maple Deciduous Forest Type";
+    else elc="Fresh - Moist Oak - Sugar Maple Deciduous Forest Type"; }
+  else if(ft==="Hickory") elc="Fresh - Moist Shagbark Hickory Deciduous Forest Type";
+  else if(ft==="Walnut") elc="Fresh Moist - Black Walnut Lowland Deciduous Forest Type";
+  else if(ft==="Elm and willow") elc=(g(["Wi"])>g(["El"])?"Fresh - Moist Willow":"Fresh Moist - White Elm")+" Lowland Deciduous Forest Type";
+  return {ft, elc}; }
+/* the land class: the compartment's own (the window), else Plantation for the app's plantation forest types, Natural forest with trees */
+function gxLandClass_(own, ft, ba){ const o=String(own||"").trim(); if(o) return o; const f=String(ft||"").trim().toLowerCase(), b=parseFloat(ba);
+  if(GX_PLANT_FT_.indexOf(f)>=0) return "Plantation"; if(f||b>0) return "Natural forest"; return ""; }
+const GX_LANDCLASSES_=["Natural forest","Plantation","Meadow","Wetland"];
+/* the fields the v545 layer had, under their FRI names — the starting choice */
+const GX_CF_USUAL_=["FORTYPE","LANDCLASS","PLOTS","SPECCOMP","DOMSP","BASAAREA","AVERDBH","OVERDENS","AGE","AGESOURCE","YEAREST","HT","AGSPCNT","VTOTPETHA","CORDSHA","STOCKING","CANOPCLOS","SITEINDEX","COMPADVA","DENSADVA","COMPEARL","DENSEARL","REGNSTATE","DENSSNAG","DENSCAV","DENSCWD","COMMENT"];
+const GX_PLANT_FT_=["red pine","white pine","spruce - larch","other conifer plantation","plantation"];
+function gxCfChosen_(){ let a=null; try{ a=JSON.parse(STORE&&STORE.getItem("fi_gxcols")); }catch(e){} return Array.isArray(a)?a.filter(f=>GX_CF_.some(x=>x[0]===f)):GX_CF_USUAL_.slice(); }
+function gxCfSave_(list){ try{ STORE&&STORE.setItem("fi_gxcols",JSON.stringify(list)); }catch(e){} }
+/* one compartment's values: the Excel's row (Compartment Summary + Site Conditions), else the standanalysis feed, then the worked-out ones */
+function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
+  const o={}, cell=(T,h)=>{ if(!T||!T.row) return undefined; const i=typeof h==="string"?T.head.indexOf(h):T.head.findIndex(x=>h.test(x)); return i<0?undefined:T.row[i]; };
+  GX_CF_.forEach(([f,,,h])=>{ if(h==null) return; const v=typeof h==="string"&&h.indexOf("site:")===0?cell(site,h.slice(5)):cell(cs,h); if(v!==undefined) o[f]=v; });
+  if(a){ const A={FORTYPE:a.ft, PLOTS:a.nplots, SPECCOMP:a.comp, SAPLCOMP:a.sapComp, BASAAREA:a.ba, AVERDBH:a.qmd, OVERDENS:a.stems,
+      AGE:(a.age==null||a.age==="")?"":(a.ageRange?String(a.ageRange).replace(/\u2013/g,"-"):String(a.age))+(a.ageEst&&!a.ageLayer?"*":""), AGESOURCE:a.ageSrc, HT:a.ht, AGSPCNT:a.ags,
+      VTOTPETHA:a.vol, CORDSHA:a.cords, STOCKING:a.stk, CANOPCLOS:a.cc, COMPADVA:a.advComp, DENSADVA:a.advSph, COMPEARL:a.earlyComp, DENSEARL:a.earlySph,
+      REGNSTATE:a.regenClass, DENSSNAG:a.snags, DENSCAV:a.cavity, DENSCWD:a.cwd, COMMENT:a.notes, VHAPLONKHA:a.plonVol, VOLRATIO:a.volRatio, YIELDGAP:a.yieldGap};
+    Object.keys(A).forEach(k=>{ if((o[k]===undefined||o[k]==="")&&A[k]!=null&&A[k]!=="") o[k]=A[k]; });
+    if(a.dom) o.DOMSP=a.dom; if(a.si!=null&&a.si!=="") o.SITEINDEX=a.si;
+    const bc=["BASAPLI","BAPOLES","BASMALL","BAMEDIUM","BALARGE","BAXLARGE"], sc=["DENSAPLI","DENPOLES","DENSMALL","DENMEDIU","DENLARGE","DENXLARG"];
+    (a.baCls||[]).forEach((x,i)=>{ if(bc[i]&&(o[bc[i]]===undefined||o[bc[i]]==="")) o[bc[i]]=x; }); (a.stCls||[]).forEach((x,i)=>{ if(sc[i]&&(o[sc[i]]===undefined||o[sc[i]]==="")) o[sc[i]]=x; }); }
+  const n=x=>{ const v=parseFloat(x); return isFinite(v)?v:null; }, ha=n(o.HA)>0?n(o.HA):(n(ha0)>0?n(ha0):null);
+  if(o.HA===undefined||o.HA==="") o.HA=ha==null?"":+ha.toFixed(4);
+  const tot=(src,dst,dec)=>{ const v=n(o[src]); if(ha!=null&&v!=null&&(o[dst]===undefined||o[dst]==="")) o[dst]=+(v*ha).toFixed(dec); };
+  tot("BASAAREA","BASATOTA",2); tot("OVERDENS","OVERSTEM",0); tot("VTOTPETHA","VTOTPET",1); tot("CORDSHA","CORDSTOT",1); tot("DENSADVA","TOTADV",0); tot("DENSEARL","TOTEARL",0);
+  [["DENSAPLI","TOTSAPLI"],["DENPOLES","TOTPOLES"],["DENSMALL","TOTSMALL"],["DENMEDIU","TOTMEDIU"],["DENLARGE","TOTLARGE"],["DENXLARG","TOTXLARG"]].forEach(([s2,d])=>tot(s2,d,0));
+  if(o.AGE!=null&&o.AGE!=="") o.YEAREST=yearEst_(o.AGE);
+  if(!o.AGECLASS&&n(o.AGE)>0) o.AGECLASS=Math.ceil(n(o.AGE)/5)*5;
+  o.LANDCLASS=gxLandClass_(own.LANDCLASS, o.FORTYPE, o.BASAAREA);      /* Chris: "we could include … land class" */
+  { const m=miForest_(o.SPECCOMP, o.LANDCLASS); o.FORTYPE_MI=m.ft; o.ELC=own.ELC?own.ELC:m.elc; }
+  if(o.VTOTPETHA!==undefined) o.VHAFUEL=o.VTOTPETHA; if(o.VTOTPET!==undefined) o.VFUELTOT=o.VTOTPET;      /* Chris: "the fuel wood volumes are the total volumes" */
+  ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(own[k]) o[k]=own[k]; });
+  if(plotDates&&plotDates.length) o.INVEDATE=plotDates.slice().sort().pop();
+  return o; }
+function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{ K[propK_(t)]=t; }); const inT=t=>!!K[propK_(t)];
   const L=[];
   /* plots */
   const pc=plots.head.slice(); ["PHOTO_KEY"].forEach(c=>{ if(pc.indexOf(c)<0) pc.push(c); });
@@ -16256,6 +16467,7 @@ function gxLayers_(plots, tracts, lio, SA){ const K={}; tracts.forEach(t=>{ K[pr
   L.push({name:"plots", title:"Plots", gtype:"POINT", cols:pc, rows:prow, desc:"FRI Plot Card plots — every column of the Sheet"});
   /* compartments */
   const cRows=[], cCols=["TRACT","COMPARTMENT","CLASS","CALC_HA","AREA_AC","ADJ_AC","LABEL","SOURCE"];
+  const plotDates={}; (plots.rows||[]).forEach(p=>{ const d=String(p.DATE||"").slice(0,10); if(!/^\d{4}-\d\d-\d\d$/.test(d)) return; if(String(p.INANALYSIS||"Y").trim().toUpperCase()==="N") return; const k=propK_(p.TRACT||"")+"\u0001"+propK_(p.STANDID||""); (plotDates[k]=plotDates[k]||[]).push(d); });
   tracts.forEach(t=>{ let cs=[]; try{ cs=propCompsGeo_(t)||[]; }catch(e){}
     /* v510: the class, the acres, the adjusted acres and the label the printed maps use (name + area as the property chooses) */
     let S={rows:[]}; try{ S=propSummary_(t,cs); }catch(e){} const byN={}; (S.rows||[]).forEach(r=>{ byN[propK_(r.name)]=r; }); const lc=propLabelCfg_(propGet_(t)||{});
@@ -16266,8 +16478,15 @@ function gxLayers_(plots, tracts, lio, SA){ const K={}; tracts.forEach(t=>{ K[pr
         SOURCE:c.src==="made"?"shared compartments":(c.file||"file")};
       /* v545 (Chris, 2026-12-09: the geodatabase's compartment layer "just shows some basic fields, but does not include the forest
          inventory summary") — the Compartment Summary for the compartment, as the standanalysis feed gives it, by property and name */
-      if(SA){ const a=SA[propK_(t)+"\u0001"+propK_(c.name)]||SA[propK_(c.name)]; if(a&&(!a.tract||propK_(a.tract)===propK_(t))) GX_SA_COLS_.forEach(([k,f])=>{ const x=f(a); v[k]=(x==null)?"":x; if(cCols.indexOf(k)<0) cCols.push(k); }); }
+      let SA_hit=false, a=null;
+      if(SA){ a=SA[propK_(t)+"\u0001"+propK_(c.name)]||SA[propK_(c.name)]; if(a&&a.tract&&propK_(a.tract)!==propK_(t)) a=null; SA_hit=!!a; }
+      /* v551: the chosen inventory fields, from the Excel's Compartment Summary / Site Conditions rows (CSX), else the feed */
+      { const key=propK_(t)+"\u0001"+propK_(c.name), X=CSX||{}, csr=X.cs&&(X.cs.by[key]||X.cs.by["\u0001"+propK_(c.name)]), str=X.site&&(X.site.by[key]||X.site.by["\u0001"+propK_(c.name)]);
+        const pd=plotDates[key]||[], cfo=(cfGet_(t,c.name)||{}).fields||{}, geo=(X.geo||{})[key]||{}, F=gxCfValues_(csr?{head:X.cs.head,row:csr}:null, str?{head:X.site.head,row:str}:null, a, v.CALC_HA, pd, Object.assign({}, geo, {LANDCLASS:cfo.LANDCLASS, ELC:cfo.ELC}));
+        if(csr||a||pd.length){ SA_hit=true; gxCfChosen_().forEach(k=>{ v[k]=F[k]==null?"":F[k]; if(cCols.indexOf(k)<0) cCols.push(k); }); } }
       try{ const cf=cfGet_(t,c.name); if(cf&&cf.fields) Object.keys(cf.fields).forEach(k=>{ const kk=String(k).toUpperCase(); if(v[kk]!==undefined) return; v[kk]=cf.fields[k]; if(cCols.indexOf(kk)<0) cCols.push(kk); }); }catch(e){}
+      try{ const cf=cfGet_(t,c.name); if(cf&&cf.fields&&(!SA_hit||v.AGE==="")&&cf.fields.AGE!=null&&String(cf.fields.AGE).trim()!==""){ v.AGE=ageNowTxt_(cf.fields); if(cCols.indexOf("AGE")<0) cCols.push("AGE"); } }catch(e){}
+      if((v.YEAREST==null||v.YEAREST==="")&&gxCfChosen_().indexOf("YEAREST")>=0){ const cf=cfGet_(t,c.name), ye=cf&&cf.fields&&cf.fields.AGE!=null&&String(cf.fields.AGE).trim()!==""?yrEstCf_(cf.fields):yearEst_(v.AGE); if(ye){ v.YEAREST=ye; if(cCols.indexOf("YEAREST")<0) cCols.push("YEAREST"); } }      /* v550: from the compartment's own age when there is no summary */
       cRows.push({g:{t:"MULTIPOLYGON",c:polys}, v}); }); });
   L.push({name:"compartments", title:"Compartments", gtype:"MULTIPOLYGON", cols:cCols, rows:cRows});
   /* property outlines */
@@ -16536,25 +16755,72 @@ function gxOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
   const opt=t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`;
   showInfoSheet_("🗂 For ArcGIS Pro — geodatabase with photos",
     `<div style="font-size:13px;line-height:1.45;margin-bottom:10px">One package: a <b>GeoPackage</b> with every layer (plots with all their columns, compartments, property outline, map points, lines, areas and notes), the <b>photos</b>, and an <b>ArcGIS Pro tool</b> that turns it into a file geodatabase with the photos attached. QGIS opens the GeoPackage as it is.</div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="gxTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${ts.map(opt).join("")}<option value="*"${cur?"":" selected"}>Every property</option></select>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="gxTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px" onchange="var m=document.getElementById('gxMulti'); if(m) m.style.display=this.value==='~'?'block':'none'">${ts.map(opt).join("")}<option value="*"${cur?"":" selected"}>Every property</option><option value="~">Several properties…</option></select>`+
+    `<div id="gxMulti" style="display:none;margin:-6px 0 12px;max-height:190px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">${ts.map(t=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" class="gxMt" value="${esc(t)}"${propK_(t)===propK_(cur)?" checked":""}><span>${esc(t)}</span></label>`).join("")}</div>`+
     `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
     `<label style="display:block;margin:4px 0"><input type="radio" name="gxPh" value="in" checked> In the package — attached in the geodatabase <span style="color:#8fae95;font-size:12px">(one property: a minute or two on Wi-Fi; a whole season: use a laptop)</span></label>`+
     `<label style="display:block;margin:4px 0 12px"><input type="radio" name="gxPh" value="link"> As Drive links only — quick, opens for people who can see "FRI Photos"</label>`+
+    gxFieldsHtml_()+
     `<div id="gxProg" style="font-size:13px;min-height:1.4em;margin-bottom:8px"></div>`+
     deliverPick_()+`<div style="font-size:11px;color:#8fae95;margin:-4px 0 8px">To email it, "As Drive links only" keeps it small enough; with the photos in it, it is usually sent as a Drive link.</div>`+
     `<button type="button" id="gxGo" class="btn" style="width:100%" onclick="deliverChosen_();gxRun_()">Build the package</button>`); }
 function gxSay_(s){ const e=$("gxProg"); if(e) e.innerHTML=s; }
+/* v551 — the main soil and the physiography under a compartment: one point query per compartment (a point inside its largest piece) */
+const GX_PHYSIO_URL_="https://services2.arcgis.com/zVN3OC2fz0Sgv7ip/arcgis/rest/services/Physiography_of_Southern_Ontario__MRD228_/FeatureServer/";
+function gxInnerPt_(polys){ let best=null, ba=-1; (polys||[]).forEach(pg=>{ const r=pg&&pg[0]; if(!r||r.length<3) return; const a=Math.abs(ringAreaDeg_(r)); if(a>ba){ ba=a; best=pg; } }); if(!best) return null;
+  const r=best[0], c=r.reduce((a,p)=>[a[0]+p[0]/r.length,a[1]+p[1]/r.length],[0,0]); if(pointInRing_(c[0],c[1],r)) return c;
+  for(let i=0;i<r.length;i++){ const j=(i+2)%r.length, m=[(r[i][0]+r[j][0])/2,(r[i][1]+r[j][1])/2]; if(pointInRing_(m[0],m[1],r)) return m; } return r[0]; }
+function gxSoilTxt_(a){ if(!a) return ""; const nm=String(a.SOIL_NAME1||"").trim(), dr=String(a.DRAINAGE1||"").trim(); return (nm+(dr?"-"+dr:"")).trim().toUpperCase(); }
+function gxPickTxt_(a, re){ if(!a) return ""; const ks=Object.keys(a).filter(k=>typeof a[k]==="string"&&a[k].trim()&&!/^(shape|globalid|objectid|fid)/i.test(k));
+  const res=Array.isArray(re)?re:[re]; let k=null; for(const r of res){ k=ks.find(x=>r.test(x)); if(k) break; } k=k||ks[0]; return k?String(a[k]).trim():""; }
+/* the soil and physiography at one point; want = the fields wanted */
+async function gxGeoAt_(p, want){ const o={}, q=(base,fields)=>base+"/query?"+["geometry="+p[1]+","+p[0],"geometryType=esriGeometryPoint","inSR=4326","spatialRel=esriSpatialRelIntersects","outFields="+fields,"returnGeometry=false","f=json"].join("&");
+  if(want.indexOf("SOILS")>=0){ let soilId=9; try{ const ids=await lioResolve_("LIO_Open05"); if(ids&&ids["soil survey complex"]!=null) soilId=ids["soil survey complex"]; }catch(e){}
+    try{ const j=await lioFetchJson_(q(LIO_BASE+"LIO_Open05/MapServer/"+soilId,"SOIL_NAME1,DRAINAGE1,PERCENT1")); const f=(j.features||[]).map(x=>x.attributes||{}).sort((a,b)=>(+b.PERCENT1||0)-(+a.PERCENT1||0))[0]; const s2=gxSoilTxt_(f); if(s2) o.SOILS=s2; }catch(e){} }
+  if(want.indexOf("PHYSIO")>=0||want.indexOf("LANDFORM")>=0){ let A2=null, A3=null;      /* regions (2) and landforms (3): REGION and DESCRIPTION, from whichever layer has them */
+    try{ A2=((await lioFetchJson_(q(GX_PHYSIO_URL_+"2","*"))).features||[])[0]; A2=A2&&A2.attributes; }catch(e){}
+    try{ A3=((await lioFetchJson_(q(GX_PHYSIO_URL_+"3","*"))).features||[])[0]; A3=A3&&A3.attributes; }catch(e){}
+    const has=(A,re)=>A&&Object.keys(A).some(k=>re.test(k)&&typeof A[k]==="string"&&A[k].trim());
+    const R=has(A2,/REGION/i)?A2:has(A3,/REGION/i)?A3:A2, D=has(A3,/DESC/i)?A3:has(A2,/DESC/i)?A2:A3;
+    if(want.indexOf("PHYSIO")>=0){ const v=gxPickTxt_(R,[/^REGION$/i,/REGION/i,/PHYSIO/i,/NAME/i]); if(v) o.PHYSIO=v; }
+    if(want.indexOf("LANDFORM")>=0){ const v=gxPickTxt_(D,[/^DESCRIPTION$/i,/DESC/i,/LANDFORM/i,/FORM/i,/TYPE/i,/NAME/i]); if(v) o.LANDFORM=v; } }      /* Chris: "region … and description … spillways, sand plains, clay plains" */
+  return o; }
+async function gxGeoLookup_(tracts, say){ const want=gxCfChosen_(), out={}, jobs=[];
+  tracts.forEach(t=>{ let cs=[]; try{ cs=propCompsGeo_(t)||[]; }catch(e){} cs.forEach(c=>{ const p=gxInnerPt_(c.polygons); if(p) jobs.push({key:propK_(t)+"\u0001"+propK_(c.name), p}); }); });
+  let done=0, i=0; const lane=async()=>{ while(i<jobs.length){ const J=jobs[i++]; out[J.key]=await gxGeoAt_(J.p, want); done++; if(say) say(done,jobs.length); } };
+  await Promise.all([lane(),lane(),lane(),lane()]); return out; }
+/* v551 (Chris: "use that soil layer and automatically populate the compartment with the soil information that it is located on"): the
+   compartment window looks up its soil and physiography and keeps them with the compartment when it is saved */
+let _csGeo=null;
+function csGeoFill_(id){ const c=(PROPS.shapes||{})[id]; if(!c) return; _csGeo=null; const el=$("csGeo"); const p=gxInnerPt_([c.rings]); if(!p||!connected||isOffline()){ if(el) el.textContent="Soil and physiography: looked up when online."; return; }
+  gxGeoAt_(p,["SOILS","PHYSIO","LANDFORM"]).then(o=>{ _csGeo={id, o}; const e2=$("csGeo"); if(e2) e2.innerHTML=(o.SOILS||o.PHYSIO||o.LANDFORM)?["Soil: <b>"+esc(o.SOILS||"—")+"</b>","Physiography: <b>"+esc([o.PHYSIO,o.LANDFORM].filter(Boolean).join(" · ")||"—")+"</b>"].join("<br>"):"Soil and physiography: none found here."; }).catch(()=>{}); }
+/* v551: the gxcomp answer indexed by property + Stand ID ("\u0001"+stand when the property is not known) */
+function gxCsIndex_(r){ const one=T=>{ if(!T||!Array.isArray(T.head)) return null; const by={}; (T.rows||[]).forEach(x=>{ by[propK_(x.tract||"")+"\u0001"+propK_(x.stand)]=x.v; if(!by["\u0001"+propK_(x.stand)]) by["\u0001"+propK_(x.stand)]=x.v; }); return {head:T.head.map(String), by}; };
+  return {cs:one(r.cs), site:one(r.site)}; }
+/* v551: the compartment fields to include — ticked by group; remembered on this device */
+function gxFieldsHtml_(){ const ch=gxCfChosen_(), groups=[]; GX_CF_.forEach(x=>{ if(groups.indexOf(x[2])<0) groups.push(x[2]); });
+  return `<details id="gxFlds" style="margin:0 0 12px"><summary style="cursor:pointer;font-size:13px">Compartment fields — <b id="gxFldN">${ch.length}</b> of ${GX_CF_.length} chosen</summary>`+
+    `<div style="font-size:11px;color:#8fae95;margin:6px 0">Every column of the Excel export's Compartment Summary and Site Conditions, with the FRI compartment-layer field names (as the Mississauga 2022 delivery), so they line up when appended to an existing layer.</div>`+
+    `<div style="display:flex;gap:6px;margin-bottom:6px"><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="gxFldSet_('usual')">Usual</button><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="gxFldSet_('all')">All</button><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="gxFldSet_('none')">None</button></div>`+
+    groups.map(g=>`<div style="font-size:12px;color:#a9c9b0;margin:8px 0 2px">${esc(g)}</div>`+GX_CF_.filter(x=>x[2]===g).map(([f,l])=>`<label style="display:flex;gap:6px;align-items:flex-start;font-size:13px;margin:2px 0"><input type="checkbox" class="gxFld" value="${f}"${ch.indexOf(f)>=0?" checked":""} onchange="gxFldRead_()" style="flex:none;margin-top:2px"><span>${esc(l)} <span style="color:#8fae95;font-size:11px">${f}</span></span></label>`).join("")).join("")+`</details>`; }
+function gxFldRead_(){ const l=[...document.querySelectorAll(".gxFld")].filter(i=>i.checked).map(i=>i.value); gxCfSave_(l); const n=$("gxFldN"); if(n) n.textContent=l.length; return l; }
+function gxFldSet_(w){ const l=w==="all"?GX_CF_.map(x=>x[0]):w==="none"?[]:GX_CF_USUAL_.slice(); document.querySelectorAll(".gxFld").forEach(i=>{ i.checked=l.indexOf(i.value)>=0; }); gxCfSave_(l); const n=$("gxFldN"); if(n) n.textContent=l.length; }
 /* v522 (Chris, 2026-11-30: the geodatabase export "checking photos but that's it. nothing happens"): on a computer the finished zip
    went to the system share sheet (Chrome on Windows/Mac offers it), which could sit behind the window or be closed — and nothing
    downloaded. The share sheet is now used only on a phone or tablet; a computer downloads, and a failed share downloads too. */
 function fileShareFirst_(){ try{ return !!(window.matchMedia&&window.matchMedia("(pointer: coarse)").matches); }catch(e){ return false; } }
 async function gxRun_(opts){ if(_gx&&_gx.busy) return;
-  opts=opts||{}; const tv=opts.tract!==undefined?opts.tract:(($("gxTract")||{}).value||"*"), withPh=opts.photos!==undefined?!!opts.photos:!!(document.querySelector('input[name="gxPh"]:checked')||{value:"in"}).value.match(/^in$/);
+  opts=opts||{}; let tv=opts.tract!==undefined?opts.tract:(($("gxTract")||{}).value||"*");
+  /* v551 (Chris, 2026-12-10: "can I select multiple properties?") — several properties, one per line */
+  if(tv==="~"){ const l=[...document.querySelectorAll(".gxMt")].filter(i=>i.checked).map(i=>i.value); if(!l.length){ toast("Tick the properties to include",true); return null; } tv=l.length===1?l[0]:l.join("\n"); }
+  const tvL=String(tv).split("\n").filter(Boolean), many=tvL.length>1;
+  const withPh=opts.photos!==undefined?!!opts.photos:!!(document.querySelector('input[name="gxPh"]:checked')||{value:"in"}).value.match(/^in$/);
   _gx={busy:true, stop:false}; const btn=$("gxGo"); if(btn) btn.disabled=true;
   try{
     gxSay_("Loading the GeoPackage writer…"); const SQL=await gxSql_();
-    gxSay_("Reading the plots from the Sheet…"); const plots=await gxPlotsFetch_(tv==="*"?"":tv);
-    let tracts=tv==="*"?propTracts_():[tv];
+    gxSay_("Reading the plots from the Sheet…"); const plots=await gxPlotsFetch_(tv==="*"||many?"":tv);
+    if(many){ const S=new Set(tvL.map(propK_)); plots.rows=plots.rows.filter(p=>S.has(propK_(p.TRACT||""))); }      // v551: the chosen properties' plots
+    let tracts=tv==="*"?propTracts_():tvL;
     if(tv==="*"){ const s={}; tracts.forEach(t=>{ s[propK_(t)]=t; }); plots.rows.forEach(p=>{ const t=String(p.TRACT||"").trim(); if(t&&!s[propK_(t)]) s[propK_(t)]=t; }); tracts=Object.values(s); }
     /* v510: the provincial layers this phone has saved for these properties */
     const lio={}; try{ for(const t of tracts){ let c=null; try{ c=propK_(lioCacheTract)===propK_(t)&&lioCache?lioCache:await ldbGet(lioKey_(t)); }catch(e){ c=null; }
@@ -16563,12 +16829,17 @@ async function gxRun_(opts){ if(_gx&&_gx.busy) return;
     /* v545: the compartment summary for the compartment layer */
     let SA=null; if(connected&&!isOffline()){ gxSay_("Reading the compartment summaries from the Sheet…");
       try{ const r=await new Promise(res=>jsonp_("action=standanalysis&email="+encodeURIComponent(cruiserEmail||""),x=>res(x),60000)); if(r&&Array.isArray(r.stands)) SA=standAnIndex_(r.stands); }catch(e){} }
+    /* v551: the Excel's Compartment Summary and Site Conditions rows, for the chosen fields */
+    let CSX=null; if(connected&&!isOffline()&&gxCfChosen_().length){ gxSay_("Building the compartment summaries on the Sheet (up to a minute)…");
+      try{ const r=await new Promise(res=>jsonp_("action=gxcomp&tract="+encodeURIComponent(tv==="*"?"":tv)+"&email="+encodeURIComponent(cruiserEmail||""),x=>res(x),130000)); if(r&&r.ok) CSX=gxCsIndex_(r); }catch(e){} }
+    /* v551: soils and physiography under each compartment, from the province's and the OGS's live layers */
+    if(connected&&!isOffline()&&gxCfChosen_().some(k=>k==="SOILS"||k==="PHYSIO"||k==="LANDFORM")){ CSX=CSX||{}; try{ CSX.geo=await gxGeoLookup_(tracts, (d,n)=>gxSay_("Soils and physiography "+d+" of "+n+"…")); }catch(e){} }
     /* v545 (Chris, 2026-12-09: the road layer "does not contain the road names") — the road lines carry only OGF_ID and type;
        the names come from the ORN street-name tables, by the line's OGF_ID, as the printed maps' fallback already does */
     if(lio.roads&&lio.roads.length&&!isOffline()){ gxSay_("Looking up the road names…");
       try{ const nm=await rnOrnNames_(lio.roads.map(f=>(f.properties||{}).OGF_ID));
         lio.roads=lio.roads.map(f=>{ const id=String(Math.round(+((f.properties||{}).OGF_ID))), n=nm[id]; return Object.assign({},f,{properties:Object.assign({STREET_NAME:n||""},f.properties||{})}); }); }catch(e){} }
-    const layers=gxLayers_(plots, tracts, lio, SA);
+    const layers=gxLayers_(plots, tracts, lio, SA, CSX);
     const want=[]; if(withPh){ layers[0].rows.forEach(r=>gxPhotoNames_(r.v.PHOTOS).forEach(n=>want.push({name:n, key:r.v.PHOTO_KEY, layer:"plots"})));
       layers.find(l=>l.name==="map_points").rows.forEach(r=>gxPhotoNames_(r.v.PHOTOS).forEach(n=>want.push({name:n, key:r.v.PHOTO_KEY, layer:"map_points"}))); }
     if(want.length>GX_BIG_PHOTOS && !opts.yes && !confirm(want.length+" photos — roughly "+Math.round(want.length*0.25)+"–"+Math.round(want.length*0.6)+" MB to download and pack.\n\nOn a phone this is slow and can run out of memory; a laptop on Wi-Fi is better. Go ahead?")){ gxSay_("Stopped — choose one property, or Drive links only."); return null; }
@@ -16582,10 +16853,10 @@ async function gxRun_(opts){ if(_gx&&_gx.busy) return;
     if(want.length){ gxSay_("Photos 0 of "+want.length+"…"); ph=await gxPhotos_(want,(d,n)=>gxSay_("Photos "+d+" of "+n+"…")); }
     if(_gx.stop){ gxSay_("Stopped."); return null; }
     gxSay_("Writing the GeoPackage…"); const gpkg=gxGpkg_(SQL, layers);
-    const day=new Date().toISOString().slice(0,10), base=(tv==="*"?"All_properties":String(tv).replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,""))+"_"+day.replace(/-/g,"");
+    const day=new Date().toISOString().slice(0,10), base=(tv==="*"?"All_properties":many?tvL.length+"_properties":String(tv).replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,""))+"_"+day.replace(/-/g,"");
     const enc=new TextEncoder(), csv=rows=>enc.encode("PHOTO_KEY,PHOTO\r\n"+rows.map(r=>r[0]+","+r[1]).join("\r\n")+(rows.length?"\r\n":""));
     const counts=layers.filter(l=>l.rows.length).map(l=>"  "+l.name+": "+l.rows.length).join("\n");
-    const readme="FRI Plot Card — export for ArcGIS — "+(tv==="*"?"every property":tv)+" — "+day+"\n\n"+
+    const readme="FRI Plot Card — export for ArcGIS — "+(tv==="*"?"every property":many?tvL.join(", "):tv)+" — "+day+"\n\n"+
       base+".gpkg  — every layer, in WGS 84 (EPSG:4326):\n"+counts+"\n"+
       (withPh?"photos/  — "+ph.files.length+" photos; photos_plots.csv and photos_map_points.csv say which belongs to which (PHOTO_KEY)\n":"Photos: as Drive links only (PHOTO_URLS on plots and map points).\n")+
       "FRI_to_Geodatabase.pyt — the ArcGIS Pro tool\n\n"+
@@ -18523,7 +18794,7 @@ function propFollowPush_(){ const F=propDirty.follow||{}, keys=Object.keys(F); i
     if(Object.keys(propDirty.shapes||{}).some(id=>{ const c=(PROPS.shapes||{})[id]; return c&&propK_(c.tract)===k; })) return;      // pieces still unsent
     const stamp=f; jobs.push(sheetPost_({_action:"compfollow", email:String(cruiserEmail||""), tract:f.tract, before:f.before, keep:(()=>{ try{ return [...refStandValues_()].slice(0,2000); }catch(e){ return []; } })()}).then(j=>{
       if(j&&j.ok){ if(propDirty.follow&&propDirty.follow[k]===stamp) delete propDirty.follow[k]; propPersist_();
-        if(j.moved) toast("The Sheet moved "+j.moved+" plot"+(j.moved===1?"":"s")+" of "+f.tract+" to the compartment"+(j.moved===1?"":"s")+" they lie in — every phone gets it on its next sync"); }
+        if(j.moved) toast("The Sheet moved "+j.moved+" plot"+(j.moved===1?"":"s")+" of "+f.tract+" to the compartment"+(j.moved===1?"":"s")+" they lie in"+(j.joined?" ("+j.joined+" brought over from "+Object.keys(j.from||{}).join(", ")+")":"")+" — every phone gets it on its next sync"); }
       else if(j&&j.ok===false&&/unknown|not allowed|action/i.test(String(j.error||""))){ /* an older backend: drop it rather than retry forever */ delete propDirty.follow[k]; propPersist_(); } }).catch(()=>{})); });
   return Promise.all(jobs); }
 /* v426 — plots follow their compartment (Chris, 2026-10-14: "avoid the need for users to remember to reassign the
@@ -18539,10 +18810,16 @@ function csPlotsFollow_(tract, before, after, quiet){
   const oldIds={}; (before||[]).forEach(c=>{ (oldIds[propK_(c.name)]=oldIds[propK_(c.name)]||[]).push(c.id); });
   const byId={}; (after||[]).forEach(c=>{ byId[c.id]=c; }); const afterNames=new Set((after||[]).map(c=>propK_(c.name)));
   const ren={}; Object.keys(oldIds).forEach(k=>{ if(afterNames.has(k)) return; const nn=[...new Set(oldIds[k].map(id=>byId[id]&&byId[id].name).filter(Boolean))]; if(nn.length===1) ren[k]=nn[0]; });
-  const changed=[], by={}; let kept=0;
+  const changed=[], by={}; let kept=0, joined=0;
   const setTo=(p,n)=>{ p.STANDID=String(n); if(!quiet) p._sent=false; changed.push(p); by[n]=(by[n]||0)+1; };      // v427 quiet: the Sheet already has it
   const keepRef=(()=>{ try{ return refStandValues_(); }catch(e){ return new Set(); } })();      // v450: a sub-compartment ID (from the reference polygons) is never overwritten by a layer edit
-  saved.forEach(p=>{ if(!p) return; const s0=String(p.STANDID||"").trim(), pt=propK_(p.TRACT||""); if(pt&&pt!==tk) return;
+  saved.forEach(p=>{ if(!p) return; const s0=String(p.STANDID||"").trim(), pt=propK_(p.TRACT||"");
+    if(pt&&pt!==tk){      /* v550: a plot of another property that now lies in one of this property's pieces, and in none of its own
+                             property's, comes here with it (Chris, 2026-12-10: Mississauga Parks compartments moved to Cooksville Park) */
+      if(s0&&keepRef.has(propK_(s0))) return; const la=parseFloat(p.Y), lo=parseFloat(p.X); if(!isFinite(la)||!isFinite(lo)) return;
+      const own=(()=>{ try{ return csOf_(p.TRACT)||[]; }catch(e){ return []; } })(); if(!own.length) return;      // its property has no layer here: the Sheet decides
+      const n=at(after||[],la,lo); if(!n||at(own,la,lo)) return;
+      p.TRACT=String(tract).trim(); joined++; setTo(p,n); return; }
     if(s0&&keepRef.has(propK_(s0))){ kept++; return; }
     const lat=parseFloat(p.Y), lon=parseFloat(p.X);
     if(isFinite(lat)&&isFinite(lon)){ const o=at(before||[],lat,lon), n=at(after||[],lat,lon);
@@ -18555,7 +18832,7 @@ function csPlotsFollow_(tract, before, after, quiet){
   const parts=Object.keys(by).map(n=>n+(by[n]>1?" ×"+by[n]:""));
   const msg=(changed.length?"Plots moved with their compartment: "+(parts.length>4?changed.length+" plots, "+parts.length+" compartments":parts.join(", "))+(connected&&!isOffline()?" — sent to the Sheet":" — sent when online"):"")
     +(kept?(changed.length?" · ":"")+kept+" plot"+(kept===1?"":"s")+" with a sub-compartment ID left as they were":"");
-  return {changed:changed.length, kept, by, msg};
+  return {changed:changed.length, kept, by, msg:msg+(joined?" · "+joined+" of them now under "+String(tract).trim():""), joined};
 }
 function csUndo_(){ const t=_csEd?_csEd.tract:propActiveTract_(); let i=_csUndo.length-1; while(i>=0 && propK_(_csUndo[i].tract)!==propK_(t)) i--;
   if(i<0){ toast("Nothing to undo"); return; }
@@ -18751,13 +19028,13 @@ function csDone_(){ if(_pw && _pw.step==="cut"){ _csEd=null; csTmpClear_(); csBa
 let _csBarEl=null;
 function csBarRemove_(){ try{ document.body.classList.remove("bar-open"); }catch(e){} const bar=$("csBar")||_csBarEl; _csBarEl=null; try{ if(bar&&bar.parentNode) bar.parentNode.removeChild(bar); else if(bar&&bar.remove) bar.remove(); }catch(e){} }
 function csTmpClear_(){ try{ _csTmp.forEach(m=>fmap.removeLayer(m)); }catch(e){} _csTmp=[]; }
-function csMode_(m){ if(!_csEd) return; _csEd.mode=m; _csEd.line=[]; _csEd.pick=null; csTmpClear_(); csRender_(); csBar_();
+function csMode_(m){ if(!_csEd) return; if(m==="select"&&_csEd.mode==="select") m="idle"; _csEd.mode=m; _csEd.line=[]; _csEd.pick=null; if(m!=="select"&&m!=="idle") _csEd.sel=[]; csTmpClear_(); csRender_(); csBar_();
   toast(m==="cut"?"Tap points across the piece, starting and ending outside it (or on its edge) — then Apply cut"
        :m==="add"?"Tap the corners around the new piece, inside the compartment it comes out of. Let it overlap the pieces next to it a little — they keep their ground and the edges match — then ✓ Add piece"
        :m==="merge"?"Tap the two pieces to join"
        :m==="move"?"Drag a red corner — the compartments either side follow. Drag a small ○ on a line to add a corner; tap a corner to remove it. Grey corners are the outline's (⬚ Outline corners)"
        :m==="outline"?"Drag a blue corner of the property outline — the compartments follow and stay inside it. Drag a small ○ to add a corner; tap a corner to remove it"
-       :(_pw&&_pw.step==="cut")?"Tap ✂ Cut for another line — or ✓ Next: names when every compartment is cut":"Tap a piece to name it and set its class"); }
+       :m==="select"?"Tap the pieces to select them (tap again to unselect) — then ✎ Name them":(_pw&&_pw.step==="cut")?"Tap ✂ Cut for another line — or ✓ Next: names when every compartment is cut":"Tap a piece to name it and set its class"); }
 /* ---------- v407 — ring compartments on the map and give them a tract (Chris, 2026-10-12) ----------
    ⬚ Tract on the rail: tap a ring around the compartments, Select takes every compartment whose centre is inside it
    (boundary-file features, drawn areas, and the pieces of the compartment layer), then a tract is chosen or typed.
@@ -18849,8 +19126,9 @@ function csBar_(){
   else if(m==="add") h+=`<div style="margin-bottom:6px;color:#cfe3d2">${_csEd.line.length} corner${_csEd.line.length===1?"":"s"} around the new piece · overlap the pieces next to it a little — the overlap is trimmed off</div><div style="display:flex;gap:6px">`+
      B("csApplyAdd_()","✓ Add piece",_csEd.line.length>=3)+B("csLineUndo_()","↶ Point")+B("csMode_('idle')","Cancel")+`</div>`;      /* v497 */
   else h+=`<div style="display:flex;gap:6px;margin-bottom:6px">`+(n?B("csMode_('cut')","✂ Cut",m==="cut")+B("csMode_('add')","＋ Add",m==="add")+B("csMode_('merge')","⊕ Merge",m==="merge")+B("csMode_('move')","✥ Corners",m==="move"):"")+B("csMode_('outline')","⬚ Outline",m==="outline")+`</div>`+      /* v466: two rows — six buttons did not fit a phone */
-     `<div style="display:flex;gap:6px">`+B("csUndo_()","↶ Undo")+B("csDone_()",_pw&&_pw.step==="cut"?"✓ Next: names ▸":_pw&&_pw.step==="edit"?"✓ Done ▸":"✓ Done",!!(_pw&&(_pw.step==="cut"||_pw.step==="edit")))+`</div>`+
-     (m==="idle"?`<div style="margin-top:6px;color:#a9c9b0;font-size:12px">Tap a piece to name it and set its class.</div>`:"")+
+     `<div style="display:flex;gap:6px">`+(n>1?B("csMode_('select')","☑ Select",m==="select"):"")+B("csUndo_()","↶ Undo")+B("csDone_()",_pw&&_pw.step==="cut"?"✓ Next: names ▸":_pw&&_pw.step==="edit"?"✓ Done ▸":"✓ Done",!!(_pw&&(_pw.step==="cut"||_pw.step==="edit")))+`</div>`+
+     ((m==="idle"||m==="select")?(()=>{ const S=csSelPieces_(); if(S.length) return `<div style="margin-top:6px;color:#bff6ff;font-size:12px">${S.length} selected: ${esc([...new Set(S.map(c=>c.name))].join(", "))}</div><div style="display:flex;gap:6px;margin-top:6px">`+B("csSelName_()","✎ Name them",true)+B("csSelClear_()","✕ Clear")+`</div>`;
+       return `<div style="margin-top:6px;color:#a9c9b0;font-size:12px">${m==="select"?"Tap pieces to select them, then ✎ Name them.":"Tap a piece to name it and set its class."+(n>1?" To give several one name: Shift+click them, or ☑ Select.":"")}</div>`; })():"")+
      ((m==="move"||m==="outline")?`<div style="margin-top:6px;color:#a9c9b0;font-size:12px;line-height:1.4">${m==="outline"?"<b style='color:#7cc4ff'>Outline corners</b> — drag a blue corner; the compartments follow. ○ adds a corner.":"<b style='color:#ff8a80'>Compartment corners</b> — drag a red corner; the compartments either side follow. ○ adds a corner."}</div>`+
        (_csEd.pick?`<div style="display:flex;gap:6px;margin-top:6px">${B("csPickRemove_()","🗑 Remove this corner",true)}${B("_csEd.pick=null;csRender_();csBar_()","Keep it")}</div>`:`<div style="color:#8fae95;font-size:11px;margin-top:3px">Tap a corner to remove it.</div>`):"");
   bar.innerHTML=h;
@@ -18884,8 +19162,42 @@ function csTap_(ll){
     if(!confirm("Join "+b.name+" into "+a.name+"? The joined piece keeps the name "+a.name+".")){ csRender_(); return true; }
     csMergeIds_(a.id,b.id); return true; }
   if(m==="move") return false;
-  if(pc){ csAttrOpen_(pc.id); return true; }
+  /* v550 — several pieces at once (Chris, 2026-12-10: "select individual compartments just by clicking them … pressing the shift
+     key … select multiple compartments … I have 4 polygons that I want to rename with the same number"): Shift+click on a
+     computer, or ☑ Select on a phone, adds a piece to the selection or takes it out; ✎ Name them gives them all one name. */
+  if(pc && (m==="select" || _csShift)){ const sel=_csEd.sel=_csEd.sel||[], i=sel.indexOf(pc.id);
+    if(i<0) sel.push(pc.id); else sel.splice(i,1);
+    csRender_(); csBar_(); return true; }
+  if(pc){ if(_csEd.sel&&_csEd.sel.length){ _csEd.sel=[]; csRender_(); csBar_(); } csAttrOpen_(pc.id); return true; }
   return false;
+}
+let _csShift=false;      // v550: Shift held — a click on a piece adds it to the selection
+try{ window.addEventListener("keydown",e=>{ if(e.key==="Shift") _csShift=true; }); window.addEventListener("keyup",e=>{ if(e.key==="Shift") _csShift=false; }); window.addEventListener("blur",()=>{ _csShift=false; }); }catch(e){}
+function csSelPieces_(){ if(!_csEd) return []; const S=PROPS.shapes||{}; _csEd.sel=(_csEd.sel||[]).filter(id=>S[id]&&propK_(S[id].tract)===propK_(_csEd.tract)); return _csEd.sel.map(id=>S[id]); }
+function csSelClear_(){ if(!_csEd) return; _csEd.sel=[]; csRender_(); csBar_(); }
+function csSelName_(){
+  const L0=csSelPieces_(); if(!L0.length){ toast("Select the pieces first — Shift+click them, or ☑ Select and tap them",true); return; }
+  const names=[...new Set(L0.map(c=>c.name))], ha=L0.reduce((a,c)=>a+cgPieceHa_(c.rings),0);
+  const opts=`<option value="__keep__" selected>— keep as it is —</option>`+MFTIP_CLASSES.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join("");
+  showDataSheet_("Name "+L0.length+" piece"+(L0.length===1?"":"s"), `<div style="font-size:12px;color:#a9c9b0;margin-bottom:8px">${L0.length} piece${L0.length===1?"":"s"} · ${ha.toFixed(2)} ha · now named ${esc(names.join(", "))}</div>`+
+    `<label style="display:block;margin-bottom:8px"><span style="display:block;font-size:12px;color:#a9c9b0">New name for all of them</span><input id="csSelNm" type="text" autocomplete="off" value="${esc(names.length===1?names[0]:"")}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label>`+
+    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">MFTIP class</span><select id="csSelCls" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${opts}</select></label>`+
+    `<div style="font-size:11px;color:#8fae95;margin-bottom:10px">Pieces with the same name count as one compartment. The plots inside them take the new name — on this phone and, once it is sent, on the Sheet for every crew member.</div>`+
+    `<div style="display:flex;gap:8px"><button type="button" class="btn submit" style="flex:1" onclick="csSelNameSave_()">Save</button><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_()">Cancel</button></div>`);
+  setTimeout(()=>{ try{ const i=$("csSelNm"); i.focus(); i.select(); }catch(e){} },60);
+}
+function csSelNameSave_(){
+  const L0=csSelPieces_(); if(!L0.length){ closeDataSheet_(); return; }
+  const t=_csEd.tract, nm=String(($("csSelNm")||{}).value||"").trim().slice(0,60), clsSel=String(($("csSelCls")||{}).value||"__keep__");
+  if(!nm){ toast("Type the name to give them",true); return; }
+  const ids={}; L0.forEach(c=>ids[c.id]=1); const olds=[...new Set(L0.map(c=>c.name))];
+  csCommit_(t, csOf_(t).map(x=>ids[x.id]?Object.assign({},x,{name:nm}):x), "named "+L0.length+" pieces "+nm);
+  try{ olds.forEach(old=>{ if(propK_(old)===propK_(nm)) return; const of=cfGet_(t,old); if(of&&!cfGet_(t,nm)) cfSet_(t,nm,of.fields,of.source);      // their layer fields keep up with the name (as v443)
+      if(of&&!csOf_(t).some(x=>propK_(x.name)===propK_(old))) cfSet_(t,old,null); }); propPersist_(); }catch(e){}
+  const newRec=propComp_(t,nm)||{}; let want=clsSel!=="__keep__"?clsSel:(newRec.cls||(olds.map(o=>(propComp_(t,o)||{}).cls).find(Boolean))||"");
+  if(String(want)!==String(newRec.cls||"")) propSaveLocal_({tract:t},[{name:nm, cls:want}]);
+  _csEd.sel=[]; if(_csEd.mode==="select") _csEd.mode="idle"; closeDataSheet_(); csRender_(); csBar_();
+  toast(L0.length+" piece"+(L0.length===1?"":"s")+" named "+nm+(L0.length>1?" — they count as one compartment":""));
 }
 /* v497 — a piece where there is none yet (Chris, 2026-11-24: an area north of C-2 on 1600 Bethesda SDRD was in no piece,
    so ✂ Cut had nothing to cut and Apply cut only said so). ＋ Add: tap corners around it; whatever overlaps existing pieces
@@ -19031,8 +19343,8 @@ function cfSet_(t,n,fields,source){ const k=propK_(t), nk=propK_(n); if(!k||!nk)
    of the file — pre-filled by name, by the usual abbreviations, and remembered for that file layout — and asks which file
    field names the compartments (or numbers them 1, 2, 3 … when the file has no usable names). Only the matched fields go
    to the Sheet, under the Sheet's names; the rest of the file stays on this phone. Chris's own layout is matched silently. */
-const CF_STD_=["HA","FORETYPE","CERTCATE","AVERDBH","AGE","AGECLASS","HT","OVERDENS","OVERSTEM","AGSPCNT","BASAAREA","BASATOTA","STOCKING","BASAPLI","BAPOLES","BASMALL","BAMEDIUM","BALARGE","BAXLARGE","VTOTPETHA","VTOTPET","VHAPLONKHA","VPLONTOT","DENSAPLI","DENPOLES","DENSMALL","DENMEDIU","DENLARGE","DENXLARG","TOTSAPLI","TOTPOLES","TOTSMALL","TOTMEDIU","TOTLARGE","TOTXLARG","DENSADVA","TOTADV","DENSEARL","TOTEARL","DENSSHRU","SNAGDBH","DENSSNAG","CAVDBH","DENSCAV","CWDDBH","DENSCWD","PCTHERB","PCTMOSS","PCTGRASS","CANOPYCL","NUMPLOTS","SPECCOMP","SAPLCOMP","COMPADVA","COMPEARL","COMPSHRU","GRNDSPEC","INVASPEC","HARVEST","RENEWAL","TENDING","HISTORY","COMMENT","SAROSPP","INVEDATE","PLANTSTAGE","LEGATYPE","RPD","STICNEST"];
-const CF_LABEL_={HA:"Area (ha)",FORETYPE:"Forest type",CERTCATE:"Certification category",AVERDBH:"Average / QMD DBH (cm)",AGE:"Age",AGECLASS:"Age class",HT:"Height (m)",OVERDENS:"Overstorey density (stems/ha)",OVERSTEM:"Overstorey stems",AGSPCNT:"% AGS",BASAAREA:"Basal area (m²/ha)",BASATOTA:"Basal area total (m²)",STOCKING:"Stocking",CANOPYCL:"Canopy closure",NUMPLOTS:"Number of plots",SPECCOMP:"Species composition",SAPLCOMP:"Sapling composition",COMPADVA:"Advance regeneration composition",COMPEARL:"Early regeneration composition",COMPSHRU:"Shrub composition",GRNDSPEC:"Ground species",INVASPEC:"Invasive species",HARVEST:"Harvest",RENEWAL:"Renewal",TENDING:"Tending",HISTORY:"History",COMMENT:"Comment",SAROSPP:"Species at risk",INVEDATE:"Inventory date",PLANTSTAGE:"Plantation stage",LEGATYPE:"Legacy type",VTOTPETHA:"Volume (m³/ha)",VTOTPET:"Volume total (m³)",VHAPLONKHA:"Plonski volume (m³/ha)",VPLONTOT:"Plonski volume total (m³)"};
+const CF_STD_=["HA","FORETYPE","CERTCATE","AVERDBH","AGE","AGECLASS","HT","OVERDENS","OVERSTEM","AGSPCNT","BASAAREA","BASATOTA","STOCKING","BASAPLI","BAPOLES","BASMALL","BAMEDIUM","BALARGE","BAXLARGE","VTOTPETHA","VTOTPET","VHAPLONKHA","VPLONTOT","DENSAPLI","DENPOLES","DENSMALL","DENMEDIU","DENLARGE","DENXLARG","TOTSAPLI","TOTPOLES","TOTSMALL","TOTMEDIU","TOTLARGE","TOTXLARG","DENSADVA","TOTADV","DENSEARL","TOTEARL","DENSSHRU","SNAGDBH","DENSSNAG","CAVDBH","DENSCAV","CWDDBH","DENSCWD","PCTHERB","PCTMOSS","PCTGRASS","CANOPYCL","NUMPLOTS","SPECCOMP","SAPLCOMP","COMPADVA","COMPEARL","COMPSHRU","GRNDSPEC","INVASPEC","HARVEST","RENEWAL","TENDING","HISTORY","COMMENT","SAROSPP","INVEDATE","PLANTSTAGE","LEGATYPE","RPD","STICNEST","YEAREST","LANDCLASS","ELC","SOILS","PHYSIO","LANDFORM"];
+const CF_LABEL_={YEAREST:"Year established",LANDCLASS:"Land class",ELC:"ELC vegetation type",SOILS:"Soil",PHYSIO:"Physiographic region",LANDFORM:"Physiographic landform",HA:"Area (ha)",FORETYPE:"Forest type",CERTCATE:"Certification category",AVERDBH:"Average / QMD DBH (cm)",AGE:"Age",AGECLASS:"Age class",HT:"Height (m)",OVERDENS:"Overstorey density (stems/ha)",OVERSTEM:"Overstorey stems",AGSPCNT:"% AGS",BASAAREA:"Basal area (m²/ha)",BASATOTA:"Basal area total (m²)",STOCKING:"Stocking",CANOPYCL:"Canopy closure",NUMPLOTS:"Number of plots",SPECCOMP:"Species composition",SAPLCOMP:"Sapling composition",COMPADVA:"Advance regeneration composition",COMPEARL:"Early regeneration composition",COMPSHRU:"Shrub composition",GRNDSPEC:"Ground species",INVASPEC:"Invasive species",HARVEST:"Harvest",RENEWAL:"Renewal",TENDING:"Tending",HISTORY:"History",COMMENT:"Comment",SAROSPP:"Species at risk",INVEDATE:"Inventory date",PLANTSTAGE:"Plantation stage",LEGATYPE:"Legacy type",VTOTPETHA:"Volume (m³/ha)",VTOTPET:"Volume total (m³)",VHAPLONKHA:"Plonski volume (m³/ha)",VPLONTOT:"Plonski volume total (m³)"};
 const CF_TOP_=["HA","AGE","FORETYPE","SPECCOMP","HT","STOCKING","CANOPYCL","AVERDBH","BASAAREA","OVERDENS","AGSPCNT","CERTCATE"];
 /* other names files use for the Sheet's fields (upper case; the first that is in the file wins) */
 const CF_SYN_={HA:["HECTARES","HECTARE","AREA_HA","HA_","CALC_HA","GIS_HA"],AGE:["AVGOFAGE","STANDAGE","STAND_AGE","AGE_"],HT:["AVGOFHEIGH","HEIGHT","AVGHT","HT_"],
@@ -19164,6 +19476,7 @@ function csFeature_(pc){ const rec=propComp_(pc.tract,pc.name)||{}, same=csOf_(p
   const props={STAND:pc.name, "MFTIP class":rec.cls||"— not set —", Property:pc.tract, Area:ha.toFixed(2)+" ha · "+(ha*HA_AC).toFixed(2)+" ac"+(same.length>1?" ("+same.length+" parts)":"")};
   try{ const A=propAdjFor_(pc.tract,pc.name); if(A) props["Adjusted area"]=A.txt; }catch(e){}      /* v508 */
   try{ const cf=cfGet_(pc.tract,pc.name); if(cf&&cf.fields) cfShown_().forEach(k=>{ const v=cf.fields[k]; if(v==null||String(v).trim()===""||props[k]!==undefined) return; props[k]=cfFmt_(v); }); }catch(e){}      // v443: the layer's fields chosen for the popup
+  try{ const cf=cfGet_(pc.tract,pc.name), ye=cf&&cf.fields?yrEstCf_(cf.fields):""; if(ye) props["Year established"]=ye; if(ye&&props.AGE!==undefined) props.AGE=cfFmt_(ageNowTxt_(cf.fields)); }catch(e){}      /* v550 */
   return {type:"Feature", __piece:pc.id, properties:props,
     geometry:{type:"Polygon", coordinates:pc.rings.map(r=>r.map(q=>[q[1],q[0]]).concat([[r[0][1],r[0][0]]]))}}; }
 function bpStandName_(f){ const p=(f&&f.properties)||{}; if(f&&f.__piece) return String(p.STAND||"").trim(); if(!standField) return ""; return String(p[standField]==null?"":p[standField]).trim(); }
@@ -19173,13 +19486,18 @@ function csAttrOpen_(id){
   const opts=MFTIP_CLASSES.map(o=>`<option value="${esc(o[0])}"${String(rec.cls||"")===o[0]?" selected":""}>${esc(o[1])}</option>`).join("");
   showDataSheet_("Compartment", `<div style="font-size:12px;color:#a9c9b0;margin-bottom:8px">${ha.toFixed(2)} ha · ${(ha*HA_AC).toFixed(2)} ac on the map${parts>1?` · one of ${parts} pieces named ${esc(c.name)} (they count as one compartment)`:""}${(()=>{ const A=propAdjFor_(c.tract,c.name); return A?`<br><span style="color:#e8c35a">Adjusted: ${esc(A.txt)}</span>`:""; })()}</div>`+
     `<label style="display:block;margin-bottom:8px"><span style="display:block;font-size:12px;color:#a9c9b0">Name</span><input id="csName" type="text" value="${esc(c.name)}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label>`+
-    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Age (years) — one age, or a range for a stand of several ages, e.g. 35-100</span><input id="csAge" type="text" autocomplete="off" placeholder="e.g. 45 or 35-100" value="${esc(String(((cfGet_(c.tract,c.name)||{}).fields||{}).AGE||"").replace(/^0$/,""))}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label><label style="display:flex;gap:8px;align-items:flex-start;margin:-4px 0 10px;font-size:13px;color:#cfe3d2"><input id="csAgeOvr" type="checkbox" style="width:20px;height:20px;flex:none;margin-top:1px"${/^(1|true|yes|y)$/i.test(String(((cfGet_(c.tract,c.name)||{}).fields||{}).AGEOVR||""))?" checked":""}><span>Use this age instead of the ages recorded on the plots<br><span style="color:#a9c9b0;font-size:12px">Unticked, it is used only where no plot has an age.</span></span></label>`+
+    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Age (years) — one age, or a range for a stand of several ages, e.g. 35-100</span><input id="csAge" type="text" autocomplete="off" placeholder="e.g. 45 or 35-100" oninput="(function(i){ var o=document.getElementById('csYrEst'); if(o) o.value=yearEst_(i.value); })(this)" value="${esc(ageNowTxt_(((cfGet_(c.tract,c.name)||{}).fields||{})).replace(/^0$/,""))}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label><label style="display:flex;gap:8px;align-items:flex-start;margin:-4px 0 10px;font-size:13px;color:#cfe3d2"><input id="csAgeOvr" type="checkbox" style="width:20px;height:20px;flex:none;margin-top:1px"${/^(1|true|yes|y)$/i.test(String(((cfGet_(c.tract,c.name)||{}).fields||{}).AGEOVR||""))?" checked":""}><span>Use this age instead of the ages recorded on the plots<br><span style="color:#a9c9b0;font-size:12px">Unticked, it is used only where no plot has an age.</span></span></label>`+
+    `<label style="display:block;margin:-4px 0 10px"><span style="display:block;font-size:12px;color:#a9c9b0">Year established — or type it here and the age is worked out (${new Date().getFullYear()} − the year); the age then moves on each year by itself</span><input id="csYrEst" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 1961 or 1926-1991" value="${esc(yrEstCf_(((cfGet_(c.tract,c.name)||{}).fields||{})))}" oninput="(function(i){ var a=document.getElementById('csAge'), v=ageFromYrEst_(i.value); if(a&&v) a.value=v; })(this)" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label>`+
+    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Land class — left blank, it is worked out (Natural forest, or Plantation for a plantation forest type)</span><select id="csLand" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="">— worked out —</option>${GX_LANDCLASSES_.map(x=>`<option${String(((cfGet_(c.tract,c.name)||{}).fields||{}).LANDCLASS||"")===x?" selected":""}>${esc(x)}</option>`).join("")}</select></label>`+
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">MFTIP class</span><select id="csCls" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${opts}</select></label>`+
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Property (tract)</span><select id="csTract" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${(l=>l.some(t=>propK_(t)===propK_(c.tract))||!c.tract?l:[c.tract].concat(l))(propTracts_()).map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(c.tract)?" selected":""}>${esc(t)}</option>`).join("")}<option value="__new__">New property…</option></select></label>`+
+    `<div id="csGeo" style="font-size:12px;color:#cfe3d2;margin-bottom:10px;line-height:1.45">${(f0=>f0.SOILS||f0.PHYSIO?"Soil: <b>"+esc(f0.SOILS||"—")+"</b><br>Physiography: <b>"+esc([f0.PHYSIO,f0.LANDFORM].filter(Boolean).join(" · ")||"—")+"</b>":"Soil and physiography: looking up…")(((cfGet_(c.tract,c.name)||{}).fields||{}))}</div>`+
     `<div style="font-size:11px;color:#8fae95;margin-bottom:10px">Give two pieces the same name to count them as one compartment. Choose another property to move this piece to it.</div>`+
     `<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" class="btn submit" style="flex:1" onclick="csAttrSave_('${esc(id)}')">Save</button><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_()">Cancel</button></div>`+
     (_csEd?"":`<div style="display:flex;gap:8px"><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_();csEdit_('${esc(c.tract)}');csMode_('cut')">✂ Cut it</button><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_();csEdit_('${esc(c.tract)}');csMode_('merge')">⊕ Join</button><button type="button" class="btn ghost" style="flex:1;border-color:#7a3a3a;color:#e9c9c9" onclick="csRemove_('${esc(id)}')">🗑 Remove</button></div>`));
+  csAttrOpenGeo_(id);      // v551
 }
+function csAttrOpenGeo_(id){ try{ const c=(PROPS.shapes||{})[id], f0=((cfGet_(c.tract,c.name)||{}).fields||{}); if(!f0.SOILS&&!f0.PHYSIO) csGeoFill_(id); }catch(e){} }
 function csAttrSave_(id){ const n=$("csName"), k=$("csCls"), tsel=$("csTract"); const c=(PROPS.shapes||{})[id]; if(!c) return;
   let to=tsel?String(tsel.value||""):""; if(to==="__new__"){ to=prompt("Name of the new property:",""); if(to===null) return; to=String(to).trim(); if(!to) return; }
   /* v541 (Chris: "add an age that can be edited on the compartment if it is created in the app" — "e.g. 35-100 … for W-1"):
@@ -19188,11 +19506,16 @@ function csAttrSave_(id){ const n=$("csName"), k=$("csCls"), tsel=$("csTract"); 
   if(agV!=null && agV!=="" && !/^\d{1,3}(-\d{1,3})?$/.test(agV)){ toast("Age: a number of years, or a range such as 35-100",true); return; }
   if(agV && /-/.test(agV)){ const [a,b]=agV.split("-").map(Number); if(!(b>a)){ toast("Age range: the first number should be the younger, e.g. 35-100",true); return; } }
   if(csSetAttr_(id, n?n.value:"", k?k.value:null)){
-    if(agV!=null){ const nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}); const was=String(f.AGE||"")+"|"+String(f.AGEOVR||"");
-      if(agV) f.AGE=agV; else delete f.AGE;
+    if(agV!=null){ const nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}); const was=String(f.AGE||"")+"|"+String(f.AGEOVR||"")+"|"+String(f.AGEYR||"");
+      const sameAge=agV&&agV===ageNowTxt_(f);      /* v550: an age left as shown keeps the year it was true for */
+      if(agV){ if(!sameAge){ f.AGE=agV; f.AGEYR=String(new Date().getFullYear()); if(f.YEAREST!=null){ const ye=yearEst_(agV); if(/^\d{4}$/.test(ye)) f.YEAREST=ye; } } } else { delete f.AGE; delete f.AGEYR; }
       /* v542: "use this age instead of the ages recorded on the plots" — only meaningful with an age */
       const ov=$("csAgeOvr"); if(ov && ov.checked && agV) f.AGEOVR="1"; else delete f.AGEOVR;
-      if(String(f.AGE||"")+"|"+String(f.AGEOVR||"")!==was){ cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } }
+      if(String(f.AGE||"")+"|"+String(f.AGEOVR||"")+"|"+String(f.AGEYR||"")!==was){ cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } }
+    if(_csGeo&&_csGeo.id===id){ const o=_csGeo.o||{}, nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}); let ch=false;      /* v551: its soil and physiography kept with it */
+      ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(o[k]&&!f[k]){ f[k]=o[k]; ch=true; } }); if(ch){ cfSet_(c.tract, nm, f, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } _csGeo=null; }
+    { const ld=$("csLand"); if(ld){ const nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}), v2=String(ld.value||"");      /* v551: the land class */
+        if(String(f.LANDCLASS||"")!==v2){ if(v2) f.LANDCLASS=v2; else delete f.LANDCLASS; cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } } }
     if(to && propK_(to)!==propK_(c.tract)){ const pc=(PROPS.shapes||{})[id]; try{ taApply_([{src:"piece",pc,name:pc.name,tract:pc.tract}], to); toast(pc.name+" is now a compartment of "+to); }catch(e){ toast("Could not move it: "+String(e&&e.message||e).slice(0,80),true); } }
     closeDataSheet_(); csRender_(); } }
 /* v419 — a piece removed from the layer (a mistaken draw, say); its neighbours are not changed, so the outline keeps a gap there. */
@@ -19766,9 +20089,9 @@ function csRender_(){
       items.push({k:(c.id||"")+"|"+ctr.join(",")+"|"+up+"|"+h, make:()=>L.marker(ctr,{interactive:false,keyboard:false,pane:lblLowPane_(),icon:L.divIcon({className:"",iconSize:[120,20],iconAnchor:[60,10+up],html:h})})}); });
     lblSync_(csLayer, items); try{ if(typeof lioLabels_==="function") lioLabels_(); }catch(e){} return; }
   csLayer.clearLayers(); _csSig=null;
-  pcs.forEach(c=>{ const ct=c.tract||t, cls=(propComp_(ct,c.name)||{}).cls||"", pick=_csEd&&_csEd.pick===c.id;
+  pcs.forEach(c=>{ const ct=c.tract||t, cls=(propComp_(ct,c.name)||{}).cls||"", pick=_csEd&&_csEd.pick===c.id, chosen=!!(_csEd&&_csEd.sel&&_csEd.sel.indexOf(c.id)>=0);
     /* v422: outside the editor a piece looks like a file's compartment (green, the map style) — choosing a property no longer recolours it (Chris, 2026-10-14) */
-    L.polygon(c.rings,_csEd?{color:pick?"#ff3b30":"#fff", weight:pick?4:2, fillColor:CS_FILL[cls]||"#ffd24a", fillOpacity:.35, interactive:false}
+    L.polygon(c.rings,_csEd?{color:pick?"#ff3b30":chosen?"#00e5ff":"#fff", weight:(pick||chosen)?4:2, fillColor:chosen?"#00e5ff":(CS_FILL[cls]||"#ffd24a"), fillOpacity:chosen?.5:.35, interactive:false}
       :{color:MAP_STYLE.compColor, weight:MAP_STYLE.compWidth, fillColor:MAP_STYLE.compFill, fillOpacity:(typeof MAP_ALPHA!=="undefined"?MAP_ALPHA.fill:10)/100, smoothFactor:2, interactive:false}).addTo(csLayer);
     const ctr=c.rings[0].reduce((a,p)=>[a[0]+p[0]/c.rings[0].length,a[1]+p[1]/c.rings[0].length],[0,0]);
     if(!_csEd){ try{ if(vb&&vb.contains&&!vb.contains(ctr)) return; }catch(e){} if(++nLbl>400) return; }      // v436: names in view only
