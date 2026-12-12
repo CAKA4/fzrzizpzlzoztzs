@@ -401,17 +401,33 @@ try{ (function(){
   .qt-row button{ width:26px; height:26px; border-radius:6px; border:1px solid var(--line2,#33623a); background:#16271a; color:#e8f0e6; font-size:16px; cursor:pointer; }
   /* more menu */
   .more-list{ display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
-  .more-list button{ text-align:left; padding:13px 14px; border-radius:9px; border:1px solid var(--line2,#33623a); background:#16271a; color:#e8f0e6; font:inherit; font-size:14px; cursor:pointer; }
+  .more-list button{ text-align:left; padding:13px 14px; border-radius:9px; border:1px solid var(--line2,#33623a); background:#16271a; color:#e8f0e6; font:inherit; font-size:16px; cursor:pointer; }      /* v560: 14 → 16 px, easier for older eyes */
   .mgroup{ border:1px solid #24402a; border-radius:10px; overflow:hidden; background:#0f1e0d; transition:border-color .15s, box-shadow .15s; }
   .mgroup[open]{ border-color:#e8b84b; box-shadow:0 0 0 1px rgba(232,184,75,.35); background:#141f10; }
-  .mgroup>summary{ list-style:none; cursor:pointer; padding:12px 14px; font:700 13px system-ui; color:#8fe6a0; background:#12251a; display:flex; align-items:center; justify-content:space-between; }
+  .mgroup>summary{ list-style:none; cursor:pointer; padding:14px 14px; font:700 16px system-ui; color:#8fe6a0; background:#12251a; display:flex; align-items:center; justify-content:space-between; }
   .mgroup[open]>summary{ color:#f0c860; background:#1c2c12; border-bottom:1px solid #3a4a1e; }
   .mgroup>summary::-webkit-details-marker{ display:none; }
   .mgroup>summary::after{ content:"▸"; color:#6f9a78; transition:transform .15s; }
   .mgroup[open]>summary::after{ transform:rotate(90deg); color:#f0c860; }
   .mgroup>button{ display:block; width:100%; margin:6px; margin-bottom:0; width:calc(100% - 12px); }
   .mgroup .ls-muted{ color:#8fae95; }
-  .mgroup>button .msub{ display:block; font-size:11px; font-weight:400; opacity:.72; margin-top:2px; line-height:1.35; }      /* v489: the detail under each menu item */
+  .mgroup>button .msub{ display:block; font-size:13px; font-weight:400; opacity:.82; margin-top:2px; line-height:1.35; }      /* v489: the detail under each menu item */
+  /* v560: the simple menu — office and specialist items (data-adv) only after "Show all tools"; larger notes; the intro line */
+  .more-list .mnote{ font-size:13px; line-height:1.45; padding:6px 6px 4px; }
+  .more-list .menu-intro{ font-size:15px; line-height:1.4; color:#cfe6d4; padding:0 2px 2px; }
+  #moreMenu:not(.menu-full) [data-adv]{ display:none !important; }
+  body:not(.menu-full) #layersMenu [data-adv]{ display:none !important; }
+  body.menu-full #layersMenu [data-simple]{ display:none !important; }
+  /* v560: ◫ Layers in larger type — tabs 12 → 14 px, headings 12 px letter-spaced mono → 15 px, buttons 13 → 15 px, the small notes and
+     section heads up to 13 / 11 px (the inline 10–11 px notes too, as sunlight mode does) */
+  #layersMenu .ltabs button{ font-size:14px; }
+  #layersMenu .lgroup>summary{ font-family:system-ui,-apple-system,sans-serif; letter-spacing:0; font-size:15px; }
+  #layersMenu .lgroup-body>button{ font-size:15px; }
+  #layersMenu .layer-hd{ font-size:11px; }
+  #layersMenu .ls-muted{ font-size:13px; }
+  #layersMenu [style*="font-size:10px"], #layersMenu [style*="font-size:11px"], #layersMenu [style*="font-size:12px"]{ font-size:13px !important; }
+  .more-list button.menu-more{ background:transparent; border-style:dashed; color:#cfe6d4; text-align:center; }
+  .more-list button.menu-more .msub{ display:block; font-size:13px; opacity:.8; margin-top:3px; line-height:1.35; }
   .mgroup>button:last-child{ margin-bottom:6px; }
   /* summary */
   .summary-body{ font-size:13px; color:#dfeede; line-height:1.55; }
@@ -916,8 +932,8 @@ try{ (function(){
         <div class="layer-hd" style="margin:12px 2px 4px">Shared with the crew</div>
         <button type="button" onclick="closeLayersMenu();openDriveLayers()">☁ From Drive — plots, map files &amp; PDF maps the crew shared</button>
         <button type="button" id="pdfReloadBtn" onclick="closeLayersMenu();pdfReload_()" style="display:none">🗺 Reload the PDF map from Drive</button>
-        <button type="button" onclick="closeLayersMenu();restoreFromSheet()">☁ Restore every plot from the Sheet (all properties)</button>
-        <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px">The plots of the property shown come in by themselves when there is signal, every 15 min.</div>
+        <!-- v560: "Restore every plot from the Sheet" moved to ☰ Menu → 💾 Back up & restore, beside the other ways to get plots back -->
+        <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px">The plots of the property shown come in by themselves when there is signal, every 15 min. To get every property's plots back, or to restore a backup: ☰ Menu → 💾 Back up &amp; restore.</div>
       </div>
     </details>
 
@@ -977,13 +993,14 @@ try{ (function(){
         <div class="map-field"><label>Property shown on the map (picking one zooms to it)</label><select id="propActiveSel" onchange="propPickActive_(this.value)"></select></div>
         <div id="mmMenuBox"></div>
         <!-- v470: the property-name and town-name switches are in the Layers tab → On the map -->
-        <button type="button" onclick="closeLayersMenu();propZoomTo_()">🔍 Zoom to this property</button>
-        <button type="button" onclick="closeLayersMenu();mapOnlyClear_()">👁 Show all properties (after a Find showed only one)</button>
-        <button type="button" onclick="closeLayersMenu();toast('Fetching every property…');propSync_(function(ok,why){ toast(ok?'Every property is up to date on this phone':propSyncWhyMsg_(why),!ok); },{all:true})">⟳ Sync all properties (normally only the chosen one is fetched)</button>
+        <!-- v560: the everyday two first; the office ones only after ☰ Menu → Show all tools (data-adv) -->
         <button type="button" onclick="closeLayersMenu();openPropSheet_()">🏠 Property details — owner, roll number, compartment areas (MFTIP)</button>
-        <button type="button" onclick="closeLayersMenu();cfFromLoaded_()">📋 Save the loaded compartment file's fields (species, age…) to the Sheet</button>
-        <button type="button" onclick="closeLayersMenu();cfChooseOpen_()">⚙ Fields shown in the compartment popup</button>
-        <button type="button" onclick="closeLayersMenu();cltipOpen_()">🗺 Property outline from the CLTIP viewer…</button>
+        <button type="button" onclick="closeLayersMenu();propZoomTo_()">🔍 Zoom to this property</button>
+        <button type="button" data-adv="1" onclick="closeLayersMenu();mapOnlyClear_()">👁 Show all properties (after a Find showed only one)</button>
+        <button type="button" data-adv="1" onclick="closeLayersMenu();toast('Fetching every property…');propSync_(function(ok,why){ toast(ok?'Every property is up to date on this phone':propSyncWhyMsg_(why),!ok); },{all:true})">⟳ Sync all properties (normally only the chosen one is fetched)</button>
+        <button type="button" data-adv="1" onclick="closeLayersMenu();cfFromLoaded_()">📋 Save the loaded compartment file's fields (species, age…) to the Sheet</button>
+        <button type="button" data-adv="1" onclick="closeLayersMenu();cfChooseOpen_()">⚙ Fields shown in the compartment popup</button>
+        <button type="button" data-adv="1" onclick="closeLayersMenu();cltipOpen_()">🗺 Property outline from the CLTIP viewer…</button>
         <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px">The provincial layers (lots, roads, water, wetlands, contours, buildings) are under Layers → 🗺 Provincial layers.</div>
       </div>
     </details>
@@ -994,7 +1011,7 @@ try{ (function(){
       <div class="lgroup-body">
         <button type="button" id="crewBtn" onclick="closeLayersMenu();fetchCrew(false)">👥 Crew plots — tap to refresh</button>
         <div id="plotLabelRow" style="display:none;padding:0 0 2px">
-          <label style="font-size:12px;color:#cfe6d4;display:block;margin:0 2px 3px">Label plots by</label>
+          <label style="font-size:12px;color:#cfe6d4;display:block;margin:0 2px 3px">Label the crew's plots by</label>
           <select id="plotLabelSel" onchange="setPlotLabel(this.value)">
             <option value="none">None (dots only)</option>
             <option value="ft">Forest type</option>
@@ -1007,25 +1024,24 @@ try{ (function(){
             <option value="stems">Stems/ha</option>
           </select>
         </div>
-        <button type="button" id="crewRouteBtn" onclick="closeLayersMenu();toggleCrewRoutes()">🧭 Show crew routes (from Sheet)</button>
+        <button type="button" id="crewRouteBtn" data-adv="1" onclick="closeLayersMenu();toggleCrewRoutes()">🧭 Show crew routes (from Sheet)</button>
 
       </div>
     </details>
 
     </div>
     <div class="ltab" id="ltab_files2" data-pane="files">
-    <details class="lgroup"><summary>〰 Track, route &amp; area exports</summary>
+    <!-- v560: six format buttons → three, each asking Shapefile or GeoJSON (fmtAsk_); "Hide track log" went — it is the 〰 Track log
+         switch in the Layers tab. The whole-property zip and the area sync are office tools (data-adv). -->
+    <details class="lgroup"><summary>〰 Save your track, route or area as a file</summary>
       <div class="lgroup-body">
-        <button type="button" id="trackShowBtn" onclick="closeLayersMenu();toggleTrackShown()">〰 Hide track log</button>
-        <button type="button" onclick="closeLayersMenu();exportTrack()">⤓ Export track log (GeoJSON)</button>
-        <button type="button" onclick="closeLayersMenu();exportTrackShp()">⤓ Export track log (Shapefile · UTM 17N)</button>
-        <button type="button" onclick="closeLayersMenu();exportRoute()">⤓ Export cruise route (GeoJSON)</button>
-        <button type="button" onclick="closeLayersMenu();exportRouteShp()">⤓ Export cruise route (Shapefile · UTM 17N)</button>
-        <button type="button" onclick="closeLayersMenu();exportPoly()">⤓ Export area polygon (GeoJSON)</button>
-        <button type="button" onclick="closeLayersMenu();exportPolyShp()">⤓ Export area polygon (Shapefile · UTM 17N)</button>
-        <button type="button" onclick="closeLayersMenu();exOpen_()">⤓ Export all layers of the properties (one zip)</button>
-        <button type="button" onclick="closeLayersMenu();syncPolys()">↻ Sync areas to Sheet &amp; recalc plots</button>
-        <button type="button" onclick="closeLayersMenu();clearTrack()">✕ Clear track log</button>
+        <button type="button" onclick="closeLayersMenu();fmtAsk_('track')">⤓ The track you walked</button>
+        <button type="button" onclick="closeLayersMenu();fmtAsk_('route')">⤓ The cruise route you laid out</button>
+        <button type="button" onclick="closeLayersMenu();fmtAsk_('poly')">⤓ The area you drew</button>
+        <button type="button" data-adv="1" onclick="closeLayersMenu();exOpen_()">⤓ Export all layers of the properties (one zip)</button>
+        <button type="button" data-adv="1" onclick="closeLayersMenu();syncPolys()">↻ Sync areas to Sheet &amp; recalc plots</button>
+        <button type="button" onclick="closeLayersMenu();clearTrack()">✕ Clear the track you walked</button>
+        <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px">Show or hide the track with the 〰 Track log switch in the Layers tab.</div>
       </div>
     </details>
     </div>
@@ -1181,58 +1197,85 @@ try{ (function(){
   <div class="modal-card">
     <div class="modal-title" style="display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);padding:6px 0 12px;margin:0 0 8px;z-index:2">Menu <button type="button" onclick="closeMore()" style="background:#16271a;border:1px solid #33623a;border-radius:8px;color:#cdebcf;width:40px;height:40px;font-size:20px;line-height:1;cursor:pointer;flex:none" aria-label="Close">✕</button></div>
       <div class="more-list">      <!-- v489: the wrapper that styles the menu buttons had been lost; restored -->
-      <!-- v489 menu review (Chris, 2026-11-22: "a lot there — organize / rename to be more user friendly").
-           Grouped by what the person wants to do, most-used first; each button says what it does in plain words,
-           with a grey second line for the detail. The seven export buttons became two (geodatabase; shapefile or CSV,
-           which opens a chooser). Reports sit in their own group, away from the data exports: the summaries button
-           was once pressed by people after shapefiles (v347) and must keep saying summaries · Excel or PDF · by property. -->
-      <details class="mgroup" open><summary>📊 Results</summary>
-        <button type="button" onclick="closeMore();openSummary()">📊 Stand summary<span class="msub">Quick totals for each stand</span></button>
-        <button type="button" onclick="closeMore();openFullAnalysis('main')">📈 Full analysis<span class="msub">Every summary table</span></button>
-        <button type="button" onclick="closeMore();openDataTable()">▦ Plot data<span class="msub">Every field of every plot, in a table</span></button>
-        <button type="button" onclick="closeMore();openPlotFinder()">👥 Crew progress<span class="msub">Who did which plots, and when</span></button>
-        <button type="button" onclick="closeMore();openProgress_()">🗺 Inventory progress<span class="msub">Plots, compartments and area done for each property</span></button>
-        <button type="button" onclick="closeMore();openInventoryDesc()">📖 Inventory description<span class="msub">A written page for each property</span></button>
-        <button type="button" onclick="closeMore();openNoteGen()">✎ Write compartment summaries<span class="msub">Every compartment that doesn't have one yet</span></button>
+      <!-- v560 menu review (Chris, 2026-12-12: "I find it somewhat confusing, particularly in the menu, as some things seem to be
+           overlapping. This app needs to be user-friendly for a novice, particularly a person who is in their late 70s and does not
+           have very good computer skills."). Groups by what the person wants to do, in the order they'd want it: see the results,
+           reports for the client, printed maps, the data itself, back up & restore (every restore in one place), phone space,
+           settings & help. Items marked data-adv (office and specialist tools) are shown only after "Show all tools" — the choice is
+           kept on the phone (fi_menufull). A group whose items are all hidden is hidden. Nothing was taken out of the app. -->
+      <div class="menu-intro">What would you like to do? Tap a heading to open it.</div>
+
+      <details class="mgroup" id="mgResults"><summary>📊 See the results</summary>
+        <div class="ls-muted mnote">The results on screen. To print them or send them to someone, use 📗 Reports for the client.</div>
+        <button type="button" onclick="closeMore();openSummary()">📊 Results for each compartment<span class="msub">Trees, basal area and volume, compartment by compartment</span></button>
+        <button type="button" onclick="closeMore();openInventoryDesc()">📖 Written description of a property<span class="msub">A page in plain words for each property</span></button>
+        <button type="button" onclick="closeMore();openProgress_()">🗺 How much of the inventory is done<span class="msub">Plots, compartments and area done for each property</span></button>
+        <button type="button" onclick="closeMore();openFullAnalysis('main')">📈 Every summary table<span class="msub">All the analysis tables from the Sheet</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();openDataTable()">▦ Every plot, in a table<span class="msub">Every field of every plot</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();openPlotFinder()">👥 Who did which plots<span class="msub">Each crew member's plots, and when</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();openNoteGen()">✎ Write the compartment summaries<span class="msub">Writes a summary for every compartment that doesn't have one yet — they appear in the reports</span></button>
       </details>
 
-      <!-- v547 (Chris, 2026-12-09: "I'm a little confused about the different items … the first one and the third one seem similar, and how
-           is this different from the email me the summaries … I want to have the option to download or email the information for all
-           information. Please ensure all items are logical in order and properly titled to avoid any confusion by a novice user").
-           Two groups with one rule between them: REPORTS are the analysed results, to read or give the client; EXPORT DATA is the data
-           itself, for GIS or your records. Each item says what it is in its first words and what is in it on the grey line, and every
-           one asks "⬇ Download to this device" or "✉ Email it to me" before it starts. -->
-      <details class="mgroup" id="mgReports"><summary>📗 Reports &amp; printed maps</summary>
-        <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:4px 2px 6px">The analysed results — to read, print or send to the client. Each one can be downloaded or emailed to you.</div>
-        <button type="button" onclick="closeMore();csetOpen_()">💼 Saved client setups — make an export again<span class="msub">A client project's properties and its exports (Excel, PDF, geodatabase, client package, areas) kept under a name — add or leave out properties each time</span></button>
+      <details class="mgroup" id="mgReports"><summary>📗 Reports for the client</summary>
+        <div class="ls-muted mnote">The analysed results, as files to print or send to the client. Each one can be downloaded or emailed to you.</div>
         <button type="button" onclick="closeMore();openReportModal()">📊 Inventory report — Excel or PDF<span class="msub">Compartment and plot summaries, species, regeneration and more, for one property or all. You choose the worksheets.</span></button>
-        <button type="button" onclick="closeMore();cpOpen_()">📦 Client package — PDF<span class="msub">Pick any of: maps, a compartment inventory table, a plot table (you choose the columns) and a photo book of the plot photos</span></button>
+        <button type="button" onclick="closeMore();cpOpen_()">📦 Client package — PDF<span class="msub">One PDF with any of: maps, a compartment table, a plot table and a book of the plot photos</span></button>
         <button type="button" onclick="closeMore();openCompRpt()">📄 Compartment reports — PDF<span class="msub">A page of results for each compartment — one compartment, a property, or all</span></button>
-        <button type="button" onclick="closeMore();mmMenuShow_()">🖨 Make a map of a property — PDF or JPEG<span class="msub">Your title, the layers you choose, the scale and the page size</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();csetOpen_()">💼 Saved client setups — make an export again<span class="msub">A client project's properties and its exports kept under a name — one tap to make them again</span></button>
+      </details>
+
+      <details class="mgroup" id="mgMaps"><summary>🖨 Printed maps</summary>
+        <div class="ls-muted mnote">Maps to print or send, as PDF (or JPEG).</div>
+        <button type="button" onclick="closeMore();mmMenuSheet_()">🖨 Make a map of a property<span class="msub">Choose the property and the kind of map: your own map, or MFTIP Maps 4, 6 and 7 — one at a time or all in one PDF</span></button>
         <button type="button" onclick="closeMore();exportTractMapsPdf()">🗺 Quick maps of every property — PDF<span class="msub">One page per property, ready-made — no choices to make</span></button>
       </details>
 
       <details class="mgroup" id="mgExport"><summary>📤 Export data</summary>
-        <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:4px 2px 6px">The data itself, not summarised — for GIS programs or your records. Each one can be downloaded or emailed to you.</div>
+        <div class="ls-muted mnote">The data itself, not summarised — for GIS programs or your records. Each one can be downloaded or emailed to you.</div>
         <button type="button" onclick="closeMore();gxOpen_()">🗂 For ArcGIS Pro — geodatabase with photos<span class="msub">Every layer (plots, compartments with their results, boundary, roads, water…) and the plot photos, for one property or all</span></button>
         <button type="button" onclick="closeMore();openMap().then(()=>openMapExport())">📍 For other GIS programs — shapefile or CSV<span class="msub">Plots or compartments, with or without their results — you choose</span></button>
         <button type="button" onclick="closeMore();invOpen_()">📋 Raw plot data and photos — Excel and a zip<span class="msub">Every plot exactly as recorded (every field), and the photos in folders by property and compartment</span></button>
         <button type="button" onclick="closeMore();areaXlsxOpen_()">📐 Compartment areas only — Excel<span class="msub">The area of each compartment (m², ha, ac, adjusted ac) — works before any plots are done</span></button>
-        <button type="button" onclick="closeMore();openMapFiles()">📁 Your saved tracks, routes and areas<span class="msub">The files you saved from the map to Drive</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();openMapFiles()">📁 Your saved tracks, routes and areas<span class="msub">The files you saved from the map to Drive</span></button>
+      </details>
+
+      <details class="mgroup" id="mgBackup"><summary>💾 Back up &amp; restore</summary>
+        <div class="ls-muted mnote">Every way to keep a copy, or to get plots back, is here.</div>
+        <button type="button" onclick="closeMore();exportBackup()">⬆ Back up everything to a file<span class="msub">Plots, photos and layers on this phone, in one file you keep</span></button>
+        <button type="button" onclick="closeMore();document.getElementById('restoreInput').click()">⬇ Restore from a backup file<span class="msub">Puts back what a backup file holds</span></button>
+        <button type="button" onclick="closeMore();restoreFromSheet()">☁ Get every plot back from the Sheet<span class="msub">All properties — for a new or wiped phone</span></button>
+        <button type="button" onclick="closeMore();openDeletedPlots()">↩ Bring back deleted plots<span class="msub">Plots deleted by mistake are kept on the Sheet</span></button>
+      </details>
+
+      <details class="mgroup" id="mgSpace"><summary>📱 Phone space &amp; offline maps</summary>
+        <button type="button" onclick="closeMore();clearSyncedPanel_()">🧹 Free up space<span class="msub">Clear plots and photos already safe in the Sheet</span></button>
+        <button type="button" onclick="closeMore();tilesPanel_()">🛰 Offline imagery<span class="msub">Download an area for no-signal days, or clear it</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();storagePanel_()">🧮 What's using space on this phone</button>
+        <button type="button" data-adv="1" onclick="closeMore();bigStorePanel_()">📦 Saved for each property<span class="msub">Photos, layers and imagery kept on this phone</span></button>
+      </details>
+
+      <details class="mgroup" id="mgSettings"><summary>⚙️ Settings &amp; help</summary>
+        <button type="button" onclick="closeMore();mapToolHelp_()">❓ How to use the map<span class="msub">What each button on the map does, in plain words</span></button>
+        <button type="button" onclick="closeMore();openCruiser()">👤 Your name &amp; email<span class="msub">Set this first — it goes on every plot, and reports are emailed to it</span></button>
+        <button type="button" onclick="closeMore();accountPanel_()">🔐 Sign in or sign out</button>
+        <button type="button" id="sunBtn" onclick="sunToggle_()">☀ Sunlight mode<span class="msub">Black and white, bigger text — for bright days or easier reading</span></button>
+        <button type="button" onclick="closeMore();appStatus_()">ℹ️ App status<span class="msub">Version, storage and connection</span></button>
+        <button type="button" onclick="closeMore();reportPanel_()">✉ Report a problem to the administrator</button>
+        <button type="button" id="codesBtn" data-adv="1" onclick="codesToggle_()">🔤 Show the Sheet's column codes on the form<span class="msub">For the office (TRACT, STANDID …)</span></button>
+      </details>
+
+      <details class="mgroup" id="mgFix"><summary>🛠 Fix &amp; tidy plots</summary>
+        <div class="ls-muted mnote">Office tools that change plot records.</div>
+        <button type="button" data-adv="1" onclick="closeMore();autoAssignStands()">▧ Fill in stand, age &amp; property from the boundaries<span class="msub">For plots that are missing them</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();openTractAssign()">🏷 Set the property on chosen plots</button>
+        <button type="button" data-adv="1" onclick="closeMore();tidyComments_()">✨ Tidy dictated comments<span class="msub">Fixes mis-heard words and punctuation in the property's plot comments — the originals are kept on the Sheet</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();buildAllSummary()">🗂 Rebuild the Sheet's summary tabs<span class="msub">Takes a few minutes — best started from the Sheet itself</span></button>
       </details>
 
       <!-- v498: nursery valuation plots — kept apart from the forest plots (own records, own Sheet tabs) -->
       <details class="mgroup" id="mgNursery"><summary>🌱 Nursery plots</summary>
-        <button type="button" onclick="closeMore();nurModePick_()">🧭 What are you sampling?<span class="msub">Forest inventory plots or nursery stock — sets the map's plot button and the form it opens</span></button>
-        <button type="button" onclick="closeMore();nurOpen_()">🌱 Nursery valuation plots<span class="msub">Trees by species, size and grade in fixed-radius plots; per-ha figures by compartment</span></button>
-      </details>
-
-      <details class="mgroup"><summary>🛠 Fix plot details</summary>
-        <button type="button" onclick="closeMore();autoAssignStands()">▧ Fill in stand, age &amp; property from the boundaries<span class="msub">For plots that are missing them</span></button>
-        <button type="button" onclick="closeMore();openTractAssign()">🏷 Set the property on chosen plots</button>
-        <button type="button" onclick="closeMore();openDeletedPlots()">↩ Bring back deleted plots</button>
-        <button type="button" onclick="closeMore();tidyComments_()">✨ Tidy dictated comments<span class="msub">Fixes mis-heard words and punctuation in the property's plot comments — the originals are kept on the Sheet</span></button>
-        <button type="button" onclick="closeMore();buildAllSummary()">🗂 Rebuild the Sheet's summary tabs<span class="msub">Takes a few minutes — best started from the Sheet itself</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();nurModePick_()">🧭 What are you sampling?<span class="msub">Forest inventory plots or nursery stock — sets the map's plot button and the form it opens</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();nurOpen_()">🌱 Nursery valuation plots<span class="msub">Trees by species, size and grade in fixed-radius plots; per-ha figures by compartment</span></button>
       </details>
 
       <details class="mgroup" id="auditGroup"><summary>🔍 Imported plots</summary>
@@ -1245,31 +1288,12 @@ try{ (function(){
         <button type="button" id="clearAuditBtn" onclick="closeMore();clearAuditPlots()" style="display:none;color:#e9a89f">🗑 Remove the imported plots from this device</button>
       </details>
 
-      <details class="mgroup"><summary>👤 You &amp; your account</summary>
-        <button type="button" onclick="closeMore();openCruiser()">👤 Your name &amp; email<span class="msub">Set this first — it goes on every plot</span></button>
-        <button type="button" onclick="closeMore();accountPanel_()">🔐 Sign in or sign out</button>
-        <button type="button" onclick="closeMore();reportPanel_()">✉ Report a problem to the administrator</button>
+      <details class="mgroup" id="mgStartOver"><summary style="color:#e9a89f">⚠️ Start over</summary>
+        <div class="ls-muted mnote">Erases every plot, photo and layer on this device. Plots already sent to the Sheet stay there. Back up first.</div>
+        <button type="button" data-adv="1" onclick="closeMore();clearAllData()" style="color:#e9a89f">🗑 Erase everything on this phone<span class="msub">Start a new project</span></button>
       </details>
 
-      <details class="mgroup"><summary>⚙️ Display</summary>
-        <button type="button" id="sunBtn" onclick="sunToggle_()">☀ Sunlight mode<span class="msub">Black and white, bigger text — for bright days</span></button>
-        <button type="button" id="codesBtn" onclick="codesToggle_()">🔤 Show the Sheet's column codes on the form<span class="msub">For the office (TRACT, STANDID …)</span></button>
-      </details>
-
-      <details class="mgroup"><summary>💾 Phone storage &amp; backup</summary>
-        <button type="button" onclick="closeMore();appStatus_()">ℹ️ App status<span class="msub">Version, storage and connection</span></button>
-        <button type="button" onclick="closeMore();storagePanel_()">🧮 What's using space on this phone</button>
-        <button type="button" onclick="closeMore();clearSyncedPanel_()">🧹 Free up space<span class="msub">Clear plots and photos already safe in the Sheet</span></button>
-        <button type="button" onclick="closeMore();bigStorePanel_()">📦 Saved for each property<span class="msub">Photos, layers and imagery kept on this phone</span></button>
-        <button type="button" onclick="closeMore();tilesPanel_()">🛰 Offline imagery<span class="msub">Download an area for no-signal days, or clear it</span></button>
-        <button type="button" onclick="closeMore();exportBackup()">⬆ Back up everything to a file</button>
-        <button type="button" onclick="closeMore();document.getElementById('restoreInput').click()">⬇ Restore from a backup file</button>
-      </details>
-
-      <details class="mgroup"><summary style="color:#e9a89f">⚠️ Start over</summary>
-        <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:6px 2px">Erases every plot, photo and layer on this device. Plots already sent to the Sheet stay there. Back up first.</div>
-        <button type="button" onclick="closeMore();clearAllData()" style="color:#e9a89f">🗑 Erase everything on this phone<span class="msub">Start a new project</span></button>
-      </details>
+      <button type="button" class="menu-more" id="menuFullBtn" onclick="menuFullToggle_()">➕ Show all tools<span class="msub">Office and specialist tools: fixing plots, nursery plots, imported plots, starting over</span></button>
       </div>
     <div class="modal-actions"><button class="btn ghost" type="button" onclick="closeMore()">Close</button></div>
   </div>
@@ -1277,7 +1301,7 @@ try{ (function(){
 
 <div class="modal" id="standSummary" style="display:none">
   <div class="modal-card">
-    <div class="modal-title">Stand summary</div>
+    <div class="modal-title">Results for each compartment</div>
     <div class="sumseg-wrap"><div class="sumseg-label">Plots</div>
       <div class="seg" id="sumSrcSeg">
         <button type="button" class="seg-btn on" onclick="setSumSource('mine')">On this device</button>
@@ -1482,7 +1506,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-11 · v558";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-12 · v560";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -1498,6 +1522,9 @@ const SPECIES = [
   ["Cb","Cb Black Cherry"],["Cc","Cc Chokecherry"],
   ["Bn","Bn Butternut"],["Wn","Wn Black Walnut"],["Hs","Hs Shagbark Hickory"],
   ["Sa","Sa Sycamore"],["Mf","Mf Freeman Maple"],["Sg","Sg Sweet Gum"],
+  /* v559: the species the crews had added themselves, now in the list with one code each (Chris, 2026-12-12) */
+  ["Osw","Osw Swamp White Oak"],["Lh","Lh Honey Locust"],["Ha","Ha Hawthorn"],["Am","Am Mountain Ash"],["Chor","Chor Horse Chestnut"],
+  ["Par","Par Pear"],["Paw","Paw Pawpaw"],["Li","Li Common Lilac"],
   ["HBC","HBC Highbush Cranberry"],["ROD","ROD Red Osier Dogwood"],
   ["Pt","Pt Trembling Aspen"],["Pg","Pg Largetooth Aspen"],["Pb","Pb Balsam Poplar"],["Po","Po Poplar"],
   ["Wi","Wi Willow"],["Bt","Bt Buckthorn"],
@@ -2064,10 +2091,29 @@ if(STORE){
 function suggestCode(name){ const w=String(name||"").trim().split(/\s+/).filter(Boolean); if(!w.length) return "";
   let c = w.length>=2 ? (w[0][0]+w[1][0].toLowerCase()) : w[0].slice(0,2);
   return c.charAt(0).toUpperCase()+c.slice(1).toLowerCase(); }
+/* v559 — one code per species (Chris, 2026-12-12: "if there are multiple codes for the same species, we should tidy that up … so that
+   going forward we don't have confusion about which code should be used"). SP_ALIAS_: other codes seen for a species in the list → its
+   code (the Sheet recodes plots that arrive with them too). SP_KNOWN_: every species the reports can name (the backend's dictionary),
+   so "＋ Add species…" finds a species already known under another spelling, and will not give a code that belongs to another species. */
+const SP_ALIAS_={"Ch":"Chor","lh":"Lh","Ows":"Osw","Gt":"Lh","Pp":"Paw","Mash":"Am","Mtn":"Am","Mmn":"Mn","Cav":"CAV","cav":"CAV"};
+const SP_KNOWN_={"Ab":"Black ash","Ag":"Red / green ash","Aq":"Blue ash","Aw":"White ash","Al":"Speckled alder","Bb":"Blue beech","Bg":"Grey birch","Bw":"White birch","By":"Yellow birch","Bd":"Basswood","Bn":"Butternut","Bt":"European buckthorn","Lb":"Black locust","Be":"Beech","Cd":"American chestnut","Ap":"Apple","Cb":"Black cherry","Cc":"Chokecherry","Cp":"Pin cherry","Srv":"Serviceberry","Bf":"Balsam fir","Ce":"Eastern white cedar","Cr":"Eastern red cedar","Ff":"Fraser fir","He":"Eastern hemlock","La":"European larch","Pa":"Austrian pine","Pj":"Jack pine","Pr":"Red pine","Ps":"Scots pine","Pw":"White pine","Sb":"Black spruce","Sblu":"Blue spruce","Sn":"Norway spruce","Sr":"Red spruce","Sw":"White spruce","Ta":"Tamarack","El":"White elm","Er":"Red elm (slippery elm)","Eu":"Rock elm","Iw":"Ironwood","Mh":"Sugar maple (hard maple)","Mm":"Manitoba maple","Mr":"Red maple","Ms":"Silver maple","Mstr":"Striped maple","Ob":"Bur oak","Obl":"Black oak","Op":"Pin oak (swamp)","Or":"Red oak","Os":"Shumard oak","Ow":"White oak","Pb":"Balsam poplar","Pg":"Largetooth aspen","Po":"Poplar","Pt":"Trembling aspen","Wi":"Willow","Hi":"Bitternut hickory","Hs":"Shagbark hickory","Wn":"Black walnut","Ct":"Cucumber tree","Gb":"Black gum","Hk":"Hackberry","Kk":"Kentucky coffee-tree","Mo":"Red mulberry","Fp":"Pumpkin ash","Sa":"Sycamore","Mf":"Freeman maple","Sg":"Sweet gum","HBC":"Highbush cranberry","ROD":"Red osier dogwood","Mn":"Norway maple","Osw":"Swamp white oak","Lh":"Honey locust","Paw":"Pawpaw","Am":"Mountain ash","Ha":"Hawthorn","Par":"Pear","Li":"Common lilac","Chor":"Horse chestnut"};
+function spKeyName_(n){ return String(n||"").toLowerCase().replace(/\(.*?\)/g,"").replace(/\b(tree|common|eastern|e\.)\b/g,"").replace(/[^a-z]/g,""); }
+/* the code already used for a species of this name (the list, the crews' additions, the reports' dictionary), else "" */
+function spCodeForName_(name){ const k=spKeyName_(name); if(!k) return "";
+  const s=SPECIES.find(([c,l])=>c&&spKeyName_(l.slice(c.length+1))===k); if(s) return s[0];
+  const t=customTree.find(o=>spKeyName_(o.name)===k); if(t) return SP_ALIAS_[t.code]||t.code;
+  const kn=Object.keys(SP_KNOWN_).find(c=>spKeyName_(SP_KNOWN_[c])===k); return kn||""; }
+/* the species a code already stands for, else "" */
+function spNameForCode_(code){ const c=String(code||"").trim(); if(!c) return ""; const lc=c.toLowerCase();
+  const s=SPECIES.find(([x])=>x&&x.toLowerCase()===lc); if(s) return s[1].slice(s[0].length+1);
+  const a=Object.keys(SP_ALIAS_).find(x=>x.toLowerCase()===lc); if(a) return spNameForCode_(SP_ALIAS_[a]);
+  const t=customTree.find(o=>o.code.toLowerCase()===lc); if(t) return t.name;
+  const kn=Object.keys(SP_KNOWN_).find(x=>x.toLowerCase()===lc); return kn?SP_KNOWN_[kn]:""; }
 function normTree(o){ return (o&&typeof o==="object") ? {code:String(o.code||suggestCode(o.name)), name:String(o.name||"")} : {code:suggestCode(o), name:String(o)}; }
-customTree = customTree.map(normTree).filter(o=>o.name && !SPECIES.some(([c])=>c===o.code));      /* v530: a custom code now in the list itself (Mm) is not repeated */
+customTree = customTree.map(normTree).filter(o=>o.name && !SPECIES.some(([c])=>c===o.code) && !SP_ALIAS_[o.code]);      /* v530: a custom code now in the list itself (Mm) is not repeated; v559: nor another code for one in it */
 // map a species value that might be a legacy name back to its code (keeps old saved plots displaying right)
 function codeFor(v){ v=String(v||""); if(!v) return "";
+  if(SP_ALIAS_[v]&&!/^(Cav|cav)$/.test(v)) return SP_ALIAS_[v];      /* v559: a second code for a species reads as its one code (Ch → Chor) */
   if(SPECIES.some(([c])=>c===v) || customTree.some(o=>o.code===v)) return v;
   const lo=v.toLowerCase();
   const sp=SPECIES.find(([c,l])=> l.toLowerCase()===lo || l.slice(c.length+1).toLowerCase()===lo); if(sp) return sp[0];
@@ -2620,7 +2666,22 @@ function confirmAddSpecies(){
     else if(pendingStand){ addStand(name); standSelect(); setSel($("STANDID"),name); standChanged_(); toast(`Added ${name}`); }
     else if(pendingTract){ addTract(name); queueTract(name); tractSelect(); setSel($("TRACT"),name); toast(`Added ${name}`); tractChanged_(); }
     else {
-      const code = pendingShrub ? "" : ($("addModalCode").value.trim().replace(/[^A-Za-z]/g,"") || suggestCode(name));
+      let code = pendingShrub ? "" : ($("addModalCode").value.trim().replace(/[^A-Za-z]/g,"") || suggestCode(name));
+      /* v559 (Chris, 2026-12-12: "if there are multiple codes for the same species, we should tidy that up … so that going forward we
+         don't have confusion about which code should be used"). A tree species already known under any spelling keeps its one code
+         (typing "Horse chestnut" with code Ch gives Chor); a code that already belongs to another species is refused. */
+      if(!pendingShrub){
+        const known=spCodeForName_(name);
+        if(known){ const inList=SPECIES.some(([c])=>c===known)||customTree.some(o=>o.code===known);
+          if(!inList){ addSpeciesToList(name, false, known); flushSpecies(); }
+          refreshSpeciesSelects();
+          if(pendingSel){ setSel(pendingSel,known); pendingSel.classList.remove("needs-entry"); }
+          updateTally(); toast(`${name} is ${known} — ${inList?"already in the list, selected it":"added under its usual code"}`);
+          if(quickAddAfter){ quickAddAfter=false; addQuick(known); }
+          closeAddSpecies(); return; }
+        const owner=spNameForCode_(code);
+        if(owner && spKeyName_(owner)!==spKeyName_(name)){ toast(`${code} is already the code for ${owner} — type another code for ${name}`); try{ $("addModalCode").focus(); }catch(e){} return; }
+      }
       // Don't add a duplicate: if this species/shrub already exists (by name, or by code for trees), just select it.
       const lc=name.toLowerCase();
       const dupTree = !pendingShrub && (SPECIES.some(([c,l])=>l.slice(c.length+1).toLowerCase()===lc || c.toLowerCase()===code.toLowerCase())
@@ -3431,7 +3492,7 @@ function storageFailed_(){
          : ` This device also has no backup store, so <b>a plot is only safe once it reaches the Sheet</b>. Send them as soon as you have signal.`)+
     `</div>`+
     `<div style="font-size:12px;line-height:1.5;color:#8fae95;margin-top:10px">`+
-    `To free the main storage: <b>◫ Layers</b> &rsaquo; unload the PDF map, or ☰ Menu &rsaquo; Phone storage &amp; backup, and clear what you no longer need. `+
+    `To free the main storage: <b>◫ Layers</b> &rsaquo; unload the PDF map, or ☰ Menu &rsaquo; Phone space &amp; offline maps, and clear what you no longer need. `+
     `Your plots are never cleared by that.</div>`); }catch(e){}
 }
 
@@ -3823,7 +3884,7 @@ function autoAssignStands(){
   const total=saved.length+auditPlots.length;
   if(!total){ toast("No plots to assign",true); return; }
   const haveBounds = (typeof BOUND!=="undefined"&&BOUND&&BOUND.features&&BOUND.features.length) || (typeof polys!=="undefined"&&polys.length);
-  if(!haveBounds){ toast("Load your compartment boundaries first (Layers → Stand boundaries)",true); return; }
+  if(!haveBounds){ toast("No compartments on this phone yet — add a property with ＋ Set up on the map, or load a compartment file under ◫ Layers → Files",true); return; }
   const allP=saved.concat(auditPlots);
   const blanks=allP.filter(p=>!String(p.STANDID||"").trim()).length;
   const withStand=total-blanks;
@@ -4258,7 +4319,7 @@ function backupFailed_(){
     `<div style="font-size:13px;line-height:1.55;color:#e8f0e6">`+(_plotsInIdb?`This phone has more plots than its ordinary storage holds, so they are kept in its larger store — and that could not be written just now`:`Your plots are normally kept twice on this phone. The second copy could not be written just now`)+
     (both?(_plotsInIdb?`, so <b>new plots and changes are held in memory only and will be lost if the app closes</b>. Keep the app open and get to signal.`:` — and the ordinary storage is full as well, so <b>new plots are held in memory only and will be lost if the app closes</b>. Keep the app open and get to signal.`)
               :`. They are still saved in the ordinary storage, and nothing is lost — but get them into the Sheet when you next have signal.`)+
-    `</div><div style="font-size:12px;line-height:1.5;color:#8fae95;margin-top:10px">This usually means the phone is very low on space, or the browser is in private mode. ☰ Menu &rsaquo; Phone storage &amp; backup &rsaquo; Free up space clears it safely.</div>`); }catch(e){}
+    `</div><div style="font-size:12px;line-height:1.5;color:#8fae95;margin-top:10px">This usually means the phone is very low on space, or the browser is in private mode. ☰ Menu &rsaquo; Phone space &amp; offline maps &rsaquo; Free up space clears it safely.</div>`); }catch(e){}
 }
 function plotBackupSave_(arr, json){
   if(!window.indexedDB) return;
@@ -4444,7 +4505,7 @@ function handlePhoto(input){
       /* v371: a photo the phone's storage would not take is held in memory only. That used to read
          "saved on phone" all the same. */
       if(memOnly){ $("photoHint").textContent=`Photo ${num} could NOT be stored on this phone — it is held in memory until it uploads. Keep the app open.`;
-        if(HAS_IDB && !_photoStoreWarned){ _photoStoreWarned=true; toast("This phone's photo storage is full or blocked — photos are held in memory only until they upload. Free space: ☰ Menu › Phone storage & backup › Free up space.",true); } }
+        if(HAS_IDB && !_photoStoreWarned){ _photoStoreWarned=true; toast("This phone's photo storage is full or blocked — photos are held in memory only until they upload. Free space: ☰ Menu › Phone space & offline maps › Free up space.",true); } }
       else $("photoHint").textContent=`Photo ${num} saved on phone — ${filename}`;
       updateArchiveBadge(); flushPhotos(); });
   }).catch(()=>{ $("photoHint").textContent=`Photo # ${num} recorded (image couldn't be processed on this device).`; });
@@ -4747,6 +4808,7 @@ function openMore(){ const mm=$("moreMenu"); mm.style.display="flex";
   try{ const lim=isLimited_(); mm.querySelectorAll("[data-office]").forEach(b=>{ if(lim){ if(!b._offHid){ b._offHid=true; b._offWas=b.style.display; } b.style.display="none"; } else if(b._offHid){ b._offHid=false; b.style.display=b._offWas||""; } }); }catch(e){}
   try{ const pbm=$("pushAuditBtnMore"); if(pbm) pbm.style.display=auditPlots.length?"block":"none"; }catch(e){}
   try{ const ag=$("auditGroup"); if(ag) ag.style.display=(auditPlots&&auditPlots.length)?"":"none"; }catch(e){}      /* v489: only when there are imported plots */
+  try{ menuFullApply_(); }catch(e){}      /* v560: the simple menu unless "Show all tools" was chosen on this phone */
   try{ const groups=mm.querySelectorAll("details.mgroup");
     groups.forEach(d=>{ d.open=false;
       if(!d._accordion){ d._accordion=true; d.addEventListener("toggle",()=>{ if(d.open) groups.forEach(o=>{ if(o!==d) o.open=false; }); }); }
@@ -4754,6 +4816,31 @@ function openMore(){ const mm=$("moreMenu"); mm.style.display="flex";
   }catch(e){}
   try{ if(connected) refreshAuditState_(); }catch(e){} }
 function closeMore(){ $("moreMenu").style.display="none"; }
+/* v560 — the simple menu (Chris, 2026-12-12: the app "needs to be user-friendly for a novice, particularly a person who is in their
+   late 70s"). Office and specialist items carry data-adv and show only once "Show all tools" is tapped; the choice is kept on this
+   phone (fi_menufull = "1"). A group with nothing left to show is hidden, so the simple menu has no empty headings. The imported-plots
+   group keeps its own rule (only when there are imported plots). */
+function menuFull_(){ try{ return !!(STORE && STORE.getItem("fi_menufull")==="1"); }catch(e){ return false; } }
+function menuFullApply_(){ const mm=$("moreMenu"); if(!mm) return; const full=menuFull_(); mm.classList.toggle("menu-full",full); document.body.classList.toggle("menu-full",full);      /* the body class reaches ◫ Layers too */
+  mm.querySelectorAll("details.mgroup").forEach(d=>{ if(d.id==="auditGroup") return;
+    const any=[...d.querySelectorAll(":scope>button")].some(b=>(full||!b.hasAttribute("data-adv")) && b.style.display!=="none");
+    d.style.display=any?"":"none"; if(!any) d.open=false; });
+  const b=$("menuFullBtn"); if(b) b.innerHTML=full?`➖ Show fewer tools<span class="msub">Back to the simple menu</span>`
+    :`➕ Show all tools<span class="msub">Office and specialist tools: fixing plots, nursery plots, imported plots, starting over</span>`; }
+function menuFullToggle_(){ const full=!menuFull_(); try{ if(STORE) STORE.setItem("fi_menufull",full?"1":"0"); }catch(e){}
+  menuFullApply_(); toast(full?"Showing all tools — tap Show fewer tools at the bottom to go back":"Simple menu"); }
+/* v560 — 🖨 Make a map from the ☰ Menu opens its own chooser here (it used to open ◫ Layers on its Property tab, which looked like
+   nothing had happened to someone new). The same block as Layers → Property (mmMenuHtml_), with the property chooser above it. A
+   button inside closes this sheet before its own panel opens. */
+function mmMenuSheet_(){ const ts=propTracts_(); if(!ts.length){ toast("No property on this phone yet — tap ＋ Set up on the map to add one",true); return; }
+  const cur=propActiveTract_();
+  const sel=`<label style="display:block;font-size:14px;color:#cfe6d4;margin:0 0 4px">Which property?</label>`+
+    `<select id="mmSheetSel" onchange="mmSheetPick_(this.value)" style="width:100%;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
+    `<option value="">— choose the property —</option>`+ts.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("")+`</select>`;
+  showInfoSheet_("🖨 Make a map", sel+`<div id="mmSheetBox">${mmMenuHtml_(cur)}</div>`);
+  const body=$("infoSheetBody"); if(body && !body._mmCap){ body._mmCap=true;
+    body.addEventListener("click",e=>{ const b=e.target&&e.target.closest&&e.target.closest("#mmSheetBox button"); if(b && !b.disabled) closeInfoSheet_(); },true); } }
+function mmSheetPick_(v){ if(v){ try{ propPickActive_(v); }catch(e){} } const box=$("mmSheetBox"); if(box) box.innerHTML=mmMenuHtml_(propActiveTract_()); try{ mmMenuFill_(); }catch(e){} }
 /* One place to see what this device is running and whether it can reach the Sheet. Several problems
    today looked like bugs and were a backend one version behind — that should be visible from here
    rather than inferred from a failure message. */
@@ -5177,7 +5264,7 @@ function reportSend_(){
   const text=String(($("reportText")||{}).value||"").trim();
   if(text.length<5){ say("Write a few words first."); return; }
   if(!connected || isOffline()){ say("No signal — this needs a connection. Your words are still here; send when you are back in range."); return; }
-  if(!authToken || authBlocked){ say("Log in first (Menu → Account) so the report says who sent it."); return; }
+  if(!authToken || authBlocked){ say("Sign in first (☰ Menu → ⚙️ Settings & help → Sign in) so the report says who sent it."); return; }
   if(_reportBusy) return; _reportBusy=true; say("Sending…");
   let about=""; try{ about="build "+APP_BUILD+"; "+(saved.filter(p=>!p._sent).length)+" plots waiting; "+String(navigator.userAgent||"").slice(0,120); }catch(e){}
   sheetPost_({_action:"report", text:text, about:about}).then(j=>{ _reportBusy=false;
@@ -5334,7 +5421,7 @@ function saveCruiser(){
   cruiserEmail=em;
   const kept=whoSave_();
   renderCruiser(); closeCruiser(); try{ setLiveBtn(); }catch(e){}
-  if(!kept) toast("Saved for now, but this phone would not store it — its storage may be full (Menu → Phone storage & backup → App status shows storage used). A backup copy was kept.",true);
+  if(!kept) toast("Saved for now, but this phone would not store it — its storage may be full (☰ Menu → ⚙️ Settings & help → App status shows storage used). A backup copy was kept.",true);
   else if(cruiser) toast(`Data entry: ${cruiser}`);
 }
 /* v477 — Hs's email went missing twice (Nov 18–19) while her name stayed: a write the phone refused was
@@ -6029,7 +6116,7 @@ function crBatch_(){
   document.body.appendChild(sc);
 }
 function openPlotFinder(){
-  showDataSheet_("Crew progress — who did what, and when",
+  showDataSheet_("Who did which plots, and when",
     `<div id="pfBody" style="font-size:13px;color:#cfe3d2">Loading plots…</div>`);
   // Always fetched fresh: crewData holds only the field set, so reusing it would hide imported plots.
   if(!connected || isOffline()){
@@ -6859,7 +6946,7 @@ const REP_TABS_=[["Property Description","Property description (written summary)
   ["Data Dictionary","Data Dictionary (what each column means; its shapefile field names)"],["Sampling Error","Sampling error — for foresters: ± on basal area, volume and species shares, and how it is worked out (off unless ticked)"],["Plonski & Stocking","Plonski tables and the stocking method"]];
 /* v541 (Chris: "an additional drop down for user to select the fields shown in the compartment summary" and "a checkbox …
    so the app also produces the compartment summary as a table in word file in Calibri 10pt"). Keys are the Sheet's headings. */
-const REP_CS_=[["Forest Type","Forest type"],["Plots","Number of plots"],["Area ha","Area (ha)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
+const REP_CS_=[["Forest Type","Forest type"],["ELC","ELC vegetation type"],["Plots","Number of plots"],["Area ha","Area (ha)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
   ["BA m²/ha","Basal area (m²/ha)"],["QMD cm","Average diameter (cm)"],["Stems/ha","Stems per hectare"],["Age","Age (years)"],["Age Source","Age source"],["Age Class","Age class"],["Ht m","Average height (m)"],
   ["Canopy Closure %","Canopy closure (%)"],["% AGS","Acceptable growing stock (%)"],
   ["BA Sapling 6-8 cm","Basal area, saplings 6–8 cm"],["BA Pole 10-24 cm","Basal area, poles 10–24 cm"],["BA Small 26-36 cm","Basal area, small 26–36 cm"],["BA Medium 38-48 cm","Basal area, medium 38–48 cm"],["BA Large 50-60 cm","Basal area, large 50–60 cm"],["BA XLarge 61+ cm","Basal area, extra-large 61+ cm"],
@@ -8194,7 +8281,7 @@ function dlUploadFile_(f, onOk){
   if(!/\.(zip|shp|geojson|json|kml|kmz|csv|tsv|txt|pdf)$/i.test(f.name||"")){ toast("That is not a layer file the app can open",true); return; }
   if(f.size>DL_UP_MAX){ toast("That file is "+Math.round(f.size/1048576)+" MB — too big to send from the phone (the limit is about 6 MB).",true); return; }
   if(_dlUpBusy) return;
-  if(!authToken){ toast("Log in first (Menu → Account) to add a shared layer",true); return; }
+  if(!authToken){ toast("Sign in first (☰ Menu → ⚙️ Settings & help → Sign in) to add a shared layer",true); return; }
   _dlUpBusy=true;
   const b=$("dlUpBtn"); if(b){ b.disabled=true; b.style.opacity=.6; b.innerHTML="⬆ Sending "+esc(f.name)+"…"; }
   const fr=new FileReader();
@@ -8982,7 +9069,7 @@ function rptReady_(f){
     `<button type="button" onclick="rptSave_('${esc(f.id)}')" style="display:block;width:100%;text-align:left;padding:12px;margin:0 0 7px;border-radius:8px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:13px">⬇ Save to this device<div style="color:#8fae95;font-size:11px;margin-top:2px">No account needed</div></button>`+
     (mail
       ? `<button type="button" onclick="rptMail_('${esc(f.id)}')" style="display:block;width:100%;text-align:left;padding:12px;margin:0 0 7px;border-radius:8px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:13px">✉️ Email it to me<div style="color:#8fae95;font-size:11px;margin-top:2px">${esc(mail)}</div></button>`
-      : `<div style="color:#e8a33a;font-size:11px;line-height:1.4;margin:0 0 7px">Set your email in ☰ Menu → You &amp; your account to have reports sent to you.</div>`)+
+      : `<div style="color:#e8a33a;font-size:11px;line-height:1.4;margin:0 0 7px">Set your email in ☰ Menu → ⚙️ Settings &amp; help → Your name &amp; email to have reports sent to you.</div>`)+
     (isLimited_()?"":`<a href="${esc(f.url)}" target="_blank" rel="noopener" style="display:block;padding:11px;border-radius:8px;border:1px solid #33623a;background:#10240f;color:#a9c9b0;text-decoration:none;text-align:center;font-size:12px">📄 Open in Drive <span style="color:#5a7a62">— needs a Google account</span></a>`));
 }
 function rptSave_(id){
@@ -10206,7 +10293,7 @@ function tableZoom(set,i){
    hectare) left out unless the switch says otherwise. */
 let _prog=null, _progSurvey=false, _progQ="", _progOpen={};
 function openProgress_(){
-  showDataSheet_("Inventory progress", `<div id="progBody" style="color:#cfe8d2;font:13px system-ui;padding:4px 2px">Asking the Sheet…</div>`);
+  showDataSheet_("How much of the inventory is done", `<div id="progBody" style="color:#cfe8d2;font:13px system-ui;padding:4px 2px">Asking the Sheet…</div>`);
   if(!connected||isOffline()){ $("progBody").textContent="This needs the Sheet — no connection right now."; return; }
   jsonp_("action=progress", r=>{ const b=$("progBody"); if(!b) return;
     if(!r||!r.ok||!Array.isArray(r.props)){ b.innerHTML=`The Sheet did not answer${r&&r.error?" ("+esc(r.error)+")":""}. <a href="javascript:void(0)" onclick="openProgress_()" style="color:#8fe6a0">↻ Try again</a>`+(r&&!r.props&&!r.error?"<br><span style='opacity:.7'>The Sheet's script may need deploying as a New version.</span>":""); return; }
@@ -10409,7 +10496,11 @@ function exportTrackShp(){
   toast(`Track shapefile (UTM 17N) exported — ${trackLog.length} pts`);
 }
 
-function toggleLayersMenu(){ const m=$("layersMenu"); const show=m.style.display==="none"; if(show){ renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
+function toggleLayersMenu(){ const m=$("layersMenu"); const show=m.style.display==="none"; if(show){ try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
+/* v560 — one button per thing (track, route, area) and one question: which kind of file. Was six buttons named by format. */
+function fmtAsk_(k){ const F={track:["The track you walked",exportTrackShp,exportTrack],route:["The cruise route",exportRouteShp,exportRoute],poly:["The area you drew",exportPolyShp,exportPoly]}[k]; if(!F) return;
+  window.__fmt=F; const B=(i,t,sub)=>`<button type="button" onclick="closeInfoSheet_();window.__fmt[${i}]()" style="display:block;width:100%;text-align:left;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:16px">${t}<div style="font-size:13px;color:#a9c9b0;margin-top:3px">${sub}</div></button>`;
+  showInfoSheet_("⤓ "+F[0]+" — which kind of file?", B(1,"🗂 Shapefile","For ArcGIS, QGIS and most GIS programs (UTM Zone 17N)")+B(2,"🌐 GeoJSON","For web maps and other apps")); }
 function closeLayersMenu(){ $("layersMenu").style.display="none"; document.body.classList.remove("layers-open"); }
 /* v414 — the menu's tabs; the last one used is remembered. Panes are the .ltab divs whose id or data-pane names the tab. */
 function layersTab_(name){ name=name||"layers"; document.querySelectorAll("#layersMenu .ltab").forEach(d=>{ const t=d.getAttribute("data-pane")||String(d.id||"").replace(/^ltab_/,""); d.classList.toggle("on",t===name); });
@@ -10833,7 +10924,7 @@ function scheduleAreaPush_(){ if(_areaPushT) clearTimeout(_areaPushT); _areaPush
 // summary Totals (Total Stems / m³ / Cords) can be computed. Runs automatically on layer load; also manual.
 function pushCompartmentAreas_(silent){
   if(!connected||isOffline()){ if(!silent) toast("Connect to a Sheet first",true); return; }
-  if(!BOUND||!BOUND.features){ if(!silent) toast("Load a boundary layer first (Layers → Stand boundaries)",true); return; }
+  if(!BOUND||!BOUND.features){ if(!silent) toast("No compartments on this phone yet — add a property with ＋ Set up on the map, or load a compartment file under ◫ Layers → Files",true); return; }
   if(!standField){ if(!silent) toast("Pick the Stand name field first (Layers)",true); return; }
   const {areas,srcs}=compartmentAreas_(); const names=Object.keys(areas);
   if(!names.length){ if(!silent) toast("No named compartments in the layer — check the Stand name field",true); return; }
@@ -11211,12 +11302,12 @@ function deliverPick_(note, def){ const h=deliverHow_(def), to=mailNeedsEmail_()
   const row=(v,lab,sub)=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;margin:0 0 6px;border:1px solid #33623a;border-radius:9px;background:#10240f;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="radio" name="dlvHow" value="${v}" ${h===v?"checked":""} onchange="deliverSet_(this.value)" style="width:20px;height:20px;flex:none;margin-top:1px"><span>${lab}<span style="display:block;font-size:11px;color:#8fae95;margin-top:2px">${sub}</span></span></label>`;
   return `<div class="dlvPick" style="margin:8px 0 10px"><div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">How do you want it?</div>`+
     row("dl","⬇ Download to this device","Saved to this phone or computer"+(note?" — "+note:""))+
-    row("mail","✉ Email it to me",to?("Sent to "+esc(to)):"Set your email under ☰ Menu → You &amp; your account first")+`</div>`; }
+    row("mail","✉ Email it to me",to?("Sent to "+esc(to)):"Set your email under ☰ Menu → ⚙️ Settings &amp; help → Your name &amp; email first")+`</div>`; }
 function deliverChosen_(def){ return deliverHow_(def); }      /* each tap on a choice is saved at once (onchange), so the saved one is the answer */
 /* a file made on this device, delivered the chosen way */
 function deliver_(blob, name, kind, how){ how=how||deliverHow_();
   if(how==="mail"){
-    if(mailNeedsEmail_()){ toast("Set your email under ☰ Menu → You & your account first — downloaded instead",true); dl_(blob,name); return "dl"; }
+    if(mailNeedsEmail_()){ toast("Set your email under ☰ Menu → ⚙️ Settings & help → Your name & email first — downloaded instead",true); dl_(blob,name); return "dl"; }
     if(!connected||isOffline()){ toast("No connection to email it — downloaded instead",true); dl_(blob,name); return "dl"; }
     if(blob.size>22*1024*1024){ toast(`Too big to send through the Sheet (${Math.round(blob.size/1048576)} MB) — downloaded instead`,true); dl_(blob,name); return "dl"; }
     driveSave_(blob,name,kind||"export"); mailExport_(String(name).replace(/\.[a-z0-9]+$/i,"")); return "mail"; }
@@ -11434,7 +11525,7 @@ const HELP_ROWS=[
   ["lines","⤳","Lines","Trails, private roads, skid trails and streams — and ponds, wetlands and other areas — for the MFTIP maps: made from the track log you recorded, traced over it, or tapped along the map. Each line has a name, a kind with its own line style, and a note. Shared through the Sheet."],
   ["points","📍","Points","Buildings, gates, species at risk, stick nests, dens and other features for the MFTIP maps: pick the kind, then tap the map (or use your position). Each point can carry a name, a note and photos; a sensitive point is left off a printed map unless asked for. Shared through the Sheet."],
   ["sample","⊞","Sample","A grid of sample points in a compartment: tap the compartment (or draw an area), choose points per ha, a spacing or a % of the area, and how far to keep from the edge. The points are made from a random start and numbered in walking order. Every crew phone gets them; tap one → Place plot here, ⌖ move it, or ＋ add a point to its set at the cross-hair (⌖ Add points by hand on this panel adds them in the compartment under the cross-hair). Export as a shapefile, GPX or CSV; switch them on or off, or remove them, in ◫ Layers."],
-  ["nursery","🌱","Nursery plots (☰ Menu)","Valuation plots of nursery stock, kept apart from the forest plots. Set the plot radius, client and valuation date for the property; make a grid with ⊞ Sample, then tap a point → 🌱 Nursery plot here (or ＋ New plot off the grid). Add photos to a plot (📷 take one, or 🖼 from the phone) — they are backed up to your Drive Photos folder like the forest plots' photos. For each tree: species code (it stays from tree to tree), caliper or height, grade and health, defects. The summary gives live trees/ha by compartment with SE, CV, ±% at 95 % and the plots needed for ±15 %, then species × size class × grade per ha and stems from the compartment's area. Each plot goes to the Sheet's Nursery Plots and Nursery Trees tabs and is read back before it shows ✓; the 📗 workbook is made on the phone."],
+  ["nursery","🌱","Nursery plots (☰ Menu → Show all tools)","Valuation plots of nursery stock, kept apart from the forest plots. Set the plot radius, client and valuation date for the property; make a grid with ⊞ Sample, then tap a point → 🌱 Nursery plot here (or ＋ New plot off the grid). Add photos to a plot (📷 take one, or 🖼 from the phone) — they are backed up to your Drive Photos folder like the forest plots' photos. For each tree: species code (it stays from tree to tree), caliper or height, grade and health, defects. The summary gives live trees/ha by compartment with SE, CV, ±% at 95 % and the plots needed for ±15 %, then species × size class × grade per ha and stems from the compartment's area. Each plot goes to the Sheet's Nursery Plots and Nursery Trees tabs and is read back before it shows ✓; the 📗 workbook is made on the phone."],
   ["measure","📐","Measure","Tap two or more points for a distance; close the shape for an area. Nothing is saved."],
   ["field","🥾","Field","Opens a row of tools for the walk: Track, Route, Count and Select. It says REC while the track is recording."],
   ["track","⏺","Track","Records where you walk, as a line. Tap again to stop. Export it from ◫ Layers → Files."],
@@ -11442,8 +11533,8 @@ const HELP_ROWS=[
   ["count","#️⃣","Count","How many plots and reference points there are: everything on the map, just what's on the screen, inside a compartment you tap, or inside an area you draw — with the area and plots per hectare."],
   ["select","☒","Select","Tap corners around plots or ⊞ sample points to pick them out, then delete, export or email just those (sample points: shapefile, GPX or CSV, or delete them — the others keep their numbers)."],
   ["pdf","🗺","PDF","Appears once a georeferenced PDF is loaded. Shows or hides it; the slider sets how see-through it is."],
-  ["layers","◫","Layers (top)","What shows on the map: each layer on or off, zoom to it, names and town names, crew positions, labels for plot dots; the property and its maps; the map style; loading files."],
-  ["menu","☰","Menu (top)","Analysis and summaries, reports and exports, plots and stands, this device (your name, sunlight mode, storage, backups)."],
+  ["layers","◫","Layers (top)","Four tabs. Layers: what shows on the map — each layer on or off, provincial layers, the aerial photo. Property: the property shown, its details and its maps. Style: colours and sizes. Files: load a map file, plots or a PDF map, and save your track, route or area as a file."],
+  ["menu","☰","Menu (top)","See the results, reports for the client, printed maps, export the data, back up and restore, phone space, and settings & help (your name, sunlight mode). Office tools appear after Show all tools at the bottom."],
   ["net","●","Status dot (top)","Green: everything sent. Amber: offline, or plots waiting to send. Orange: the Sheet hasn't answered lately. Tap it to see what's waiting, send now, and recent problems."],
 ];
 function helpRow_(r){ return `<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #1d3320">`+
@@ -12412,7 +12503,7 @@ function tmapB64ToBytes_(dataUrl){
 
 async function exportTractMapsPdf(){
   if (!BOUND || !BOUND.features || !BOUND.features.length){
-    toast("Load your compartment boundaries first (Layers → Stand boundaries)", true); return;
+    toast("No compartments on this phone yet — add a property with ＋ Set up on the map, or load a compartment file under ◫ Layers → Files", true); return;
   }
   if (!standField){ toast("Pick the stand-name field first (Layers → Stand name field)", true); return; }
   if (isOffline()){ toast("The satellite imagery needs a connection", true); return; }
@@ -14490,12 +14581,15 @@ function lioTogglesHtml_(){
     `<div class="visrow"><span onclick="lioViewSet_(${!lioViewOn})" style="flex:1;cursor:pointer">🌐 Show wherever I look <small style="display:block;color:#8fae95">${lioViewOn?"On: fetched for the area on screen when zoomed in":"Off: shown around the chosen property"}</small></span><span class="visdot ${lioViewOn?"on":""}" onclick="lioViewSet_(${!lioViewOn})" style="cursor:pointer">${lioViewOn?"ON":"OFF"}</span></div>`+
     LIO_LAYERS.filter(L_=>L_.k!=="towns").map(L_=>{ const n=(SRC&&SRC.layers&&SRC.layers[L_.k]&&SRC.layers[L_.k].n)||0, on=!!lioVis[L_.k];
     const lb=LIO_LBL_KEYS[L_.k]?`<span class="visdot ${lioLbl[L_.k]!==false&&on?"on":""}" title="${esc(LIO_LBL_KEYS[L_.k])} on the map" onclick="lioLblToggle_('${L_.k}')" style="cursor:pointer;margin-right:6px;${on?"":"opacity:.45"}">Aa ${lioLbl[L_.k]!==false?"ON":"OFF"}</span>`:"";
-    return (L_.grp?`<div class="layer-hd" style="margin-top:8px;font-size:12px">${esc(L_.grp)} <span style="font-weight:400;color:#8fae95">— fetched when turned on</span></div>`:"")+`<div class="visrow"><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)} <small>(${n})</small></span>`+lb+
+    /* v560: the specialist layers fetched when turned on (soils, ecology, heritage & planning) only with ☰ Menu → Show all tools, unless one is on */
+    const adv=L_.lazy&&!on?' data-adv="1"':"", grpOn=L_.grp&&LIO_LAYERS.some(x=>x.grp===L_.grp&&lioVis[x.k]);
+    return (L_.grp?`<div class="layer-hd"${grpOn?"":' data-adv="1"'} style="margin-top:8px;font-size:12px">${esc(L_.grp)} <span style="font-weight:400;color:#8fae95">— fetched when turned on</span></div>`:"")+`<div class="visrow"${adv}><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)} <small>(${n})</small></span>`+lb+
       `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span></div>`+
       /* v545: how many contour heights on the screen (the printed maps have their own choice in the map options) */
       (L_.k==="contour"&&on&&lioLbl.contour!==false?`<div class="visrow" style="padding-left:14px"><span style="flex:1;font-size:12px">Contour height labels</span><select id="lioCtSel" onchange="lioCtSet_(this.value)" style="width:auto;flex:none;font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
         [["fewer","Fewer"],["normal","Normal"],["more","More"]].map(x=>`<option value="${x[0]}"${lioCtLbl===x[0]?" selected":""}>${x[1]}</option>`).join("")+`</select></div>`:""); }).join("")+
-    `<div class="ls-muted" style="font-size:11px;padding:2px 2px 6px">Aa = names on the map (roads, rivers, lakes, wetlands, lots, contour heights). Tap the map for what's there.</div>`;
+    `<div class="ls-muted" style="font-size:11px;padding:2px 2px 6px">Aa = names on the map (roads, rivers, lakes, wetlands, lots, contour heights). Tap the map for what's there.</div>`+
+    `<div class="ls-muted" style="font-size:11px;padding:0 2px 6px" data-simple="1">More provincial layers (soils, ecodistricts, ANSIs, Greenbelt, Oak Ridges Moraine…): ☰ Menu → ➕ Show all tools.</div>`;
 }
 /* ============ v399 — what the map shows at each zoom ============
    Zoomed out (below MAP_DETAIL_ZOOM) the map is for finding your way: every property's outline and name, roads and
@@ -14908,10 +15002,11 @@ function propActiveOptions_(){ const t=propActiveTract_(); return [["","— choo
    location rather than hidden in the property details and Mfip areas … user-friendly for people who don't know anything
    about the app"). Layers → Property, right under the property chooser: one plainly-named block, each button saying what
    the map is. The same maps as before; only the way in is new. */
-function mmMenuFill_(){ const box=$("mmMenuBox"); if(!box) return; const t=propActiveTract_();
+function mmMenuFill_(){ const box=$("mmMenuBox"); if(!box) return; box.innerHTML=mmMenuHtml_(propActiveTract_()); }
+function mmMenuHtml_(t){      /* v560: the block's HTML, shared by Layers → Property and ☰ Menu → 🖨 Make a map */
   const B=(k,ic,name,what)=>`<button type="button" onclick="mmFromMenu_(${typeof k==="string"?"'"+k+"'":k})" ${t?"":"disabled"} style="display:block;width:100%;text-align:left;padding:10px 12px;margin:5px 0;border-radius:9px;border:1px solid ${t?"#2f7a44":"#2a4030"};background:${t?"#123a1c":"#14201a"};color:${t?"#e8f0e6":"#6f8a76"};font:inherit">`+
     `<div style="font-size:14px;font-weight:600">${ic} ${name}</div><div style="font-size:11px;color:${t?"#a9c9b0":"#5d7563"};margin-top:2px;line-height:1.35">${what}</div></button>`;
-  box.innerHTML=`<div style="border:1px solid #2f7a44;border-radius:11px;padding:9px 10px 6px;margin:8px 0 10px;background:#0f2414">`+
+  return `<div style="border:1px solid #2f7a44;border-radius:11px;padding:9px 10px 6px;margin:8px 0 10px;background:#0f2414">`+
     `<div style="font-size:15px;font-weight:700;color:#eafae8">🖨 Make a map</div>`+
     `<div style="font-size:12px;color:#a9c9b0;margin:2px 0 4px;line-height:1.4">`+(t?`A printable PDF map of <b>${esc(t)}</b>. Pick a kind of map, adjust its options, then tap Make.`:`Choose the property above first — then pick a kind of map here.`)+`</div>`+
     B(8,"🖌","Custom map","Your own title; aerial photo or plain; tick the layers to show; plot symbols as small as you need")+
@@ -14946,15 +15041,15 @@ function propBarOpen_(){ const b=$("propBar"); if(!b) return; try{ findClose_();
 function propBarClose_(){ const b=$("propBar"); if(b) b.style.display="none"; const t=$("toolProp"); if(t) t.classList.remove("on"); }
 function propBarFill_(){ const sel=$("propBarSel"), box=$("propBarBtns"); if(!sel||!box) return; const cur=propActiveTract_(), list=propTracts_();
   sel.innerHTML=`<option value="">${list.length?"— choose the property to show —":"— no properties yet: tap ＋ Set up —"}</option>`+list.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("");
-  const B=(fn,label,dis)=>`<button type="button" ${dis?"disabled":""} onclick="${fn}" style="padding:9px 6px;border-radius:8px;border:1px solid ${dis?"#2a4030":"#2f7a44"};background:${dis?"#14201a":"#123a1c"};color:${dis?"#6f8a76":"#e8f0e6"};font:inherit;font-size:13px">${label}</button>`;
+  const B=(fn,label,dis,wide)=>`<button type="button" ${dis?"disabled":""} onclick="${fn}" style="${wide?"grid-column:1/-1;":""}padding:9px 6px;border-radius:8px;border:1px solid ${dis?"#2a4030":"#2f7a44"};background:${dis?"#14201a":"#123a1c"};color:${dis?"#6f8a76":"#e8f0e6"};font:inherit;font-size:13px">${label}</button>`;
   const has=!!cur;
   box.innerHTML=B("propBarClose_();openPropSheet_(propActiveTract_())","🏠 Details & areas",!has)+B("propZoomTo_()","🔍 Zoom to it",!has)+
-    B("propBarClose_();mmMenuShow_()","🖨 Make a map…",!has)+      /* v458: one plain way in — the Make a map block lists Custom, Map 6, Map 4, Map 7 */
-    B("propBarClose_();_ppTract=propActiveTract_();pkOpen_()","📦 Map package",!has)+
+    B("propBarClose_();mmMenuSheet_()","🖨 Make a map…",!has)+      /* v458: one plain way in — the Make a map block lists Custom, Map 6, Map 4, Map 7 and all of them in one PDF.
+                                                                       v560: it opens the chooser itself (not ◫ Layers), and "📦 Map package" went — it was the same PDF as "All MFTIP maps in one PDF" inside */
     B("propBarClose_();_ppTract=propActiveTract_();pwOpen_(propActiveTract_())","✂ Compartments (＋ Set up)",!has)+      /* v470: one home — Set up */
     B("propBarClose_();_ppTract=propActiveTract_();propRename_(propActiveTract_())","✎ Rename property…",!has)+      /* v518 */
     B("propBarClose_();_ppTract=propActiveTract_();propDelete_(propActiveTract_())","🗑 Delete property…",!has)+
-    ((typeof mapOnly!=="undefined"&&mapOnly)?B("mapOnlyClear_();propBarFill_()","👁 Show all properties"):B("propBarClose_();if($('layersMenu').style.display==='none') toggleLayersMenu(); layersTab_('prop');","☰ Provincial layers & more"));
+    ((typeof mapOnly!=="undefined"&&mapOnly)?B("mapOnlyClear_();propBarFill_()","👁 Show all properties",false,true):B("propBarClose_();if($('layersMenu').style.display==='none') toggleLayersMenu(); layersTab_('prop');","☰ Provincial layers & more",false,true));
 }
 function propBarPick_(v){ if(!v) return; propPickActive_(v); propBarFill_(); try{ mmMenuFill_(); }catch(e){} setTimeout(propBarClose_,500); }
 function findOpen_(){ const b=$("findBar"); if(!b) return; try{ propBarClose_(); }catch(e){}
@@ -16514,6 +16609,10 @@ const GX_CF_=[
   ["CORDSTOT","Cords, whole area","Volume & stocking","Total Cords"],["VHAFUEL","Total volume (m³/ha) — as VHAFUEL, the Mississauga name","Volume & stocking",null],["VFUELTOT","Total volume, whole area — as VFUELTOT","Volume & stocking",null],["VHAPLONKHA","Plonski normal volume (m³/ha)","Volume & stocking","Plonski Vol"],["STOCKING","Stocking ratio","Volume & stocking","Stocking Ratio"],
   ["VOLRATIO","Volume ratio","Volume & stocking","Vol Ratio"],["YIELDGAP","Yield gap (m³/ha)","Volume & stocking","Yield Gap"],["SITEINDEX","Site index","Volume & stocking",null],
   ["DENSSNAG","Snags/ha","Wildlife","Snags/ha"],["DENSCAV","Cavity trees/ha","Wildlife","Cavity/ha"],["DENSCWD","Coarse woody debris (pieces/ha)","Wildlife","CWD/ha"],
+  /* v559 (Chris, 2026-12-12: "ensure that the geodatabase is appropriately updated … our ability to select fields"): the Sampling Error
+     worksheet's figures for the compartment */
+  ["BASE95","Basal area ± at 95 % (m²/ha)","Precision","se:BA ± 95 m2"],["BASE95PCT","Basal area ± at 95 % (% of the mean)","Precision","se:BA ± 95 %"],
+  ["BACV","Basal area coefficient of variation (%)","Precision","se:BA CV %"],["PLOTSNEED","Plots needed for ± 20 %","Precision","se:Plots needed 20"],["PRECISION","Precision class (Good / Fair / Indicative)","Precision","se:Precision"],
   ["SOILTEXT","Soil / texture","Site","site:Soil / Texture"],["MOISTURE","Moisture regime","Site","site:Moisture"],["SOILDEPTH","Soil depth","Site","site:Depth"],
   ["TOPOGRAPH","Topography","Site","site:Topography"],["ROCKINESS","Rockiness","Site","site:Rockiness"],["ACCESS","Access","Site","site:Access"],
   ["SOILS","Soil (province's Soil Survey Complex, main soil under the compartment)","Site",null],["PHYSIO","Physiographic region (Chapman & Putnam)","Site",null],["LANDFORM","Physiographic landform (Chapman & Putnam)","Site",null],
@@ -16526,8 +16625,9 @@ const GX_CF_=[
 function compParse_(s){ const o={}; let txt=String(s||"");
   /* "Mh5 Or3 Be1 ( By Cb Pw )1" or "(Iw, Mm, Ap)": brackets = under 5 %, counted as 0.3 of a tenth each */
   const br=[]; txt=txt.replace(/\(([^)]*)\)\s*\d*/g,(m,g)=>{ br.push(g); return " "; });
-  txt.replace(/([A-Z][a-z]{0,2})\s*(\d+(?:\.\d+)?)/g,(m,c,n)=>{ o[c]=(o[c]||0)+ +n; return m; });
-  br.join(" ").split(/[\s,]+/).filter(Boolean).forEach(c=>{ if(/^[A-Z][a-z]{0,2}$/.test(c)&&!(c in o)) o[c]=0.3; });
+  const ca=c=>(typeof SP_ALIAS_!=="undefined"&&SP_ALIAS_[c])||c;      /* v559: Ch is Chor */
+  txt.replace(/([A-Z][a-z]{0,3})\s*(\d+(?:\.\d+)?)/g,(m,c,n)=>{ c=ca(c); o[c]=(o[c]||0)+ +n; return m; });
+  br.join(" ").split(/[\s,]+/).filter(Boolean).forEach(c=>{ c=ca(c); if(/^[A-Z][a-z]{0,3}$/.test(c)&&!(c in o)) o[c]=0.3; });
   return o; }
 const MI_CONIF_=["Pw","Pr","Ps","Pj","Pp","Sw","Sn","Sb","Sr","Ce","He","La","Lb","Bf","Cw","Jr","Pa","Px","Sx","Lj","Le"];
 const MI_DECID_CONIF_EXC_=["Lb"];      // black locust is Lb in these files — a deciduous tree
@@ -16568,14 +16668,14 @@ function gxLandClass_(own, ft, ba){ const o=String(own||"").trim(); if(o) return
   if(GX_PLANT_FT_.indexOf(f)>=0) return "Plantation"; if(f||b>0) return "Natural forest"; return ""; }
 const GX_LANDCLASSES_=["Natural forest","Plantation","Meadow","Wetland"];
 /* the fields the v545 layer had, under their FRI names — the starting choice */
-const GX_CF_USUAL_=["FORTYPE","LANDCLASS","PLOTS","SPECCOMP","DOMSP","BASAAREA","AVERDBH","OVERDENS","AGE","AGESOURCE","YEAREST","HT","AGSPCNT","VTOTPETHA","CORDSHA","STOCKING","CANOPCLOS","SITEINDEX","COMPADVA","DENSADVA","COMPEARL","DENSEARL","REGNSTATE","DENSSNAG","DENSCAV","DENSCWD","COMMENT"];
+const GX_CF_USUAL_=["FORTYPE","LANDCLASS","PLOTS","SPECCOMP","DOMSP","BASAAREA","AVERDBH","OVERDENS","AGE","AGESOURCE","YEAREST","HT","AGSPCNT","VTOTPETHA","CORDSHA","STOCKING","CANOPCLOS","SITEINDEX","COMPADVA","DENSADVA","COMPEARL","DENSEARL","REGNSTATE","DENSSNAG","DENSCAV","DENSCWD","BASE95PCT","PRECISION","COMMENT"];
 const GX_PLANT_FT_=["red pine","white pine","spruce - larch","other conifer plantation","plantation"];
 function gxCfChosen_(){ let a=null; try{ a=JSON.parse(STORE&&STORE.getItem("fi_gxcols")); }catch(e){} return Array.isArray(a)?a.filter(f=>GX_CF_.some(x=>x[0]===f)):GX_CF_USUAL_.slice(); }
 function gxCfSave_(list){ try{ STORE&&STORE.setItem("fi_gxcols",JSON.stringify(list)); }catch(e){} }
 /* one compartment's values: the Excel's row (Compartment Summary + Site Conditions), else the standanalysis feed, then the worked-out ones */
 function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
   const o={}, cell=(T,h)=>{ if(!T||!T.row) return undefined; const i=typeof h==="string"?T.head.indexOf(h):T.head.findIndex(x=>h.test(x)); return i<0?undefined:T.row[i]; };
-  GX_CF_.forEach(([f,,,h])=>{ if(h==null) return; const v=typeof h==="string"&&h.indexOf("site:")===0?cell(site,h.slice(5)):cell(cs,h); if(v!==undefined) o[f]=v; });
+  GX_CF_.forEach(([f,,,h])=>{ if(h==null) return; const v=typeof h==="string"&&h.indexOf("site:")===0?cell(site,h.slice(5)):typeof h==="string"&&h.indexOf("se:")===0?cell(own.__se,h.slice(3)):cell(cs,h); if(v!==undefined) o[f]=v; });
   if(a){ const A={FORTYPE:a.ft, PLOTS:a.nplots, SPECCOMP:a.comp, SAPLCOMP:a.sapComp, BASAAREA:a.ba, AVERDBH:a.qmd, OVERDENS:a.stems,
       AGE:(a.age==null||a.age==="")?"":(a.ageRange?String(a.ageRange).replace(/\u2013/g,"-"):String(a.age))+(a.ageEst&&!a.ageLayer?"*":""), AGESOURCE:a.ageSrc, HT:a.ht, AGSPCNT:a.ags,
       VTOTPETHA:a.vol, CORDSHA:a.cords, STOCKING:a.stk, CANOPCLOS:a.cc, COMPADVA:a.advComp, DENSADVA:a.advSph, COMPEARL:a.earlyComp, DENSEARL:a.earlySph,
@@ -16621,7 +16721,7 @@ function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{
       if(SA){ a=SA[propK_(t)+"\u0001"+propK_(c.name)]||SA[propK_(c.name)]; if(a&&a.tract&&propK_(a.tract)!==propK_(t)) a=null; SA_hit=!!a; }
       /* v551: the chosen inventory fields, from the Excel's Compartment Summary / Site Conditions rows (CSX), else the feed */
       { const key=propK_(t)+"\u0001"+propK_(c.name), X=CSX||{}, csr=X.cs&&(X.cs.by[key]||X.cs.by["\u0001"+propK_(c.name)]), str=X.site&&(X.site.by[key]||X.site.by["\u0001"+propK_(c.name)]);
-        const pd=plotDates[key]||[], cfo=(cfGet_(t,c.name)||{}).fields||{}, geo=(X.geo||{})[key]||{}, F=gxCfValues_(csr?{head:X.cs.head,row:csr}:null, str?{head:X.site.head,row:str}:null, a, v.CALC_HA, pd, Object.assign({}, geo, {LANDCLASS:cfo.LANDCLASS, ELC:cfo.ELC}));
+        const pd=plotDates[key]||[], cfo=(cfGet_(t,c.name)||{}).fields||{}, geo=(X.geo||{})[key]||{}, ser=X.se&&(X.se.by[key]||X.se.by["\u0001"+propK_(c.name)]), F=gxCfValues_(csr?{head:X.cs.head,row:csr}:null, str?{head:X.site.head,row:str}:null, a, v.CALC_HA, pd, Object.assign({}, geo, {LANDCLASS:cfo.LANDCLASS, ELC:cfo.ELC, __se:ser?{head:X.se.head,row:ser}:null}));
         if(csr||a||pd.length){ SA_hit=true; gxCfChosen_().forEach(k=>{ v[k]=F[k]==null?"":F[k]; if(cCols.indexOf(k)<0) cCols.push(k); }); } }
       try{ const cf=cfGet_(t,c.name); if(cf&&cf.fields) Object.keys(cf.fields).forEach(k=>{ const kk=String(k).toUpperCase(); if(v[kk]!==undefined) return; v[kk]=cf.fields[k]; if(cCols.indexOf(kk)<0) cCols.push(kk); }); }catch(e){}
       try{ const cf=cfGet_(t,c.name); if(cf&&cf.fields&&(!SA_hit||v.AGE==="")&&cf.fields.AGE!=null&&String(cf.fields.AGE).trim()!==""){ v.AGE=ageNowTxt_(cf.fields); if(cCols.indexOf("AGE")<0) cCols.push("AGE"); } }catch(e){}
@@ -16936,7 +17036,7 @@ function csGeoFill_(id){ const c=(PROPS.shapes||{})[id]; if(!c) return; _csGeo=n
   gxGeoAt_(p,["SOILS","PHYSIO","LANDFORM"]).then(o=>{ _csGeo={id, o}; const e2=$("csGeo"); if(e2) e2.innerHTML=(o.SOILS||o.PHYSIO||o.LANDFORM)?["Soil: <b>"+esc(o.SOILS||"—")+"</b>","Physiography: <b>"+esc([o.PHYSIO,o.LANDFORM].filter(Boolean).join(" · ")||"—")+"</b>"].join("<br>"):"Soil and physiography: none found here."; }).catch(()=>{}); }
 /* v551: the gxcomp answer indexed by property + Stand ID ("\u0001"+stand when the property is not known) */
 function gxCsIndex_(r){ const one=T=>{ if(!T||!Array.isArray(T.head)) return null; const by={}; (T.rows||[]).forEach(x=>{ by[propK_(x.tract||"")+"\u0001"+propK_(x.stand)]=x.v; if(!by["\u0001"+propK_(x.stand)]) by["\u0001"+propK_(x.stand)]=x.v; }); return {head:T.head.map(String), by}; };
-  return {cs:one(r.cs), site:one(r.site)}; }
+  return {cs:one(r.cs), site:one(r.site), se:one(r.se)}; }
 /* v551: the compartment fields to include — ticked by group; remembered on this device */
 function gxFieldsHtml_(){ const ch=gxCfChosen_(), groups=[]; GX_CF_.forEach(x=>{ if(groups.indexOf(x[2])<0) groups.push(x[2]); });
   return `<details id="gxFlds" style="margin:0 0 12px"><summary style="cursor:pointer;font-size:13px">Compartment fields — <b id="gxFldN">${ch.length}</b> of ${GX_CF_.length} chosen</summary>`+
@@ -16971,7 +17071,7 @@ async function gxRun_(opts){ if(_gx&&_gx.busy) return;
       try{ const r=await new Promise(res=>jsonp_("action=standanalysis&email="+encodeURIComponent(cruiserEmail||""),x=>res(x),60000)); if(r&&Array.isArray(r.stands)) SA=standAnIndex_(r.stands); }catch(e){} }
     /* v551: the Excel's Compartment Summary and Site Conditions rows, for the chosen fields */
     let CSX=null; if(connected&&!isOffline()&&gxCfChosen_().length){ gxSay_("Building the compartment summaries on the Sheet (up to a minute)…");
-      try{ const r=await new Promise(res=>jsonp_("action=gxcomp&tract="+encodeURIComponent(tv==="*"?"":tv)+"&email="+encodeURIComponent(cruiserEmail||""),x=>res(x),130000)); if(r&&r.ok) CSX=gxCsIndex_(r); }catch(e){} }
+      try{ const r=await new Promise(res=>jsonp_("action=gxcomp&tract="+encodeURIComponent(tv==="*"?"":tv)+"&email="+encodeURIComponent(cruiserEmail||"")+(gxCfChosen_().some(k=>GX_CF_.some(x=>x[0]===k&&/^se:/.test(String(x[3]||""))))?"&se=1":""),x=>res(x),130000)); if(r&&r.ok) CSX=gxCsIndex_(r); }catch(e){} }
     /* v551: soils and physiography under each compartment, from the province's and the OGS's live layers */
     if(connected&&!isOffline()&&gxCfChosen_().some(k=>k==="SOILS"||k==="PHYSIO"||k==="LANDFORM")){ CSX=CSX||{}; try{ CSX.geo=await gxGeoLookup_(tracts, (d,n)=>gxSay_("Soils and physiography "+d+" of "+n+"…")); }catch(e){} }
     /* v545 (Chris, 2026-12-09: the road layer "does not contain the road names") — the road lines carry only OGF_ID and type;
@@ -17034,9 +17134,9 @@ function mmDownload_(k, how){ const m=_mmLast; if(!m) return; const b=k==="pdf"?
   a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000); }
 /* v547: a made map emailed — the copy already on its way to Drive is the one mailed (by its full name, so the PDF and not the JPEG) */
 function mmMail_(k){ const m=_mmLast; if(!m) return; const name=m.base+"."+k;
-  if(mailNeedsEmail_()){ toast("Set your email under ☰ Menu → You & your account first",true); return; }
+  if(mailNeedsEmail_()){ toast("Set your email under ☰ Menu → ⚙️ Settings & help → Your name & email first",true); return; }
   if(m.toDrive) mailExport_(name); else deliver_(k==="pdf"?m.pdfBlob:m.jpgBlob, name, "map", "mail"); }
-function pkMail_(){ const m=_pkLast; if(!m) return; if(mailNeedsEmail_()){ toast("Set your email under ☰ Menu → You & your account first",true); return; }
+function pkMail_(){ const m=_pkLast; if(!m) return; if(mailNeedsEmail_()){ toast("Set your email under ☰ Menu → ⚙️ Settings & help → Your name & email first",true); return; }
   if(m.toDrive) mailExport_(m.base+".pdf"); else deliver_(m.blob, m.base+".pdf", "map", "mail"); }
 /* The options, then make it. */
 function mmOpen_(kind){
@@ -17760,7 +17860,7 @@ function pkCompPage_(tract, row, an, s, sheetOk){
   /* the written summary */
   const notes=an&&an.notes?String(an.notes):""; y+=30; ctx.textAlign="left"; ctx.fillStyle="#111"; ctx.font="bold 30px "+PK_F; ctx.fillText("Summary",PK_X,y); y+=44;
   if(notes){ ctx.save(); ctx.beginPath(); ctx.rect(PK_X,y-30,PK_W,MM_H-160-y); ctx.clip(); const y2=pkText_(ctx,notes,PK_X,y,PK_W,24,34,"#111"); ctx.restore(); if(y2>MM_H-160){ ctx.font="20px "+PK_F; ctx.fillStyle="#8a5a00"; ctx.fillText("(the summary continues in the Sheet's Note Summaries tab)",PK_X,MM_H-140); } }
-  else { ctx.font="24px "+PK_F; ctx.fillStyle="#555"; ctx.fillText(sheetOk?"No written summary for this compartment yet (Menu → Write compartment summaries).":"Not available without the Sheet.",PK_X,y); }
+  else { ctx.font="24px "+PK_F; ctx.fillStyle="#555"; ctx.fillText(sheetOk?"No written summary for this compartment yet (☰ Menu → Show all tools → See the results → Write the compartment summaries).":"Not available without the Sheet.",PK_X,y); }
   return cv;
 }
 async function pkCompPages_(tract, notes){
