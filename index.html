@@ -617,6 +617,26 @@ try{ (function(){
   body.tree-extra #treeRows .rep.tree .tx, #treeRows .rep.tree.has-tx .tx{ display:block; }      /* on a second line, same widths */
   #treeRows .rep.tree .del{ grid-row:1; grid-column:4; width:44px; }
   .tx-toggle{ display:block; margin:8px 0 0 auto; background:none; border:none; color:#8fe6a0; font:600 13px system-ui; padding:8px 4px; min-height:40px; }
+
+  /* v561 — the opening screen for someone new (Chris, 2026-12-12): words, not bare symbols; the normal font; office tools tucked away */
+  .map-top .map-sp{ flex:1 1 auto; min-width:0; }
+  .map-load{ font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif !important; font-weight:700; font-size:13px; }
+  .map-back{ font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; font-size:14px; }
+  .map-standpill{ position:absolute; left:10px; top:calc(60px + env(safe-area-inset-top)); z-index:5150; flex:none; overflow:visible; display:none;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:rgba(15,30,13,.92); border:1px solid #c8952a; border-radius:10px; padding:6px 11px; box-shadow:0 2px 8px rgba(0,0,0,.45); max-width:55vw; }
+  .map-standpill.in{ display:block; }
+  .map-standpill .k{ display:inline; font-size:13px; letter-spacing:0; text-transform:none; color:#dcefe0; margin-right:5px; }
+  .map-standpill b, .map-standpill.in b{ display:inline; font-size:15px; color:#e8b84b; }
+  body.bar-open .map-standpill, body.moving .map-standpill{ display:none !important; }
+  .map-top .netstat.lbl{ flex-direction:column; gap:2px; min-width:42px; min-height:40px; padding:3px 5px; border-radius:10px; line-height:1; }
+  .map-top .netstat .nl{ font:700 11px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:#dcefe0; white-space:nowrap; }
+  .map-top .netstat.syncbtn.lbl{ font-size:16px; }
+  .netstat.syncbtn.busy{ animation:none; } .netstat.syncbtn.busy .si{ display:inline-block; animation:fiSpin 1s linear infinite; }
+  .map-legend{ font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; font-size:13px; }
+  .map-legend i{ width:11px; height:11px; }
+  .map-chips button{ font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; font-size:13px; }
+  body:not(.menu-full) .map-rail [data-adv]{ display:none !important; }
+  @media (max-width:380px){ .map-top .netstat.lbl{ min-width:38px; padding:3px 3px; } .map-top .netstat .nl{ font-size:10.5px; } }
 </style>
 </head>
 <body>
@@ -857,11 +877,12 @@ try{ (function(){
   <div class="map-top">
     <span class="map-brand">🌲 FRI</span>
     <button class="map-back" type="button" onclick="closeMap()">‹ Form</button>
-    <div class="map-standpill" id="mapStandPill"><span class="k">In stand</span><b id="mapStandVal">—</b></div>
+    <span class="map-sp"></span>
+    <div class="map-standpill" id="mapStandPill"><span class="k">You are in stand</span><b id="mapStandVal">—</b></div>
     <button class="map-load accent" type="button" onclick="toggleLayersMenu()" title="What shows on the map: layers on and off, the property, style, files">◫ Layers</button>
     <button class="map-load tools" type="button" onclick="openMore()" title="Menu: analysis, reports, exports, this device">☰ Menu</button>
-    <button class="netstat syncbtn" type="button" id="mapSyncBtn" onclick="syncNow_()" title="Sync now: send this phone's plots and map changes, then fetch the property's plots, sample points and layers from the Sheet">⟳</button>
-    <button class="netstat" type="button" id="netStatMap" onclick="netStatOpen_()" title="Connection and sending status"><span class="nd"></span></button>
+    <button class="netstat syncbtn lbl" type="button" id="mapSyncBtn" onclick="syncNow_()" title="Send this phone's plots and map changes to the Sheet, then fetch the property's plots, sample points and layers"><span class="si">⟳</span><span class="nl">Send</span></button>
+    <button class="netstat lbl" type="button" id="netStatMap" onclick="netStatOpen_()" title="Connection and sending status"><span class="nd"></span><span class="nl" id="netStatMapTxt">Sent</span></button>
   </div>
   <div class="layers-menu" id="layersMenu" style="display:none">
     <div class="layers-scroll">
@@ -1050,13 +1071,13 @@ try{ (function(){
   <div id="fmap"></div>
   <div class="map-rail">
     <!-- tap-to-place button removed: use "＋ Create inventory plot" (crosshair/GPS) instead; tapping conflicted with selecting polygons -->
-    <button class="map-tool" id="toolSetup" type="button" onclick="pwOpen_()" title="Add a property, or change one: its outline, compartments, names and MFTIP classes"><span class="mt-i">＋</span><span class="mt-l">Set up</span></button>
+    <button class="map-tool" id="toolSetup" data-adv="1" type="button" onclick="pwOpen_()" title="Add a property, or change one: its outline, compartments, names and MFTIP classes"><span class="mt-i">＋</span><span class="mt-l">Set up</span></button>
     <button class="map-tool" id="toolFind" type="button" onclick="findOpen_()" title="Find an address or a property"><span class="mt-i">🔎</span><span class="mt-l">Find</span></button>
     <button class="map-tool" id="toolProp" type="button" onclick="propBarOpen_()" title="The property shown on the map: pick it, its details, its maps"><span class="mt-i">🏠</span><span class="mt-l">Property</span></button>
     <!-- v470: 🏷 Names and 🏙 Towns are switches in ◫ Layers now (they looked like active tools, and the rail ran off small phones) -->
     <div class="rail-gap"></div>
     <div class="rail-item">
-      <button class="map-tool" id="toolEdit" type="button" onclick="railEditToggle_()" title="Map tools: text, points and lines for the maps, sample points, measuring"><span class="mt-i">🧰</span><span class="mt-l">Map tools</span></button>
+      <button class="map-tool" id="toolEdit" type="button" onclick="railEditToggle_()" title="Draw on the map: text, points and lines for the printed maps, sample points, measuring"><span class="mt-i">🧰</span><span class="mt-l">Draw on map</span></button>
       <div class="rail-sub" id="railEdit" onclick="railEditToggle_(true)">
         <button class="map-tool" id="toolText" type="button" onclick="mnOpen_()" title="Notes and arrows for the maps"><span class="mt-i">✎</span><span class="mt-l">Text</span></button>
         <button class="map-tool" id="toolPoints" type="button" onclick="ftOpen_()" title="Buildings, gates and special features for the maps"><span class="mt-i">📍</span><span class="mt-l">Points</span></button>
@@ -1067,7 +1088,7 @@ try{ (function(){
     </div>
     <div class="rail-gap"></div>
     <div class="rail-item">
-      <button class="map-tool" id="toolField" type="button" onclick="railFieldToggle_()" title="Field: record a track, lay out a route, count plots, select plots"><span class="mt-i">🥾</span><span class="mt-l">Field</span><span class="rail-rec" id="railRec" style="display:none">REC</span></button>
+      <button class="map-tool" id="toolField" type="button" onclick="railFieldToggle_()" title="Walk &amp; record: record a track, lay out a route, count plots, select plots"><span class="mt-i">🥾</span><span class="mt-l">Walk &amp; record</span><span class="rail-rec" id="railRec" style="display:none">REC</span></button>
       <div class="rail-sub" id="railField">
         <button class="map-tool" id="toolTrack" type="button" onclick="toggleTrack()" title="Record where you walk"><span class="mt-i">⏺</span><span class="mt-l">Track</span></button>
         <button class="map-tool" id="toolRoute" type="button" onclick="toggleRoute()" title="Lay out a cruise line to follow"><span class="mt-i">〰️</span><span class="mt-l">Route</span></button>
@@ -1102,9 +1123,9 @@ try{ (function(){
   <div class="map-legend" id="mapLegend">
     <!-- The legend grows with the crew, so it can cover a good part of a phone screen. Tapping the
          header collapses it to a single line; the choice is remembered. -->
-    <span id="lgToggle" onclick="toggleLegend_()" style="cursor:pointer;font-weight:700;letter-spacing:.04em;opacity:.85">KEY ▾</span>
-    <span><i style="background:#4caf50"></i>You</span>
-    <span><i style="background:#ffffff;border:1.5px solid #1c2b1e;border-radius:50%"></i>Reference</span>
+    <span id="lgToggle" onclick="toggleLegend_()" style="cursor:pointer;font-weight:700;letter-spacing:.04em;opacity:.85">Key ▾</span>
+    <span><i style="background:#4caf50"></i>You are here</span>
+    <span><i style="background:#ffffff;border:1.5px solid #1c2b1e;border-radius:50%"></i>Sample point</span>
     <span id="lgWho" style="display:none"></span>
     <span><i style="background:transparent;border:1px solid #8fd18a"></i>Stand</span>
     <span id="legImported" style="display:none"><i style="background:#4aa3e0;border-radius:50%"></i>Imported</span>
@@ -1506,7 +1527,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-12 · v560";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-12 · v561";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3825,7 +3846,7 @@ function emailSummaryPdf(tract, extra){ if(_analysisSet==="audit" && limitedNo_(
   const t=String(tract||"").trim();
   const to=String(cruiserEmail||"").trim();
   const dl=/&dl=1/.test(extra||"");      /* v547 */
-  toast(dl?`Building ${t?`“${t}” `:""}PDF… it downloads when ready (may take ~15s)`:`Building ${t?`“${t}” `:""}PDF and emailing… (may take ~15s)`);
+  toast(dl?`Building ${t?`“${t}” `:""}PDF… it downloads when ready (may take a minute)`:`Building ${t?`“${t}” `:""}PDF and emailing… (may take a minute)`);
   fetchJson_("summarypdf&set="+encodeURIComponent(_analysisSet||"main")+(t?"&tract="+encodeURIComponent(t):"")+(to?"&to="+encodeURIComponent(to):"")+(extra||""), (r,err)=>{
     if(r&&r.ok&&r.dl&&r.data){ try{ dl_(b64Blob_(r.data,r.mime||"application/pdf"),r.name||"FRI Summary.pdf"); toast(`✓ Summary PDF downloaded${r.tract?` — ${r.tract}`:""}`); }catch(e){ toast("The PDF came back but couldn't be saved",true); } return; }
     if(r&&r.ok){ toast(`✓ Summary PDF emailed to ${r.to}${r.tract?` — ${r.tract}`:""} · ${r.count} table${r.count>1?"s":""}`); }
@@ -3884,7 +3905,7 @@ function autoAssignStands(){
   const total=saved.length+auditPlots.length;
   if(!total){ toast("No plots to assign",true); return; }
   const haveBounds = (typeof BOUND!=="undefined"&&BOUND&&BOUND.features&&BOUND.features.length) || (typeof polys!=="undefined"&&polys.length);
-  if(!haveBounds){ toast("No compartments on this phone yet — add a property with ＋ Set up on the map, or load a compartment file under ◫ Layers → Files",true); return; }
+  if(!haveBounds){ toast("No compartments on this phone yet — add a property with 🏠 Property → ＋ Set up a new property on the map, or load a compartment file under ◫ Layers → Files",true); return; }
   const allP=saved.concat(auditPlots);
   const blanks=allP.filter(p=>!String(p.STANDID||"").trim()).length;
   const withStand=total-blanks;
@@ -4183,8 +4204,9 @@ function netDot(){ const q=saved.filter(p=>!p._sent).length; const d=$("netDot")
 /* v470: the ● chip — green: all sent; amber: offline or plots waiting; orange: the Sheet hasn't answered lately */
 function netStat_(){ const q=(saved||[]).filter(p=>!p._sent).length, off=isOffline(), bad=_netBad && Date.now()-_netBad<5*60000;
   const cls=bad?"bad":off?"off":q?"q":"", txt=off?"Offline":q?q+" to send":bad?"Sheet?":"";
-  ["netStatForm","netStatMap"].forEach(id=>{ const b=$(id); if(!b) return; b.className="netstat"+(cls?" "+cls:""); b.title=(off?"Offline":bad?"The Sheet hasn't answered lately":q?q+" plot(s) waiting to send":"Online — everything sent")+" · tap for details"; });
-  const t=$("netStatTxt"); if(t) t.textContent=txt; }
+  ["netStatForm","netStatMap"].forEach(id=>{ const b=$(id); if(!b) return; b.className="netstat"+(id==="netStatMap"?" lbl":"")+(cls?" "+cls:""); b.title=(off?"Offline":bad?"The Sheet hasn't answered lately":q?q+" plot(s) waiting to send":"Online — everything sent")+" · tap for details"; });
+  const t=$("netStatTxt"); if(t) t.textContent=txt;
+  const tm=$("netStatMapTxt"); if(tm) tm.textContent=off?"Offline":q?q+" to send":bad?"No reply":"Sent"; }      /* v561: the map's chip always says it in words */
 function netStatOpen_(){ const q=(saved||[]).filter(p=>!p._sent).length, off=isOffline();
   const line=(c,h)=>`<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="width:11px;height:11px;border-radius:50%;background:${c};flex:none"></span><span>${h}</span></div>`;
   let h=`<div style="font-size:14px;line-height:1.5;color:#eafae8">`+
@@ -4832,7 +4854,7 @@ function menuFullToggle_(){ const full=!menuFull_(); try{ if(STORE) STORE.setIte
 /* v560 — 🖨 Make a map from the ☰ Menu opens its own chooser here (it used to open ◫ Layers on its Property tab, which looked like
    nothing had happened to someone new). The same block as Layers → Property (mmMenuHtml_), with the property chooser above it. A
    button inside closes this sheet before its own panel opens. */
-function mmMenuSheet_(){ const ts=propTracts_(); if(!ts.length){ toast("No property on this phone yet — tap ＋ Set up on the map to add one",true); return; }
+function mmMenuSheet_(){ const ts=propTracts_(); if(!ts.length){ toast("No property on this phone yet — on the map, tap 🏠 Property → ＋ Set up a new property",true); return; }
   const cur=propActiveTract_();
   const sel=`<label style="display:block;font-size:14px;color:#cfe6d4;margin:0 0 4px">Which property?</label>`+
     `<select id="mmSheetSel" onchange="mmSheetPick_(this.value)" style="width:100%;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
@@ -5396,8 +5418,8 @@ function frStep_(n){ _fr=n; const t=document.querySelector("#cruiserModal .modal
       B("frLocate_()","📍 Allow location",true)+B("frStep_(3)","Not now");
   else if(n===3) h=`<div style="color:#8fe6a0;font-size:12px;letter-spacing:.08em">WELCOME · STEP 3 OF 3</div><div class="modal-title" style="margin-top:4px">A property to work in</div>`+
       `<div class="hint" style="font-size:14px;line-height:1.5">Plots, maps and reports are kept by property.</div>`+
-      B("frDone_();openMap().then(()=>pwOpen_())","＋ Set up a new property",true)+
-      B("frDone_();openMap().then(()=>findOpen_())","🔎 Find one already in the Sheet")+
+      B("frDone_();openMap().then(()=>findOpen_())","🔎 Find one already in the Sheet",true)+      /* v561: joining a property comes first */
+      B("frDone_();openMap().then(()=>pwOpen_())","＋ Set up a new property")+
       B("frDone_()","Just start entering plots");
   if(!h) return done();
   let m=$("frModal"); if(!m){ m=document.createElement("div"); m.id="frModal"; m.className="modal"; document.body.appendChild(m); }
@@ -7049,7 +7071,7 @@ function repOptsParams_(){
   if(surv.length){ q+="&surv="+encodeURIComponent(JSON.stringify(surv)); try{ if(STORE) STORE.setItem("fi_presc_"+String(t).toLowerCase(), JSON.stringify(loc)); }catch(e){} }
   return q;
 }
-/* v540: the Excel button adds the worksheet choice (the PDF keeps every summary) */
+/* v540: the Excel button adds the worksheet choice (v561: the PDF too) */
 function repOptsParamsXlsx_(){ const q=repOptsParams_(); if(q===null) return null; const tb=repTabsParam_(); if(tb===null){ toast("Tick at least one worksheet",true); return null; } return q+tb+repCsParam_()+repPsParam_();
 }
 function fetchTractList_(preselect){
@@ -7070,7 +7092,9 @@ function repMoreToggle_(d){ if(d&&d.open){ const b=$("repMoreList"); if(b) b.inn
 function repTracts_(){ const t=$("reportTractSel").value; if(!t||String(t).indexOf(AREA_ONLY_)===0) return t; const more=[...document.querySelectorAll(".repMt")].filter(i=>i.checked).map(i=>i.value).filter(v=>v!==t);
   return more.length?[t].concat(more).join("\n"):t; }
 function runReport(){ const how=deliverChosen_("mail"); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q+(how==="dl"?"&dl=1":"")); }
-function runReportPdf(){ const how=deliverChosen_("mail"); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q=repOptsParams_(); if(q===null) return; closeReportModal(); emailSummaryPdf(t,q+(how==="dl"?"&dl=1":"")); }
+function runReportPdf(){ const how=deliverChosen_("mail"); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q0=repOptsParams_(); if(q0===null) return;
+  /* v561: the PDF is made from the client workbook, so it takes the same worksheets and columns as the Excel (none ticked: the usual ones) */
+  const q=q0+(repTabsParam_()||"")+repCsParam_()+repPsParam_(); closeReportModal(); emailSummaryPdf(t,q+(how==="dl"?"&dl=1":"")); }
 // Email the workbook (data + all summary tabs) to the person's own address. A tract analyses that property alone.
 /* ---------- v496: the export's progress, with "Send as is" ----------
    Chris (2026-11-24): pressing export gave no sign it was working or how far along it was, and no way to have the file
@@ -7994,6 +8018,7 @@ checkDraft(); // if a previous session left a plot unsaved, offer to resume it
 $("addModalInput").addEventListener("input",()=>{ if($("addModalCodeRow").style.display!=="none" && !codeManual) $("addModalCode").value=suggestCode($("addModalInput").value); });
 $("addModalCode").addEventListener("input",()=>{ codeManual=true; });
 renderCruiser();
+try{ menuFullApply_(); }catch(e){}      /* v561: the simple tool set from the start — the map rail hides ＋ Set up too */
 if(navigator.storage && navigator.storage.persist){ navigator.storage.persist().catch(()=>{}); } // ask the browser not to evict our data
 if(!cruiser && $("draftRestore").style.display!=="flex"){ let fr=null; try{ fr=STORE&&STORE.getItem("fi_firstrun"); }catch(e){} if(!fr) frStart_(); else openCruiser(); } // ask once on a new device (v470: the welcome steps)
 // offline app: cache the page so it opens with no signal (live site only; no-op in sandbox)
@@ -9561,7 +9586,7 @@ function toggleLegend_(){
   const el=$("mapLegend"); if(!el) return;
   const mini=!el.classList.contains("mini");
   el.classList.toggle("mini", mini);
-  const t=$("lgToggle"); if(t) t.textContent = mini ? "KEY ▸" : "KEY ▾";
+  const t=$("lgToggle"); if(t) t.textContent = mini ? "Key ▸" : "Key ▾";
   try{ if(STORE) STORE.setItem("fi_legendmini", mini?"1":"0"); }catch(e){}
 }
 function applyLegendPref_(){
@@ -9569,7 +9594,7 @@ function applyLegendPref_(){
     if(!STORE) return;
     if(STORE.getItem("fi_legendmini")!=="0"){      // v413: the key starts folded; a tap opens it and that is remembered
       const el=$("mapLegend"); if(el) el.classList.add("mini");
-      const t=$("lgToggle"); if(t) t.textContent="KEY ▸";
+      const t=$("lgToggle"); if(t) t.textContent="Key ▸";
     }
   }catch(e){}
 }
@@ -10924,7 +10949,7 @@ function scheduleAreaPush_(){ if(_areaPushT) clearTimeout(_areaPushT); _areaPush
 // summary Totals (Total Stems / m³ / Cords) can be computed. Runs automatically on layer load; also manual.
 function pushCompartmentAreas_(silent){
   if(!connected||isOffline()){ if(!silent) toast("Connect to a Sheet first",true); return; }
-  if(!BOUND||!BOUND.features){ if(!silent) toast("No compartments on this phone yet — add a property with ＋ Set up on the map, or load a compartment file under ◫ Layers → Files",true); return; }
+  if(!BOUND||!BOUND.features){ if(!silent) toast("No compartments on this phone yet — add a property with 🏠 Property → ＋ Set up a new property on the map, or load a compartment file under ◫ Layers → Files",true); return; }
   if(!standField){ if(!silent) toast("Pick the Stand name field first (Layers)",true); return; }
   const {areas,srcs}=compartmentAreas_(); const names=Object.keys(areas);
   if(!names.length){ if(!silent) toast("No named compartments in the layer — check the Stand name field",true); return; }
@@ -11517,17 +11542,17 @@ function countInArea_(polys, where){
 /* A plain list of what the rail does, because a tooltip you have to hover for is no use on a phone. */
 /* v470: the help as data — the whole list from ？ Help, or one topic from the ? on a panel */
 const HELP_ROWS=[
-  ["setup","＋","Set up","Add a property step by step: name it, make its outline (draw it, or load the CLTIP viewer's export), cut it into compartments, then name them and set each one's MFTIP class. On a property already set up it opens its page, where any step can be done again."],
+  ["setup","＋","Set up a property (🏠 Property → ＋ Set up a new property)","Add a property step by step: name it, make its outline (draw it, or load the CLTIP viewer's export), cut it into compartments, then name them and set each one's MFTIP class. On a property already set up it opens its page, where any step can be done again."],
   ["find","🔎","Find","Type a property name or a street address and the map goes there. Needs signal for addresses. The pin stays until you clear it."],
   ["prop","🏠","Property","The property shown on the map: pick it (the map zooms to it), open its details and MFTIP areas, make its maps, or open its compartments in ＋ Set up."],
-  ["tools","🧰","Map tools","Opens a row of tools: Text, Points, Lines, Sample and Measure. Tap again to tuck them away."],
+  ["tools","🧰","Draw on map","Opens a row of tools: Text, Points, Lines, Sample and Measure. Tap again to tuck them away."],
   ["text","✎","Text","Notes and arrows for the MFTIP maps: one tap for a note, two for an arrow (tail, then head). Size in inches as printed, bold, colour, and which map it goes on."],
   ["lines","⤳","Lines","Trails, private roads, skid trails and streams — and ponds, wetlands and other areas — for the MFTIP maps: made from the track log you recorded, traced over it, or tapped along the map. Each line has a name, a kind with its own line style, and a note. Shared through the Sheet."],
   ["points","📍","Points","Buildings, gates, species at risk, stick nests, dens and other features for the MFTIP maps: pick the kind, then tap the map (or use your position). Each point can carry a name, a note and photos; a sensitive point is left off a printed map unless asked for. Shared through the Sheet."],
   ["sample","⊞","Sample","A grid of sample points in a compartment: tap the compartment (or draw an area), choose points per ha, a spacing or a % of the area, and how far to keep from the edge. The points are made from a random start and numbered in walking order. Every crew phone gets them; tap one → Place plot here, ⌖ move it, or ＋ add a point to its set at the cross-hair (⌖ Add points by hand on this panel adds them in the compartment under the cross-hair). Export as a shapefile, GPX or CSV; switch them on or off, or remove them, in ◫ Layers."],
   ["nursery","🌱","Nursery plots (☰ Menu → Show all tools)","Valuation plots of nursery stock, kept apart from the forest plots. Set the plot radius, client and valuation date for the property; make a grid with ⊞ Sample, then tap a point → 🌱 Nursery plot here (or ＋ New plot off the grid). Add photos to a plot (📷 take one, or 🖼 from the phone) — they are backed up to your Drive Photos folder like the forest plots' photos. For each tree: species code (it stays from tree to tree), caliper or height, grade and health, defects. The summary gives live trees/ha by compartment with SE, CV, ±% at 95 % and the plots needed for ±15 %, then species × size class × grade per ha and stems from the compartment's area. Each plot goes to the Sheet's Nursery Plots and Nursery Trees tabs and is read back before it shows ✓; the 📗 workbook is made on the phone."],
   ["measure","📐","Measure","Tap two or more points for a distance; close the shape for an area. Nothing is saved."],
-  ["field","🥾","Field","Opens a row of tools for the walk: Track, Route, Count and Select. It says REC while the track is recording."],
+  ["field","🥾","Walk & record","Opens a row of tools for the walk: Track, Route, Count and Select. It says REC while the track is recording."],
   ["track","⏺","Track","Records where you walk, as a line. Tap again to stop. Export it from ◫ Layers → Files."],
   ["route","〰️","Route","Lay out a line of points to walk — a planned cruise line. Can be saved and shared."],
   ["count","#️⃣","Count","How many plots and reference points there are: everything on the map, just what's on the screen, inside a compartment you tap, or inside an area you draw — with the area and plots per hectare."],
@@ -11933,7 +11958,7 @@ function exportCompartmentsAnalysisShp(set){
   let SRC=(BOUND&&BOUND.features&&BOUND.features.length&&standField)?BOUND.features:null, SF=standField;
   if(!SRC){ const t=propActiveTract_(), ts=t?[t]:propTracts_(), fs=[]; ts.forEach(tt=>{ try{ propCompsGeo_(tt).filter(c=>!c.unassigned).forEach(c=>{ const polys=(c.polygons||[]).filter(pg=>pg&&pg[0]&&pg[0].length>=3); if(polys.length) fs.push({properties:{__N:c.name}, geometry:{type:"MultiPolygon", coordinates:polys.map(pg=>pg.map(r=>r.map(q=>[+q[1],+q[0]])))}}); }); }catch(e){} });
     if(fs.length){ SRC=fs; SF="__N"; } }
-  if(!SRC){ toast("No compartments to export — load a compartment file, or make the compartments under ＋ Set up",true); return; }
+  if(!SRC){ toast("No compartments to export — load a compartment file, or make the compartments under 🏠 Property → ＋ Set up a new property",true); return; }
   if(!connected){ toast("Connect to a Sheet first",true); return; }
   const which=(set==="audit")?"audit":"all";   // see exportPlotsAnalysisShp - "main" hid the imported plots
   toast("Fetching stand analysis…");
@@ -12503,7 +12528,7 @@ function tmapB64ToBytes_(dataUrl){
 
 async function exportTractMapsPdf(){
   if (!BOUND || !BOUND.features || !BOUND.features.length){
-    toast("No compartments on this phone yet — add a property with ＋ Set up on the map, or load a compartment file under ◫ Layers → Files", true); return;
+    toast("No compartments on this phone yet — add a property with 🏠 Property → ＋ Set up a new property on the map, or load a compartment file under ◫ Layers → Files", true); return;
   }
   if (!standField){ toast("Pick the stand-name field first (Layers → Stand name field)", true); return; }
   if (isOffline()){ toast("The satellite imagery needs a connection", true); return; }
@@ -13935,7 +13960,7 @@ function propRender_(keep){
   let h=`<div style="font-size:12px;color:#a9c9b0;line-height:1.5;margin-bottom:8px">One record per tract. It goes on the MFTIP maps and the area summary. Saved on this phone, and sent to the Sheet when there is signal.</div>`;
   h+=`<label style="display:block;margin:0 0 10px"><span style="display:block;font-size:12px;color:#a9c9b0;margin-bottom:2px">Property (tract)</span>`+
      sel("ppTract",[["","— choose —"]].concat(list.map(x=>[x,x])),t,`onchange="propPick_(this.value)"`)+`</label>`;
-  if(!t){ box.innerHTML=h+`<div style="color:#e8a33a;font-size:13px">To add a property, tap <b>＋ Set up</b> at the top of the map's right-hand buttons.</div><button type="button" class="btn submit" style="width:100%;margin-top:8px" onclick="closeDataSheet_();openMap();setTimeout(function(){ pwOpen_(); },80)">＋ Set up a property</button>`; return; }
+  if(!t){ box.innerHTML=h+`<div style="color:#e8a33a;font-size:13px">To add a property, tap <b>🏠 Property</b> on the map, then <b>＋ Set up a new property</b>.</div><button type="button" class="btn submit" style="width:100%;margin-top:8px" onclick="closeDataSheet_();openMap();setTimeout(function(){ pwOpen_(); },80)">＋ Set up a property</button>`; return; }
   const p=propGet_(t)||{};
   h+=inp("ppOwner","Owner",p.owner)+
      inp("ppRoll","Roll number (19 digits)",p.roll,`inputmode="numeric" oninput="propRollHint_()"`)+`<div id="ppRollHint" style="font-size:11px;margin:-4px 0 8px;color:#8fae95"></div>`+
@@ -15028,7 +15053,7 @@ let findPin=null, _findSeq=0, _findHits=[];
 /* v413 — the rail's ✎ Edit group (Text, Points, Lines, Draw, Tract, Measure) opens as a row beside the button; it stays
    open while one of those tools is on, and the choice is remembered */
 function railFieldToggle_(force){ const r=document.querySelector(".map-rail"); if(!r) return; const on=force!=null?!!force:!r.classList.contains("field-open"); r.classList.toggle("field-open",on); if(on) r.classList.remove("edit-open"); }
-/* v470: the 🥾 Field button lights up while one of its tools is on, and says REC while the track is recording */
+/* v470: the 🥾 Walk & record button lights up while one of its tools is on, and says REC while the track is recording */
 function railFieldState_(){ const f=$("toolField"); if(!f) return; const sub=[...document.querySelectorAll("#railField .map-tool")];
   f.classList.toggle("has-on", sub.some(b=>b.classList.contains("on")||b.classList.contains("rec")));
   const rec=$("railRec"); if(rec) rec.style.display=(typeof trackActive!=="undefined"&&trackActive)?"block":"none"; }
@@ -15040,7 +15065,7 @@ function propBarOpen_(){ const b=$("propBar"); if(!b) return; try{ findClose_();
   const show=b.style.display!=="block"; b.style.display=show?"block":"none"; const t=$("toolProp"); if(t) t.classList.toggle("on",show); if(show) propBarFill_(); }
 function propBarClose_(){ const b=$("propBar"); if(b) b.style.display="none"; const t=$("toolProp"); if(t) t.classList.remove("on"); }
 function propBarFill_(){ const sel=$("propBarSel"), box=$("propBarBtns"); if(!sel||!box) return; const cur=propActiveTract_(), list=propTracts_();
-  sel.innerHTML=`<option value="">${list.length?"— choose the property to show —":"— no properties yet: tap ＋ Set up —"}</option>`+list.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("");
+  sel.innerHTML=`<option value="">${list.length?"— choose the property to show —":"— no properties yet: tap ＋ Set up a new property below —"}</option>`+list.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("");
   const B=(fn,label,dis,wide)=>`<button type="button" ${dis?"disabled":""} onclick="${fn}" style="${wide?"grid-column:1/-1;":""}padding:9px 6px;border-radius:8px;border:1px solid ${dis?"#2a4030":"#2f7a44"};background:${dis?"#14201a":"#123a1c"};color:${dis?"#6f8a76":"#e8f0e6"};font:inherit;font-size:13px">${label}</button>`;
   const has=!!cur;
   box.innerHTML=B("propBarClose_();openPropSheet_(propActiveTract_())","🏠 Details & areas",!has)+B("propZoomTo_()","🔍 Zoom to it",!has)+
@@ -15049,6 +15074,7 @@ function propBarFill_(){ const sel=$("propBarSel"), box=$("propBarBtns"); if(!se
     B("propBarClose_();_ppTract=propActiveTract_();pwOpen_(propActiveTract_())","✂ Compartments (＋ Set up)",!has)+      /* v470: one home — Set up */
     B("propBarClose_();_ppTract=propActiveTract_();propRename_(propActiveTract_())","✎ Rename property…",!has)+      /* v518 */
     B("propBarClose_();_ppTract=propActiveTract_();propDelete_(propActiveTract_())","🗑 Delete property…",!has)+
+    B("propBarClose_();pwOpen_()","＋ Set up a new property",false,true)+      /* v561: the rail's ＋ Set up is behind Show all tools now */
     ((typeof mapOnly!=="undefined"&&mapOnly)?B("mapOnlyClear_();propBarFill_()","👁 Show all properties",false,true):B("propBarClose_();if($('layersMenu').style.display==='none') toggleLayersMenu(); layersTab_('prop');","☰ Provincial layers & more",false,true));
 }
 function propBarPick_(v){ if(!v) return; propPickActive_(v); propBarFill_(); try{ mmMenuFill_(); }catch(e){} setTimeout(propBarClose_,500); }
@@ -16587,7 +16613,7 @@ const GX_SA_COLS_=[["PLOTS",a=>a.nplots||0],["FOREST_TYPE",a=>a.ft||""],["DOM_SP
    [field, what it is, group, Compartment Summary heading (or a test on it) | null when worked out here] */
 const GX_CF_=[
   ["FORTYPE","Forest type (the app's — Plonski working groups)","Stand","Forest Type"],["FORTYPE_MI","Forest type — Mississauga scheme (Maple, Oak, Hickory, Elm and willow, Walnut, Plantation, Meadow, Wetland)","Stand",null],
-  ["ELC","ELC vegetation type (Southern Ontario, from the species composition)","Stand",null],["LANDCLASS","Land class (Natural forest / Plantation / Meadow / Wetland)","Stand",null],
+  ["ELC_CODE","ELC code (1998 Southern Ontario ELC)","Stand",null],["ELC","ELC vegetation type (1998 Southern Ontario ELC, from the species composition and moisture)","Stand",null],["ELC_FIT","ELC fit (Good, Set by hand, or Check in the field and why)","Stand",null],["LANDCLASS","Land class (Natural forest / Plantation / Meadow / Wetland)","Stand",null],
   ["PLOTS","Number of plots","Stand","Plots"],["INVEDATE","Inventory date (latest plot)","Stand",null],["HA","Area (ha)","Stand","Area ha"],
   ["SPECCOMP","Species composition (≥10 cm, by basal area)","Composition","Comp (>9cm)"],["SAPLCOMP","Sapling composition (6–9 cm)","Composition","Sap Comp"],["DOMSP","Leading species","Composition",null],
   ["AGE","Age (years)","Age","Age"],["AGESOURCE","Age source","Age","Age Source"],["AGECLASS","Age class","Age","Age Class"],["YEAREST","Year established","Age",null],
@@ -16617,6 +16643,218 @@ const GX_CF_=[
   ["TOPOGRAPH","Topography","Site","site:Topography"],["ROCKINESS","Rockiness","Site","site:Rockiness"],["ACCESS","Access","Site","site:Access"],
   ["SOILS","Soil (province's Soil Survey Complex, main soil under the compartment)","Site",null],["PHYSIO","Physiographic region (Chapman & Putnam)","Site",null],["LANDFORM","Physiographic landform (Chapman & Putnam)","Site",null],
   ["COMMENT","Crew notes summary","Notes","Crew Notes"]];
+/* v561 — ELC vegetation type, 1998 Southern Ontario ELC First Approximation (Lee et al. 1998) codes and names as TRCA's 2022
+   vegetation-community list gives them, with TRCA's lettered local types marked "(local type)" (Chris, 2026-12-12: "the 1998
+   version"; all treed types — forest, treed swamp, plantation; pick by species composition and moisture; flag weak fits; local
+   types offered; White pine natural unless marked plantation; thresholds as drafted; three columns: code, type, fit).
+   The same source runs in Code.gs (the Excel, the PDF, the compartment reports) and index.html (the geodatabase), so they agree.
+   elcPick_(comp, forestType, landClass, moisture, texture, nPlots) → { code, type, fit }
+     comp: "Mh4 Pt2 Ce2 Iw1 Bd1 (Bw, El)" — tenths of basal area, trees 10 cm and over; species in brackets (under 5 %) ignored
+     moisture / texture: the crew's values, or the Site Conditions cell ("Fresh — 4 Fresh, 1 Moist", "Fresh/Moist — 2 Fresh, 2 Moist") */
+const ELC98_ = {
+  "FOC1-2": "Dry-Fresh White Pine - Red Pine Coniferous Forest Type", "FOC2-2": "Dry-Fresh White Cedar Coniferous Forest Type",
+  "FOC3-1": "Fresh-Moist Hemlock Coniferous Forest Type", "FOC4-1": "Fresh-Moist White Cedar Coniferous Forest Type",
+  "FOC4-2": "Fresh-Moist White Cedar - Hemlock Coniferous Forest Type", "FOC4-3": "Fresh-Moist White Cedar - Balsam Fir Coniferous Forest Type",
+  "FOC1-a": "Dry-Fresh Scots Pine Coniferous Forest Type (local type)", "FOC2-A": "Dry-Fresh White Cedar - Scots Pine Coniferous Forest Type (local type)",
+  "FOC3-A": "Fresh-Moist Hemlock - White Pine Coniferous Forest Type (local type)", "FOC4-A": "Fresh-Moist White Cedar - White Pine Coniferous Forest Type (local type)",
+  "FOM2-1": "Dry-Fresh White Pine - Oak Mixed Forest Type", "FOM2-2": "Dry-Fresh White Pine - Sugar Maple Mixed Forest Type",
+  "FOM3-1": "Dry-Fresh Hardwood - Hemlock Mixed Forest Type", "FOM3-2": "Dry-Fresh Hemlock - Sugar Maple Mixed Forest Type",
+  "FOM4-1": "Dry-Fresh White Cedar - Paper Birch Mixed Forest Type", "FOM4-2": "Dry-Fresh White Cedar - Poplar Mixed Forest Type",
+  "FOM5-1": "Dry-Fresh Paper Birch Mixed Forest Type", "FOM5-2": "Dry-Fresh Poplar Mixed Forest Type",
+  "FOM6-1": "Fresh-Moist Sugar Maple - Hemlock Mixed Forest Type", "FOM6-2": "Fresh-Moist Hemlock - Hardwood Mixed Forest Type",
+  "FOM7-1": "Fresh-Moist White Cedar - Sugar Maple Mixed Forest Type", "FOM7-2": "Fresh-Moist White Cedar - Hardwood Mixed Forest Type",
+  "FOM8-1": "Fresh-Moist Poplar Mixed Forest Type", "FOM8-2": "Fresh-Moist Paper Birch Mixed Forest Type",
+  "FOM2-A": "Dry-Fresh White Pine - Hardwood Mixed Forest Type (local type)", "FOM4-A": "Dry-Fresh White Cedar - Hardwood Mixed Forest Type (local type)",
+  "FOM8-B": "Fresh-Moist Hardwood Mixed Forest Type (local type)",
+  "FOD1-1": "Dry-Fresh Red Oak Deciduous Forest Type", "FOD1-2": "Dry-Fresh White Oak Deciduous Forest Type", "FOD1-3": "Dry-Fresh Black Oak Deciduous Forest Type",
+  "FOD1-4": "Dry-Fresh Mixed Oak Deciduous Forest Type", "FOD2-1": "Dry-Fresh Oak - Red Maple Deciduous Forest Type", "FOD2-2": "Dry-Fresh Oak - Hickory Deciduous Forest Type",
+  "FOD2-3": "Dry-Fresh Hickory Deciduous Forest Type", "FOD2-4": "Dry-Fresh Oak - Hardwood Deciduous Forest Type", "FOD3-1": "Dry-Fresh Poplar Deciduous Forest Type",
+  "FOD3-2": "Dry-Fresh Paper Birch Deciduous Forest Type", "FOD4-1": "Dry-Fresh Beech Deciduous Forest Type", "FOD4-2": "Dry-Fresh White Ash Deciduous Forest Type",
+  "FOD5-1": "Dry-Fresh Sugar Maple Deciduous Forest Type", "FOD5-2": "Dry-Fresh Sugar Maple - Beech Deciduous Forest Type", "FOD5-3": "Dry-Fresh Sugar Maple - Oak Deciduous Forest Type",
+  "FOD5-4": "Dry-Fresh Sugar Maple - Ironwood Deciduous Forest Type", "FOD5-5": "Dry-Fresh Sugar Maple - Hickory Deciduous Forest Type",
+  "FOD5-6": "Dry-Fresh Sugar Maple - Basswood Deciduous Forest Type", "FOD5-7": "Dry-Fresh Sugar Maple - Black Cherry Deciduous Forest Type",
+  "FOD5-8": "Dry-Fresh Sugar Maple - White Ash Deciduous Forest Type", "FOD5-9": "Dry-Fresh Sugar Maple - Red Maple Deciduous Forest Type",
+  "FOD5-10": "Dry-Fresh Sugar Maple - Paper Birch - Poplar Deciduous Forest Type",
+  "FOD6-1": "Fresh-Moist Sugar Maple - Ash Deciduous Forest Type", "FOD6-2": "Fresh-Moist Sugar Maple - Black Maple Deciduous Forest Type",
+  "FOD6-3": "Fresh-Moist Sugar Maple - Yellow Birch Deciduous Forest Type", "FOD6-4": "Fresh-Moist Sugar Maple - White Elm Deciduous Forest Type",
+  "FOD6-5": "Fresh-Moist Sugar Maple - Hardwood Deciduous Forest Type",
+  "FOD7-1": "Fresh-Moist White Elm Lowland Deciduous Forest Type", "FOD7-2": "Fresh-Moist Ash Lowland Deciduous Forest Type",
+  "FOD7-3": "Fresh-Moist Willow Lowland Deciduous Forest Type", "FOD7-4": "Fresh-Moist Black Walnut Lowland Deciduous Forest Type",
+  "FOD7-5": "Fresh-Moist Black Maple Lowland Deciduous Forest Type", "FOD8-1": "Fresh-Moist Poplar Deciduous Forest Type",
+  "FOD9-1": "Fresh-Moist Oak - Sugar Maple Deciduous Forest Type", "FOD9-2": "Fresh-Moist Oak - Lowland Maple Deciduous Forest Type",
+  "FOD9-3": "Fresh-Moist Bur Oak Deciduous Forest Type", "FOD9-4": "Fresh-Moist Shagbark Hickory Deciduous Forest Type",
+  "FOD9-5": "Fresh-Moist Bitternut Hickory Deciduous Forest Type",
+  "FOD4-A": "Dry-Fresh Ironwood Deciduous Forest Type (local type)", "FOD4-b": "Dry-Fresh Manitoba Maple Deciduous Forest Type (local type)",
+  "FOD4-F": "Dry-Fresh Black Cherry Deciduous Forest Type (local type)", "FOD4-G": "Dry-Fresh Basswood Deciduous Forest Type (local type)",
+  "FOD4-H": "Dry-Fresh Hawthorn - Apple Deciduous Forest Type (local type)", "FOD4-I": "Dry-Fresh Red Maple Deciduous Forest Type (local type)",
+  "FOD7-a": "Fresh-Moist Manitoba Maple Lowland Deciduous Forest Type (local type)", "FOD7-D": "Fresh-Moist Red Maple Lowland Deciduous Forest Type (local type)",
+  "FOD7-F": "Fresh-Moist Basswood Lowland Deciduous Forest Type (local type)", "FOD8-B": "Fresh-Moist Paper Birch Deciduous Forest Type (local type)",
+  "SWC1-1": "White Cedar Mineral Coniferous Swamp Type", "SWC1-2": "White Cedar - Conifer Mineral Coniferous Swamp Type",
+  "SWC2-2": "Hemlock Mineral Coniferous Swamp Type", "SWC3-1": "White Cedar Organic Coniferous Swamp Type",
+  "SWC3-2": "White Cedar - Conifer Organic Coniferous Swamp Type", "SWC4-1": "Tamarack - Black Spruce Organic Coniferous Swamp Type",
+  "SWC4-2": "Tamarack Organic Coniferous Swamp Type",
+  "SWM1-1": "White Cedar - Hardwood Mineral Mixed Swamp Type", "SWM2-1": "Red Maple - Conifer Mineral Mixed Swamp Type",
+  "SWM2-2": "Swamp Maple - Conifer Mineral Mixed Swamp Type", "SWM3-1": "Birch - Conifer Mineral Mixed Swamp Type",
+  "SWM3-2": "Poplar - Conifer Mineral Mixed Swamp Type", "SWM4-1": "White Cedar - Hardwood Organic Mixed Swamp Type",
+  "SWM5-1": "Red Maple - Conifer Organic Mixed Swamp Type", "SWM5-2": "Swamp Maple - Conifer Organic Mixed Swamp Type",
+  "SWM6-1": "Birch - Conifer Organic Mixed Swamp Type", "SWM6-2": "Poplar - Conifer Organic Mixed Swamp Type",
+  "SWD1-2": "Bur Oak Mineral Deciduous Swamp Type", "SWD2-1": "Black Ash Mineral Deciduous Swamp Type", "SWD2-2": "Red (Green) Ash Mineral Deciduous Swamp Type",
+  "SWD3-1": "Red Maple Mineral Deciduous Swamp Type", "SWD3-2": "Silver Maple Mineral Deciduous Swamp Type", "SWD3-3": "Swamp Maple Mineral Deciduous Swamp Type",
+  "SWD4-1": "Willow Mineral Deciduous Swamp Type", "SWD4-2": "White Elm Mineral Deciduous Swamp Type", "SWD4-3": "Paper Birch - Poplar Mineral Deciduous Swamp Type",
+  "SWD4-4": "Yellow Birch Mineral Deciduous Swamp Type", "SWD5-1": "Black Ash Organic Deciduous Swamp Type", "SWD6-1": "Red Maple Organic Deciduous Swamp Type",
+  "SWD6-2": "Silver Maple Organic Deciduous Swamp Type", "SWD6-3": "Swamp Maple Organic Deciduous Swamp Type",
+  "SWD7-1": "Paper Birch - Poplar Organic Deciduous Swamp Type", "SWD7-2": "Yellow Birch Organic Deciduous Swamp Type",
+  "SWD3-4": "Manitoba Maple Mineral Deciduous Swamp Type (local type)",
+  "CUP1-1": "Sugar Maple Deciduous Plantation Type", "CUP1-2": "Basswood Deciduous Plantation Type", "CUP1-3": "Black Walnut Deciduous Plantation Type",
+  "CUP1-4": "Hybrid Poplar Deciduous Plantation Type", "CUP1-5": "Silver Maple Deciduous Plantation Type", "CUP1-7": "Red (Green) Ash Deciduous Plantation Type",
+  "CUP1-8": "Red Oak Deciduous Plantation Type", "CUP2": "Mixed Plantation",
+  "CUP3-1": "Red Pine Coniferous Plantation Type", "CUP3-2": "White Pine Coniferous Plantation Type", "CUP3-3": "Scots Pine Coniferous Plantation Type",
+  "CUP3-4": "Jack Pine Coniferous Plantation Type", "CUP3-5": "Tamarack - European Larch Coniferous Plantation Type", "CUP3-6": "European Larch Coniferous Plantation Type",
+  "CUP3-8": "White Spruce - European Larch Coniferous Plantation Type", "CUP3-9": "Norway Spruce - European Larch Coniferous Plantation Type",
+  "CUP3-C": "White Spruce Coniferous Plantation Type (local type)", "CUP3-e": "Norway Spruce Coniferous Plantation Type (local type)",
+  "CUP3-G": "White Cedar Coniferous Plantation Type (local type)", "CUP3-H": "Mixed Conifer Coniferous Plantation Type (local type)" };
+/* the ecosite named when no type in the list fits */
+const ELC98_ECO_ = { FOC: "Coniferous Forest", FOM: "Mixed Forest", FOD: "Deciduous Forest", SWC: "Coniferous Swamp", SWM: "Mixed Swamp", SWD: "Deciduous Swamp", CUP1: "Deciduous Plantation", CUP3: "Coniferous Plantation" };
+const ELC98_CONIF_ = ["Pw","Pr","Ps","Pj","Pa","Sw","Sn","Sb","Sr","Sblu","Ce","Cr","He","La","Ta","Bf","Ff"];
+/* species that make one "leading" unit: oaks, hickories, poplars, white and grey birch */
+const ELC98_UNIT_ = { Or:"oak", Ow:"oak", Ob:"oak", Obl:"oak", Op:"oak", Os:"oak", Ows:"oak", Osw:"oak", Hi:"hick", Hs:"hick", Hb:"hick",
+  Pt:"pop", Pg:"pop", Po:"pop", Pb:"pop", Ph:"pop", Bw:"bw", Bg:"bw" };
+const ELC98_WETIND_ = ["Ms","Mr","Mm","Mf","Ab","Ag","El","Wi","Pb","Ta"], ELC98_DRYIND_ = ["Mh","Be","Or","Ow","Obl","Hi","Hs","Pr"];
+function elcMoist_(v) {      /* → { m: "DF" | "FM" | "W" | "", tie: true when the most common values differ in class } */
+  const top = String(v == null ? "" : v).split(/\s+—\s+/)[0].split("/").map(x => x.trim().toLowerCase()).filter(Boolean);
+  const cls = top.map(x => /very wet|^wet/.test(x) ? "W" : /moist/.test(x) ? "FM" : /dry|fresh/.test(x) ? "DF" : "").filter(Boolean);
+  if (!cls.length) return { m: "", tie: false };
+  return { m: cls[0], tie: cls.some(c => c !== cls[0]) }; }
+function elcPick_(comp, forestType, landClass, moisture, texture, nPlots) {
+  const out = (code, why) => { const ty = ELC98_[code]; return { code: code, type: ty || "", why: why }; };
+  const txt = String(comp == null ? "" : comp).replace(/\([^)]*\)/g, " ");
+  const s = {}; let tot = 0;
+  txt.replace(/([A-Z][a-z]{0,3})\s*(\d+(?:\.\d+)?)/g, (m, c, n) => { if (c === "Bt" || c === "Bb") return m; s[c] = (s[c] || 0) + +n; tot += +n; return m; });
+  const L = String(landClass || "").toLowerCase(), F = String(forestType || "").toLowerCase();
+  if (/meadow/.test(L)) return { code: "CUM1-1", type: "Dry-Moist Old Field Meadow Type", fit: "Set from the land class (Meadow)" };
+  if (!tot) return { code: "", type: "", fit: "" };
+  Object.keys(s).forEach(c => { s[c] = s[c] * 100 / tot; });      // percent of the counted basal area
+  const sh = l => l.reduce((t, c) => t + (s[c] || 0), 0);
+  const cf = sh(ELC98_CONIF_), isC = c => ELC98_CONIF_.indexOf(c) >= 0;
+  const units = {}; Object.keys(s).forEach(c => { const u = ELC98_UNIT_[c] || c; units[u] = (units[u] || 0) + s[c]; });
+  const rank = Object.keys(units).sort((a, b) => units[b] - units[a] || (a < b ? -1 : 1));
+  const u1 = rank[0], u2 = rank[1] || "", p1 = units[u1], p2 = u2 ? units[u2] : 0, co = p2 >= 20 ? u2 : "";
+  const flags = [];
+  if ((nPlots || 0) > 0 && nPlots < 3) flags.push("fewer than 3 plots");
+  if (p1 < 30) flags.push("no species has 30 % or more");
+  else if (p2 >= 20 && p1 - p2 < 10) flags.push("the two leading species are within 10 %");
+  if ((cf >= 65 && cf < 85) || (cf > 15 && cf <= 35)) flags.push("the conifer share (" + Math.round(cf) + " %) is close to the line between mixed and " + (cf >= 50 ? "coniferous" : "deciduous"));
+  const kind = cf >= 75 ? "C" : cf <= 25 ? "D" : "M";
+  const plant = /plantation/.test(L) || /^(red pine|spruce - larch|other conifer plantation)$/.test(F) || /conifer plantation/.test(F);
+  /* moisture: the crew's regime, else the indicator species */
+  let M = elcMoist_(moisture), mNote = "";
+  if (/wetland/.test(L)) M = { m: "W", tie: false };
+  if (!M.m || M.tie) { const w = sh(ELC98_WETIND_), d = sh(ELC98_DRYIND_);
+    const was = M.tie ? "the moisture recorded is split" : "moisture not recorded";
+    /* the indicators decide only when they make up 20 % or more and point one way (one red maple in ten says little) */
+    if (w >= 20 && d === 0) M = { m: "FM" }; else if (d >= 20 && w === 0) M = { m: "DF" };
+    else { M = { m: w > d ? "FM" : "DF" }; flags.push(was + (w && d ? " and the indicator species disagree" : w || d ? " and too few indicator species" : " and no indicator species")); }
+    mNote = was; }
+  const organic = /organic/i.test(String(texture == null ? "" : texture).split(/\s+—\s+/)[0]);
+  /* hardwood and conifer leaders, for the mixed types */
+  const hw = rank.filter(u => !isC(u)), cn = rank.filter(u => isC(u)), H = hw[0] || "", C = cn[0] || "", Hp = H ? units[H] : 0;
+  const notFound0 = (fl, eco, ecoName) => { fl.push("no type in the list fits"); return { code: eco, type: (ecoName || ELC98_ECO_[eco] || eco) + " (type not found)" }; };
+  const choose = (mm) => { const DF = mm === "DF", W = mm === "W", fl = [];
+  let r;
+  if (plant) {
+    if (kind === "M") r = out("CUP2");
+    else if (kind === "D") r = ({ Mh: out("CUP1-1"), Bd: out("CUP1-2"), Wn: out("CUP1-3"), pop: out("CUP1-4"), Ms: out("CUP1-5"), Ag: out("CUP1-7"), oak: (s.Or || 0) >= units.oak / 2 ? out("CUP1-8") : null })[u1] || notFound0(fl, "CUP1");
+    else if (p1 < 30) r = out("CUP3-H");
+    else { const la = (s.La || 0) >= 20;
+      r = u1 === "Pr" ? out("CUP3-1") : u1 === "Pw" ? out("CUP3-2") : u1 === "Ps" ? out("CUP3-3") : u1 === "Pj" ? out("CUP3-4")
+        : u1 === "Ta" ? out(la ? "CUP3-5" : "CUP3-6") : u1 === "La" ? out((s.Ta || 0) >= 20 ? "CUP3-5" : "CUP3-6")
+        : u1 === "Sw" ? out(la ? "CUP3-8" : "CUP3-C") : u1 === "Sn" ? out(la ? "CUP3-9" : "CUP3-e") : u1 === "Ce" ? out("CUP3-G") : out("CUP3-H"); }
+  } else if (W) {
+    const g = organic ? "o" : "m";
+    if (kind === "C") {
+      if (C === "Ce") r = out(organic ? (co && isC(co) ? "SWC3-2" : "SWC3-1") : (co && isC(co) ? "SWC1-2" : "SWC1-1"));
+      else if (C === "He") { r = out("SWC2-2"); if (organic) fl.push("hemlock swamp on organic soil"); }
+      else if (C === "Ta") r = out((s.Sb || 0) >= 20 ? "SWC4-1" : "SWC4-2");
+      else if (C === "Sb") r = out("SWC4-1");
+      else r = notFound0(fl, "SWC");
+    } else if (kind === "M") {
+      if (C === "Ce" && (units.Ce || 0) >= Hp) r = out(g === "o" ? "SWM4-1" : "SWM1-1");
+      else if (H === "Mr") r = out(g === "o" ? "SWM5-1" : "SWM2-1");
+      else if (H === "Ms" || H === "Mf") r = out(g === "o" ? "SWM5-2" : "SWM2-2");
+      else if (H === "bw" || H === "By") r = out(g === "o" ? "SWM6-1" : "SWM3-1");
+      else if (H === "pop") r = out(g === "o" ? "SWM6-2" : "SWM3-2");
+      else if (C === "Ce") r = out(g === "o" ? "SWM4-1" : "SWM1-1");
+      else r = notFound0(fl, "SWM");
+    } else {
+      const d = { Ob: "SWD1-2", Ab: g === "o" ? "SWD5-1" : "SWD2-1", Ag: "SWD2-2", Mr: g === "o" ? "SWD6-1" : "SWD3-1", Ms: g === "o" ? "SWD6-2" : "SWD3-2",
+        Mf: g === "o" ? "SWD6-3" : "SWD3-3", Wi: "SWD4-1", El: "SWD4-2", bw: g === "o" ? "SWD7-1" : "SWD4-3", pop: g === "o" ? "SWD7-1" : "SWD4-3",
+        By: g === "o" ? "SWD7-2" : "SWD4-4", Mm: "SWD3-4" };
+      const lead = u1 === "oak" ? (Object.keys(s).filter(c => ELC98_UNIT_[c] === "oak").sort((a, b) => s[b] - s[a])[0] === "Ob" ? "Ob" : "") : u1;
+      r = d[lead] ? out(d[lead]) : notFound0(fl, "SWD");
+    }
+  } else if (kind === "C") {
+    if (p1 < 30) r = notFound0(fl, "FOC");
+    else if (u1 === "Pw" || u1 === "Pr") r = out("FOC1-2");
+    else if (u1 === "Ps") r = out("FOC1-a");
+    else if (u1 === "Ce") r = out(co === "He" ? "FOC4-2" : co === "Bf" ? "FOC4-3" : co === "Ps" ? "FOC2-A" : co === "Pw" ? (DF ? "FOC2-2" : "FOC4-A") : DF ? "FOC2-2" : "FOC4-1");
+    else if (u1 === "He") r = out(co === "Pw" ? "FOC3-A" : "FOC3-1");
+    else r = notFound0(fl, "FOC");
+  } else if (kind === "M") {
+    if (C === "Pw" || C === "Pr") r = out(H === "oak" ? "FOM2-1" : H === "Mh" ? "FOM2-2" : "FOM2-A");
+    else if (C === "He") r = out(DF ? (H === "Mh" ? "FOM3-2" : "FOM3-1") : (H === "Mh" ? "FOM6-1" : "FOM6-2"));
+    else if (C === "Ce") r = out(DF ? (H === "bw" ? "FOM4-1" : H === "pop" ? "FOM4-2" : "FOM4-A") : (H === "Mh" ? "FOM7-1" : "FOM7-2"));
+    else if (H === "bw") r = out(DF ? "FOM5-1" : "FOM8-2");
+    else if (H === "pop") r = out(DF ? "FOM5-2" : "FOM8-1");
+    else r = DF ? notFound0(fl, "FOM") : out("FOM8-B");
+  } else {
+    /* deciduous forest */
+    const oakSp = Object.keys(s).filter(c => ELC98_UNIT_[c] === "oak").sort((a, b) => s[b] - s[a]), oak1 = oakSp[0] || "";
+    const lowMap = c => c === "Ms" || c === "Mr" || c === "Mf";
+    if (p1 < 30) {
+      r = (units.oak || 0) >= 15 ? out(DF ? "FOD2-4" : "FOD9-1") : (units.Mh || 0) >= 15 ? out(DF ? "FOD5-1" : "FOD6-5") : notFound0(fl, "FOD", DF ? "Dry-Fresh Deciduous Forest" : "Fresh-Moist Deciduous Forest");
+    } else if (u1 === "Mh") {
+      if (DF) r = out(({ Be: "FOD5-2", oak: "FOD5-3", Iw: "FOD5-4", hick: "FOD5-5", Bd: "FOD5-6", Cb: "FOD5-7", Aw: "FOD5-8", Mr: "FOD5-9", bw: "FOD5-10", pop: "FOD5-10" })[co] || "FOD5-1");
+      else r = out(({ Aw: "FOD6-1", Ag: "FOD6-1", Ab: "FOD6-1", Mb: "FOD6-2", By: "FOD6-3", El: "FOD6-4", oak: "FOD9-1" })[co] || "FOD6-5");
+    } else if (u1 === "oak") {
+      if (co === "Mh") r = out(DF ? "FOD5-3" : "FOD9-1");
+      else if (co && lowMap(co)) r = out(DF && co === "Mr" ? "FOD2-1" : "FOD9-2");
+      else if (co === "hick") r = out("FOD2-2");
+      else if (oak1 === "Ob") r = out("FOD9-3");
+      else if (oakSp.length > 1 && s[oakSp[1]] >= 20 && s[oak1] - s[oakSp[1]] < 10) r = out("FOD1-4");
+      else if (p1 >= 50) r = out(oak1 === "Or" ? "FOD1-1" : oak1 === "Ow" ? "FOD1-2" : oak1 === "Obl" ? "FOD1-3" : "FOD1-4");
+      else r = out(DF ? "FOD2-4" : "FOD9-1");
+    } else if (u1 === "hick") r = out(co === "oak" ? "FOD2-2" : co === "Mh" ? (DF ? "FOD5-5" : "FOD6-5") : DF ? "FOD2-3" : ((s.Hs || 0) >= (s.Hi || 0) ? "FOD9-4" : "FOD9-5"));
+    else if (u1 === "pop") r = out(co === "Mh" && DF ? "FOD5-10" : DF ? "FOD3-1" : "FOD8-1");
+    else if (u1 === "bw") r = out(co === "Mh" && DF ? "FOD5-10" : DF ? "FOD3-2" : "FOD8-B");
+    else if (u1 === "Be") r = out(co === "Mh" ? "FOD5-2" : "FOD4-1");
+    else if (u1 === "Aw") r = out(co === "Mh" ? (DF ? "FOD5-8" : "FOD6-1") : "FOD4-2");
+    else if (u1 === "Iw") r = out(co === "Mh" ? "FOD5-4" : "FOD4-A");
+    else if (u1 === "Cb") r = out(co === "Mh" ? "FOD5-7" : "FOD4-F");
+    else if (u1 === "Bd") r = out(co === "Mh" ? (DF ? "FOD5-6" : "FOD6-5") : DF ? "FOD4-G" : "FOD7-F");
+    else if (u1 === "Mr") r = out(co === "Mh" ? (DF ? "FOD5-9" : "FOD6-5") : co === "oak" ? (DF ? "FOD2-1" : "FOD9-2") : DF ? "FOD4-I" : "FOD7-D");
+    else if (u1 === "Mm") r = out(DF ? "FOD4-b" : "FOD7-a");
+    else if (u1 === "Ha" || u1 === "Ap") r = out("FOD4-H");
+    else if (u1 === "El" || u1 === "Er" || u1 === "Eu") r = out(co === "Mh" && !DF ? "FOD6-4" : "FOD7-1");
+    else if (u1 === "Ag" || u1 === "Ab") r = out(co === "Mh" && !DF ? "FOD6-1" : "FOD7-2");
+    else if (u1 === "Wi") r = out("FOD7-3");
+    else if (u1 === "Wn") r = out("FOD7-4");
+    else if (u1 === "Mb") r = out(co === "Mh" ? "FOD6-2" : "FOD7-5");
+    else if (u1 === "By") r = co === "Mh" ? out("FOD6-3") : notFound0(fl, "FOD", "Fresh-Moist Deciduous Forest");
+    else if (lowMap(u1)) { r = co === "oak" ? out("FOD9-2") : notFound0(fl, "FOD", "Fresh-Moist Lowland Deciduous Forest");
+      if (u1 !== "Mr" && co !== "oak") fl.push((u1 === "Ms" ? "silver" : "Freeman") + " maple leads: if the ground is wet this is a swamp (" + (u1 === "Ms" ? "SWD3-2" : "SWD3-3") + ")"); }
+    else r = notFound0(fl, "FOD", DF ? "Dry-Fresh Deciduous Forest" : "Fresh-Moist Deciduous Forest");
+  }
+  return { r: r, fl: fl }; };
+  /* the moisture matters only if it changes the type: worked out both ways when it was not recorded */
+  let pick = choose(M.m);
+  if (mNote && M.m !== "W") { const other = choose(M.m === "DF" ? "FM" : "DF"); if (other.r.code === pick.r.code) { for (let i = flags.length - 1; i >= 0; i--) if (/moisture/.test(flags[i])) flags.splice(i, 1); mNote = ""; } }
+  if (plant) { for (let i = flags.length - 1; i >= 0; i--) if (/moisture/.test(flags[i])) flags.splice(i, 1); mNote = ""; }
+  const r = pick.r; pick.fl.forEach(f => flags.push(f));
+  if (mNote && !flags.some(f => /moisture/.test(f))) mNote = mNote + ", taken from the indicator species";
+  const fit = flags.length ? "Check in the field: " + flags.join("; ") : "Good" + (mNote ? " (" + mNote + ")" : "");
+  return { code: r.code, type: r.type, fit: fit }; }
+
+function elcHandCode_(t){ t=String(t||"").trim(); const k=Object.keys(ELC98_).find(c=>ELC98_[c]===t); if(k) return k; const m=t.match(/^([A-Z]{3}\d+(?:-\w+)?)\b/); return m?m[1]:""; }
 /* v551 — the City of Mississauga's forest type and ELC vegetation type from the species composition (Chris, 2026-12-10: "the app should
    be able to use the species data that's collected for each compartment and assign an appropriate ELC"; "you'll see in the Excel file …
    how the forest type matches the species composition and ELC … come up with a criteria"). Rules read from the 2022 delivery (60
@@ -16631,7 +16869,10 @@ function compParse_(s){ const o={}; let txt=String(s||"");
   return o; }
 const MI_CONIF_=["Pw","Pr","Ps","Pj","Pp","Sw","Sn","Sb","Sr","Ce","He","La","Lb","Bf","Cw","Jr","Pa","Px","Sx","Lj","Le"];
 const MI_DECID_CONIF_EXC_=["Lb"];      // black locust is Lb in these files — a deciduous tree
-function miForest_(comp, land){
+/* v561: the Mississauga forest type as before; its ELC type now from the 1998 ELC (elcPick_) — meadow and wetland from the land class */
+function miForest_(comp, land){ const m=miForest0_(comp, land); if(m.ft==="Meadow"||m.ft==="Wetland") return m;
+  const e=elcPick_(comp, "", land, "", "", 0); m.elc=e.type; m.elcCode=e.code; m.elcFit=e.fit; return m; }
+function miForest0_(comp, land){
   const o=compParse_(comp), L=String(land||"").toLowerCase(), g=l=>l.reduce((t,c)=>t+(o[c]||0),0);
   if(/meadow/.test(L)) return {ft:"Meadow", elc:"Dry - Moist Old Field Meadow Type"};
   if(/wetland/.test(L)) return {ft:"Wetland", elc:"Wetland"};
@@ -16668,7 +16909,7 @@ function gxLandClass_(own, ft, ba){ const o=String(own||"").trim(); if(o) return
   if(GX_PLANT_FT_.indexOf(f)>=0) return "Plantation"; if(f||b>0) return "Natural forest"; return ""; }
 const GX_LANDCLASSES_=["Natural forest","Plantation","Meadow","Wetland"];
 /* the fields the v545 layer had, under their FRI names — the starting choice */
-const GX_CF_USUAL_=["FORTYPE","LANDCLASS","PLOTS","SPECCOMP","DOMSP","BASAAREA","AVERDBH","OVERDENS","AGE","AGESOURCE","YEAREST","HT","AGSPCNT","VTOTPETHA","CORDSHA","STOCKING","CANOPCLOS","SITEINDEX","COMPADVA","DENSADVA","COMPEARL","DENSEARL","REGNSTATE","DENSSNAG","DENSCAV","DENSCWD","BASE95PCT","PRECISION","COMMENT"];
+const GX_CF_USUAL_=["FORTYPE","ELC_CODE","ELC","ELC_FIT","LANDCLASS","PLOTS","SPECCOMP","DOMSP","BASAAREA","AVERDBH","OVERDENS","AGE","AGESOURCE","YEAREST","HT","AGSPCNT","VTOTPETHA","CORDSHA","STOCKING","CANOPCLOS","SITEINDEX","COMPADVA","DENSADVA","COMPEARL","DENSEARL","REGNSTATE","DENSSNAG","DENSCAV","DENSCWD","BASE95PCT","PRECISION","COMMENT"];
 const GX_PLANT_FT_=["red pine","white pine","spruce - larch","other conifer plantation","plantation"];
 function gxCfChosen_(){ let a=null; try{ a=JSON.parse(STORE&&STORE.getItem("fi_gxcols")); }catch(e){} return Array.isArray(a)?a.filter(f=>GX_CF_.some(x=>x[0]===f)):GX_CF_USUAL_.slice(); }
 function gxCfSave_(list){ try{ STORE&&STORE.setItem("fi_gxcols",JSON.stringify(list)); }catch(e){} }
@@ -16692,7 +16933,10 @@ function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
   if(o.AGE!=null&&o.AGE!=="") o.YEAREST=yearEst_(o.AGE);
   if(!o.AGECLASS&&n(o.AGE)>0) o.AGECLASS=Math.ceil(n(o.AGE)/5)*5;
   o.LANDCLASS=gxLandClass_(own.LANDCLASS, o.FORTYPE, o.BASAAREA);      /* Chris: "we could include … land class" */
-  { const m=miForest_(o.SPECCOMP, o.LANDCLASS); o.FORTYPE_MI=m.ft; o.ELC=own.ELC?own.ELC:m.elc; }
+  { const m=miForest_(o.SPECCOMP, o.LANDCLASS); o.FORTYPE_MI=m.ft;
+    /* v561: the 1998 ELC (elcPick_, the same as the Excel's), or the type set by hand on the compartment */
+    const hand=String(own.ELC==null?"":own.ELC).trim(), e=hand?{code:elcHandCode_(hand), type:hand.replace(/^[A-Z]{3}\d+(?:-\w+)?\s+/,""), fit:"Set by hand"}:elcPick_(o.SPECCOMP, o.FORTYPE, o.LANDCLASS, o.MOISTURE, o.SOILTEXT, parseFloat(o.PLOTS)||0);
+    o.ELC_CODE=e.code; o.ELC=e.type; o.ELC_FIT=e.fit; }
   if(o.VTOTPETHA!==undefined) o.VHAFUEL=o.VTOTPETHA; if(o.VTOTPET!==undefined) o.VFUELTOT=o.VTOTPET;      /* Chris: "the fuel wood volumes are the total volumes" */
   ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(own[k]) o[k]=own[k]; });
   if(plotDates&&plotDates.length) o.INVEDATE=plotDates.slice().sort().pop();
@@ -16941,6 +17185,28 @@ function invSave_(blob, name, share){ if(deliverHow_()==="mail"){ deliver_(blob,
 function invDl_(blob,name){ const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),300000); }
 const invFold_=s=>String(s||"").trim().replace(/[\\/:*?"<>|]+/g,"-").replace(/\s+/g," ").slice(0,60)||"(none)";
 function invNum_(v){ const t=String(v==null?"":v).trim(); return /^-?\d+(\.\d+)?$/.test(t)&&t.length<16?+t:t; }
+/* v561 — the raw plot Excel's headings in full, with the field name after (Chris: "Tree 1 species (T1SP)"): the same names as the Sheet's client workbook (Code.gs RAW_FULL_ / rawFull_) */
+const RAW_FULL_ = { PlotID: "Plot record ID", SubmittedAt: "Received in the Sheet", STANDID: "Stand ID", PLOTNUM: "Plot number", DATE: "Date sampled",
+  AGE: "Age (years)", HT: "Height (m)", FLAG: "Edit flag", TEXTURE: "Soil texture", MOISTURE: "Soil moisture regime", DEPTH: "Soil depth", TOPOGRAPHY: "Topography",
+  ROCKINESS: "Surface rockiness", ACCESS: "Access", HARVEST: "Harvest history", RENEWAL: "Renewal treatment", TENDING: "Tending treatment", COMMENT: "Crew comment",
+  CC: "Canopy closure (%)", HTDBH: "Site tree diameter (cm)", AGECORED: "Site tree cored age (years)", HTSPP: "Site tree species", CAI: "Current annual increment",
+  X: "Longitude", Y: "Latitude", Z: "Elevation (m)", STBNDRY: "Near a stand boundary", STICNEST: "Stick nest", HERBS: "Herb cover (%)", MOSS: "Moss cover (%)",
+  GRASSEDG: "Grass and sedge cover (%)", GRNDSPEC: "Ground vegetation species", SAROSPEC: "Species at risk observed", DSV: "Dog-strangling vine",
+  EUROBUCK: "European buckthorn", GARLMUST: "Garlic mustard", MANIMAPL: "Manitoba maple", INVASP: "Other invasive species", INVAQUAN: "Invasive abundance",
+  POISIVY: "Poison ivy", PHOTONUM: "Photo numbers", PESTS: "Pests", PESTQUAN: "Pest severity", DISEASE: "Disease", DISEQUAN: "Disease severity",
+  RPD: "Root, pest and disease rating", TRACT: "Property", AGECLASS: "Age class (years)", CRUISER: "Cruiser", CRUISER_EMAIL: "Cruiser email",
+  PHOTOS: "Photo files", PHOTO_LINKS: "Photo links", POLYNAME: "Compartment polygon", POLYAREA: "Compartment polygon area (ha)", AREASRC: "Area source",
+  PLOTSRC: "Plot source", INANALYSIS: "In the analysis (Y/N)", LCR: "Live crown ratio", WILDLIFE: "Wildlife observations", HYDRO: "Hydrology",
+  INSEDISE: "Insects and disease", SITEDAMG: "Site damage", STRMDAMG: "Storm damage", _spv: "Species code version" };
+function rawFull_(c) { c = String(c); if (RAW_FULL_[c]) return RAW_FULL_[c]; let m;
+  if ((m = /^T(\d+)SP$/.exec(c))) return "Tree " + m[1] + " species";
+  if ((m = /^T(\d+)S$/.exec(c))) return "Tree " + m[1] + " diameter (cm)";
+  if ((m = /^T(\d+)Q$/.exec(c))) return "Tree " + m[1] + " quality (0 = AGS, -1 = UGS)";
+  if ((m = /^T(\d+)QL$/.exec(c))) return "Tree " + m[1] + " quality class";
+  if ((m = /^T(\d+)LOGS$/.exec(c))) return "Tree " + m[1] + " merchantable logs";
+  if ((m = /^(ADRGN|EARGN|SHRUB)(SP|N)(\d+)$/.exec(c))) return ({ ADRGN: "Advance regeneration ", EARGN: "Early regeneration ", SHRUB: "Shrub " })[m[1]] + m[3] + (m[2] === "SP" ? " species" : " count");
+  return c; }
+function rawHead_(c){ const f=rawFull_(c); return f!==String(c)?f+" ("+c+")":String(c); }
 function invSheets_(head, rows, link, inZip, tv){ const g={}, plotN=r=>{ const n=parseFloat(r.PLOTNUM); return isFinite(n)?n:1e9; };
   rows.sort((a,b)=>String(a.TRACT||"").localeCompare(String(b.TRACT||""))||String(a.STANDID||"").localeCompare(String(b.STANDID||""),undefined,{numeric:true})||plotN(a)-plotN(b));
   const photosRows=[], tot=[0,0,0];
@@ -16950,7 +17216,7 @@ function invSheets_(head, rows, link, inZip, tv){ const g={}, plotN=r=>{ const n
   Object.keys(g).sort((a,b)=>a.localeCompare(b)).forEach(t=>{ const G=g[t], d=G.d.sort(); sum.push([t,G.n,G.wp,G.ph,d[0]||"",d[d.length-1]||""]); tot[0]+=G.n; tot[1]+=G.wp; tot[2]+=G.ph; });
   if(Object.keys(g).length>1) sum.push(["All properties",tot[0],tot[1],tot[2],"",""]);
   return [{name:"Summary", widths:[34,9,16,9,12,12], rows:sum},
-    {name:"Plots", widths:head.map(()=>13), rows:[head].concat(rows.map(r=>head.map(h=>invNum_(r[h]))))},
+    {name:"Plots", widths:head.map(()=>16), rows:[head.map(rawHead_)].concat(rows.map(r=>head.map(h=>invNum_(r[h]))))},
     {name:"Photos", widths:[28,13,7,20,40,60,9,24], rows:[["Property","Compartment","Plot","Date","Photo file","In the zip","Open photo","PlotID"]].concat(photosRows)}]; }
 async function invRun_(opts){ if(_inv&&_inv.busy) return; opts=opts||{};
   const tv=opts.tract!==undefined?opts.tract:(($("invTract")||{}).value||"*"), withPh=opts.photos!==undefined?!!opts.photos:((document.querySelector('input[name="invPh"]:checked')||{value:"in"}).value==="in");
@@ -19908,6 +20174,9 @@ function csAttrOpen_(id){
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Age (years) — one age, or a range for a stand of several ages, e.g. 35-100</span><input id="csAge" type="text" autocomplete="off" placeholder="e.g. 45 or 35-100" oninput="(function(i){ var o=document.getElementById('csYrEst'); if(o) o.value=yearEst_(i.value); })(this)" value="${esc(ageNowTxt_(((cfGet_(c.tract,c.name)||{}).fields||{})).replace(/^0$/,""))}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label><label style="display:flex;gap:8px;align-items:flex-start;margin:-4px 0 10px;font-size:13px;color:#cfe3d2"><input id="csAgeOvr" type="checkbox" style="width:20px;height:20px;flex:none;margin-top:1px"${/^(1|true|yes|y)$/i.test(String(((cfGet_(c.tract,c.name)||{}).fields||{}).AGEOVR||""))?" checked":""}><span>Use this age instead of the ages recorded on the plots<br><span style="color:#a9c9b0;font-size:12px">Unticked, it is used only where no plot has an age.</span></span></label>`+
     `<label style="display:block;margin:-4px 0 10px"><span style="display:block;font-size:12px;color:#a9c9b0">Year established — or type it here and the age is worked out (${new Date().getFullYear()} − the year); the age then moves on each year by itself</span><input id="csYrEst" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 1961 or 1926-1991" value="${esc(yrEstCf_(((cfGet_(c.tract,c.name)||{}).fields||{})))}" oninput="(function(i){ var a=document.getElementById('csAge'), v=ageFromYrEst_(i.value); if(a&&v) a.value=v; })(this)" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label>`+
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Land class — left blank, it is worked out (Natural forest, or Plantation for a plantation forest type)</span><select id="csLand" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="">— worked out —</option>${GX_LANDCLASSES_.map(x=>`<option${String(((cfGet_(c.tract,c.name)||{}).fields||{}).LANDCLASS||"")===x?" selected":""}>${esc(x)}</option>`).join("")}</select></label>`+
+    /* v561 (Chris: "if one of them is incorrectly assigned, how do I change it?"): the ELC type by hand — kept in the compartment's
+       fields (ELC), used by the Excel, the PDF, the compartment reports and the geodatabase, whose ELC fit then reads "Set by hand" */
+    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">ELC vegetation type — leave it on "worked out from the species" unless the type in the reports is wrong</span><select id="csElc" style="width:100%;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${csElcOpts_(String(((cfGet_(c.tract,c.name)||{}).fields||{}).ELC||""))}</select></label>`+
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">MFTIP class</span><select id="csCls" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${opts}</select></label>`+
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Property (tract)</span><select id="csTract" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${(l=>l.some(t=>propK_(t)===propK_(c.tract))||!c.tract?l:[c.tract].concat(l))(propTracts_()).map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(c.tract)?" selected":""}>${esc(t)}</option>`).join("")}<option value="__new__">New property…</option></select></label>`+
     `<div id="csGeo" style="font-size:12px;color:#cfe3d2;margin-bottom:10px;line-height:1.45">${(f0=>f0.SOILS||f0.PHYSIO?"Soil: <b>"+esc(f0.SOILS||"—")+"</b><br>Physiography: <b>"+esc([f0.PHYSIO,f0.LANDFORM].filter(Boolean).join(" · ")||"—")+"</b>":"Soil and physiography: looking up…")(((cfGet_(c.tract,c.name)||{}).fields||{}))}</div>`+
@@ -19916,6 +20185,10 @@ function csAttrOpen_(id){
     (_csEd?"":`<div style="display:flex;gap:8px"><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_();csEdit_('${esc(c.tract)}');csMode_('cut')">✂ Cut it</button><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_();csEdit_('${esc(c.tract)}');csMode_('merge')">⊕ Join</button><button type="button" class="btn ghost" style="flex:1;border-color:#7a3a3a;color:#e9c9c9" onclick="csRemove_('${esc(id)}')">🗑 Remove</button></div>`));
   csAttrOpenGeo_(id);      // v551
 }
+const CS_ELC_GROUPS_=[["FOC","Coniferous forest"],["FOM","Mixed forest"],["FOD","Deciduous forest"],["SWC","Treed swamp — coniferous"],["SWM","Treed swamp — mixed"],["SWD","Treed swamp — deciduous"],["CUP","Plantation"]];
+function csElcOpts_(cur){ cur=String(cur||"").trim(); const codes=Object.keys(ELC98_); let found=!cur;
+  const h=`<option value="">— worked out from the species —</option>`+CS_ELC_GROUPS_.map(([p,lab])=>`<optgroup label="${esc(lab)}">`+codes.filter(c=>c.indexOf(p)===0).map(c=>{ const v=c+" "+ELC98_[c], sel=(cur===v||cur===ELC98_[c]); if(sel) found=true; return `<option value="${esc(v)}"${sel?" selected":""}>${esc(c+" · "+ELC98_[c])}</option>`; }).join("")+`</optgroup>`).join("");
+  return h+(found?"":`<option value="${esc(cur)}" selected>${esc(cur)}</option>`); }
 function csAttrOpenGeo_(id){ try{ const c=(PROPS.shapes||{})[id], f0=((cfGet_(c.tract,c.name)||{}).fields||{}); if(!f0.SOILS&&!f0.PHYSIO) csGeoFill_(id); }catch(e){} }
 function csAttrSave_(id){ const n=$("csName"), k=$("csCls"), tsel=$("csTract"); const c=(PROPS.shapes||{})[id]; if(!c) return;
   let to=tsel?String(tsel.value||""):""; if(to==="__new__"){ to=prompt("Name of the new property:",""); if(to===null) return; to=String(to).trim(); if(!to) return; }
@@ -19933,6 +20206,8 @@ function csAttrSave_(id){ const n=$("csName"), k=$("csCls"), tsel=$("csTract"); 
       if(String(f.AGE||"")+"|"+String(f.AGEOVR||"")+"|"+String(f.AGEYR||"")!==was){ cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } }
     if(_csGeo&&_csGeo.id===id){ const o=_csGeo.o||{}, nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}); let ch=false;      /* v551: its soil and physiography kept with it */
       ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(o[k]&&!f[k]){ f[k]=o[k]; ch=true; } }); if(ch){ cfSet_(c.tract, nm, f, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } _csGeo=null; }
+    { const el=$("csElc"); if(el){ const nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}), v2=String(el.value||"");      /* v561: the ELC type set by hand */
+        if(String(f.ELC||"")!==v2){ if(v2) f.ELC=v2; else delete f.ELC; cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } } }
     { const ld=$("csLand"); if(ld){ const nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}), v2=String(ld.value||"");      /* v551: the land class */
         if(String(f.LANDCLASS||"")!==v2){ if(v2) f.LANDCLASS=v2; else delete f.LANDCLASS; cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } } }
     if(to && propK_(to)!==propK_(c.tract)){ const pc=(PROPS.shapes||{})[id]; try{ taApply_([{src:"piece",pc,name:pc.name,tract:pc.tract}], to); toast(pc.name+" is now a compartment of "+to); }catch(e){ toast("Could not move it: "+String(e&&e.message||e).slice(0,80),true); } }
@@ -20035,7 +20310,7 @@ function spEdge_(){ const e=parseFloat(_sp&&_sp.edge); return e>0?e:0; }
 function spMake_(){ const A=_sp.area, s=spSpacing_(), pts=_sp.grid||[];
   if(!pts.length){ toast("No grid point falls inside — use a closer spacing, or 🎲 a new start",true); return; }
   if(pts.length>20000){ toast("That is "+pts.length.toLocaleString()+" points — use a wider spacing",true); return; }
-  let t=A.tract||propActiveTract_(); if(!t){ toast("Choose the property first (🏠 or ＋ Set up) — the points are kept with it",true); return; }
+  let t=A.tract||propActiveTract_(); if(!t){ toast("Choose the property first (🏠 Property) — the points are kept with it",true); return; }
   const old=spGrids_(t).filter(G=>propK_(G.stand)===propK_(A.stand)&&A.stand);
   if(old.length && !confirm(`${A.stand} already has sample points (${old.map(G=>G.pts.length).join(", ")}). Replace them with these ${pts.length}?`)) return;
   old.forEach(G=>spDeleteGrid_(G.gid,true));
@@ -20088,7 +20363,7 @@ function spAddEnd_(){ const n=_spAdd?_spAdd.n:0; _spAdd=null; moveMode_=false; c
 function spAddOk_(){ const a=_spAdd, c=crosshairLatLng_(); if(!a||!c) return; const q=[+(+c.lat).toFixed(7), +(+c.lng).toFixed(7)], made=new Date().toISOString().slice(0,10);
   let G=a.gid&&spGrids_().find(x=>String(x.gid)===String(a.gid));
   if(!G){ let r=null; try{ r=spPickAt_({lat:q[0],lng:q[1]}); }catch(e){} const t=(r&&r.tract)||propActiveTract_()||"";
-    if(!t){ toast("Choose the property first (🏠 or ＋ Set up) — the points are kept with it",true); return; }
+    if(!t){ toast("Choose the property first (🏠 Property) — the points are kept with it",true); return; }
     const stand=r&&r.stand?String(r.stand):"";
     G=spGrids_(t).find(x=>stand&&propK_(x.stand)===propK_(stand)) || (!stand&&spGrids_(t).find(x=>!x.stand&&/hand=1/.test(String(((PROPS.lines||{})[x.ids[0]]||{}).note||""))));
     if(!G){ const gid=lnNewId_(); lnTouch_({id:gid, tract:t, kind:"sample", pts:[q,q], name:stand.slice(0,60), note:`SAMPLE grid=${gid} stand=${encodeURIComponent(stand)} start=1 made=${made} n=1 hand=1`}, true);
