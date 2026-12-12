@@ -1528,7 +1528,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-12 · v561";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-12 · v562";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -1580,7 +1580,9 @@ DOM.ACCESS = ["","Good","Fair","Poor","Road","Trail","ATV","Foot only","None"];
 DOM.HARVEST= ["","None","Single-tree selection","Group selection","Shelterwood","Clearcut","Commercial thin","Salvage","Improvement"];
 DOM.RENEWAL= ["","Natural","Plant","Seed","Scarify","Site prep","None"];
 DOM.TENDING= ["","None","Cleaning","PCT (spacing)","Commercial thin","Pruning","Release"];
-DOM.SAR    = ["","None","Butternut","American Chestnut","Blue Ash","Red Mulberry","Cucumber Tree","Kentucky Coffee-tree","Eastern Flowering Dogwood","Hop-tree","American Ginseng","Other"];
+/* v562: the Protected Species in Ontario List, O. Reg. 60/26 (Species Conservation Act, 2025) — its trees, plus American ginseng.
+   Hop-tree was Special Concern, a class the new list does not have; a plot already carrying it keeps the value (setSel adds it). */
+DOM.SAR    = ["","None","Butternut","Black Ash","American Chestnut","Blue Ash","Pumpkin Ash","Red Mulberry","Cucumber Tree","Kentucky Coffee-tree","Cherry Birch","Eastern Flowering Dogwood","Dwarf Hackberry","American Ginseng","Other"];
 DOM.INVASP = ["","None","Common buckthorn","Glossy buckthorn","Honeysuckle","Multiflora rose","Japanese knotweed","Phragmites","Wild parsnip","Norway maple","Autumn olive","Periwinkle","Other"];
 
 /* ---------- FRIPLOTS header ---------- */
@@ -3603,9 +3605,12 @@ function handleImportedFC_(fc,fname){
   if(!feats.length){ toast("No plot records found in that file",true); return; }
   const appF=new Set(appPlotFields_());
   const matched=new Set(), skipped=new Set();
-  const key=p=>`${String(p.STANDID||"").trim().toLowerCase()}\u0001${String(p.PLOTNUM||"").trim()}`;
-  const haveKeys=new Set(saved.map(key).concat(auditPlots.map(key)));
-  const out=[]; let dups=0;
+  /* v562 (Chris, 2026-12-12): a plot is the same plot when property + stand + plot number match AND trees 1 and 2 carry the same
+     species and DBH. The same plot again is skipped (never sent, never overwrites); the same ids with different trees is kept but
+     held back from the push until the user says to send it. The old check ignored the property and sent every flagged plot. */
+  const key=impKey_;
+  const have=new Map(); saved.concat(auditPlots).forEach(q=>{ const k=key(q); if(!have.has(k)) have.set(k,[]); have.get(k).push(q); });
+  const out=[], skipped2=[]; let dups=0;
   feats.forEach(f=>{
     const props=f.properties||{}; const p={_audit:true, _src:fname||"import"};
     Object.keys(props).forEach(k=>{ const nf=normField_(k); if(appF.has(nf)){ matched.add(nf); if(props[k]!=null&&props[k]!=="") p[nf]=props[k]; } else if(String(props[k]||"")!=="") skipped.add(k); });
@@ -3623,22 +3628,41 @@ function handleImportedFC_(fc,fname){
     p._id = p._id || genId(); p._sent=false;
     p._trees = countImpTrees_(p);
     if(/\bDONE\b/.test(String(p.FLAG||""))) p._done=true;   // already completed by another crew member
-    p._dup = haveKeys.has(key(p)); if(p._dup) dups++;
+    const k=key(p), same=have.get(k)||[];
+    if(same.some(q=>impSameTrees_(q,p))){ skipped2.push(impLabel_(p)); return; }      // already here: skip it
+    p._dup = same.length>0; if(p._dup) dups++;
+    if(!have.has(k)) have.set(k,[]); have.get(k).push(p);      // a repeat later in the same file is caught too
     out.push(p);
   });
   auditPlots = auditPlots.concat(out); persistAudit(); renderSaved();
   const msg = `Imported ${out.length} plot${out.length===1?"":"s"}`+
-    (dups?` · ${dups} flagged as possible duplicate${dups===1?"":"s"}`:"")+
+    (skipped2.length?` · ${skipped2.length} already here, skipped`:"")+
+    (dups?` · ${dups} to check (same plot number, different trees)`:"")+
     ` · matched ${matched.size} fields`+(skipped.size?` · skipped ${skipped.size} unrecognised`:"");
-  showImportSummary_(out.length,dups,[...matched].sort(),[...skipped].sort(),fname);
+  showImportSummary_(out.length,dups,[...matched].sort(),[...skipped].sort(),fname,skipped2);
   toast(msg);
 }
 const IMP_STRUCT=new Set(["SNG","CWD","CAV","SNAG","CAVITY"]);   // habitat features, not tally trees
+/* v562: the duplicate test. Property (TRACT) + stand + plot number, case and spaces ignored; then trees 1 and 2 — species (case
+   ignored) and DBH (to 0.1 cm). A blank slot matches a blank slot, so a one-tree or empty plot still compares. */
+function impKey_(p){ const t=v=>String(v==null?"":v).trim().toLowerCase(); const n=String(p&&p.PLOTNUM!=null?p.PLOTNUM:"").trim();
+  return t(p&&p.TRACT)+"\u0001"+t(p&&p.STANDID)+"\u0001"+(/^\d+(\.0+)?$/.test(n)?String(parseInt(n,10)):n.toLowerCase()); }
+function impSameTrees_(a,b){
+  for(let i=1;i<=2;i++){
+    const sa=String(a["T"+i+"SP"]==null?"":a["T"+i+"SP"]).trim().toLowerCase(), sb=String(b["T"+i+"SP"]==null?"":b["T"+i+"SP"]).trim().toLowerCase();
+    const da=parseFloat(a["T"+i+"S"]), db=parseFloat(b["T"+i+"S"]);
+    const na=isFinite(da)&&da>0?Math.round(da*10):0, nb=isFinite(db)&&db>0?Math.round(db*10):0;
+    if(sa!==sb || na!==nb) return false; }
+  return true; }
+function impLabel_(p){ return [p.TRACT, p.STANDID?("stand "+p.STANDID):"", p.PLOTNUM!=null&&p.PLOTNUM!==""?("plot "+p.PLOTNUM):""].filter(x=>String(x||"").trim()).join(" · ")||"(no id)"; }
 function countImpTrees_(p){ let n=0; for(let i=1;i<=28;i++){ const sp=String(p[`T${i}SP`]||"").trim().toUpperCase(); if(sp&&!IMP_STRUCT.has(sp)) n++; } return n; }
-function showImportSummary_(n,dups,matched,skipped,fname){
+function showImportSummary_(n,dups,matched,skipped,fname,already){
+  already=already||[];
   let h=`<div style="color:#dcefe0;font-size:13px;line-height:1.4"><b>${esc(fname||"file")}</b><br>`+
     `${n} plot${n===1?"":"s"} added to your <b>imported plots</b>.</div>`;
-  if(dups) h+=`<div style="margin-top:8px;color:#e8b84b;font-size:12.5px">⚠ ${dups} plot${dups===1?"":"s"} match a Stand+Plot you already have — flagged for review (look for the “dup?” tag in the imported list).</div>`;
+  if(already.length) h+=`<div style="margin-top:8px;color:#cdebcf;font-size:12.5px">${already.length} plot${already.length===1?" was":"s were"} already here (same property, stand and plot number, and the same first two trees) and ${already.length===1?"was":"were"} skipped:</div>`+
+     `<div style="color:#a9c9b0;font-size:12px;max-height:90px;overflow:auto">${already.map(esc).join("<br>")}</div>`;
+  if(dups) h+=`<div style="margin-top:8px;color:#e8b84b;font-size:12.5px">⚠ ${dups} plot${dups===1?" has":"s have"} the same property, stand and plot number as one you already have, but different trees. ${dups===1?"It is":"They are"} marked “dup?” in the imported list and will not be sent unless you say so when you send the imported plots.</div>`;
   h+=`<div style="margin-top:10px;color:#8fe6a0;font:600 12px system-ui">Matched fields (${matched.length})</div>`+
      `<div style="color:#a9c9b0;font-size:11px;font-family:monospace;max-height:80px;overflow:auto">${matched.map(esc).join(", ")||"—"}</div>`;
   if(skipped.length) h+=`<div style="margin-top:8px;color:#8fb89a;font:600 12px system-ui">Skipped — not in this app (${skipped.length})</div>`+
@@ -3658,14 +3682,20 @@ function pushAuditToSheet(){
     toast(`All ${already} are already in the Sheet — nothing to push`);
     return;
   }
-  const dups=auditPlots.filter(p=>p._dup).length;
-  if(!confirm(`Send ${auditPlots.length-already} imported plot${(auditPlots.length-already)===1?"":"s"} to the Google Sheet for separate analysis?`+
+  /* v562: a plot marked "dup?" (same property, stand and plot number as one already here, different trees) is held back unless
+     the user says to send it. */
+  const dups=auditPlots.filter(p=>p._dup&&!p._sent&&!p._dupOk).length;
+  if(dups){ const yes=confirm(`${dups} imported plot${dups===1?" has":"s have"} the same property, stand and plot number as a plot you already have, but different trees (marked “dup?”).\n\nSend ${dups===1?"it":"them"} too? If the date and location also match, ${dups===1?"it":"they"} will replace the plot in the Sheet.\n\nOK = send ${dups===1?"it":"them"} too · Cancel = keep ${dups===1?"it":"them"} back for now`);
+    if(yes){ auditPlots.forEach(p=>{ if(p._dup&&!p._sent) p._dupOk=true; }); persistAudit(); } }
+  const held=auditPlots.filter(p=>p._dup&&!p._sent&&!p._dupOk).length;
+  if(held===auditPlots.length-already){ toast(`Nothing sent — ${held} plot${held===1?" is":"s are"} kept back to check`,true); return; }
+  if(!confirm(`Send ${auditPlots.length-already-held} imported plot${(auditPlots.length-already-held)===1?"":"s"} to the Google Sheet for separate analysis?`+
     (already?`\n\n${already} of the ${auditPlots.length} are already in the Sheet and will be left alone.`:"")+
-    (dups?`\n\n${dups} are flagged as possible duplicates of plots you already have — they'll be sent too.`:"")+
+    (held?`\n\n${held} marked “dup?” stay on this phone, not sent.`:"")+
     `\n\nThey'll be kept as imported plots so you can analyze them apart from your own (and combine later).`)) return;
   // Build the batch: strip local-only flags, tag as IMPORTED, carry the DONE completion marker.
   { let named=0; auditPlots.forEach(p=>{ if(p && !p._id){ p._id=genId(); named++; } }); if(named) persistAudit(); }      // v376: so the pushed plot can be told from the ones still waiting
-  const batch=auditPlots.filter(p=>!p._sent).map(p=>{ const q=Object.assign({},p); delete q._audit; delete q._dup; delete q._src; q._sent=false;
+  const batch=auditPlots.filter(p=>!p._sent&&!(p._dup&&!p._dupOk)).map(p=>{ const q=Object.assign({},p); delete q._audit; delete q._dup; delete q._dupOk; delete q._src; q._sent=false;
     q.PLOTSRC="IMPORTED";
     if(p._done){ q.FLAG=(String(q.FLAG||"").replace(/\bDONE\b/g,"").trim()+" DONE").trim(); }
     return q; });
