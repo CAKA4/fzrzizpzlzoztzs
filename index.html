@@ -16740,21 +16740,18 @@ function elcPick_(comp, forestType, landClass, moisture, texture, nPlots) {
   const rank = Object.keys(units).sort((a, b) => units[b] - units[a] || (a < b ? -1 : 1));
   const u1 = rank[0], u2 = rank[1] || "", p1 = units[u1], p2 = u2 ? units[u2] : 0, co = p2 >= 20 ? u2 : "";
   const flags = [];
-  if ((nPlots || 0) > 0 && nPlots < 3) flags.push("fewer than 3 plots");
   if (p1 < 30) flags.push("no species has 30 % or more");
   else if (p2 >= 20 && p1 - p2 < 10) flags.push("the two leading species are within 10 %");
-  if ((cf >= 65 && cf < 85) || (cf > 15 && cf <= 35)) flags.push("the conifer share (" + Math.round(cf) + " %) is close to the line between mixed and " + (cf >= 50 ? "coniferous" : "deciduous"));
+  if ((cf > 70 && cf < 80) || (cf > 20 && cf < 30)) flags.push("the conifer share (" + Math.round(cf) + " %) is close to the line between mixed and " + (cf >= 50 ? "coniferous" : "deciduous"));
   const kind = cf >= 75 ? "C" : cf <= 25 ? "D" : "M";
   const plant = /plantation/.test(L) || /^(red pine|spruce - larch|other conifer plantation)$/.test(F) || /conifer plantation/.test(F);
   /* moisture: the crew's regime, else the indicator species */
   let M = elcMoist_(moisture), mNote = "";
   if (/wetland/.test(L)) M = { m: "W", tie: false };
-  if (!M.m || M.tie) { const w = sh(ELC98_WETIND_), d = sh(ELC98_DRYIND_);
-    const was = M.tie ? "the moisture recorded is split" : "moisture not recorded";
-    /* the indicators decide only when they make up 20 % or more and point one way (one red maple in ten says little) */
-    if (w >= 20 && d === 0) M = { m: "FM" }; else if (d >= 20 && w === 0) M = { m: "DF" };
-    else { M = { m: w > d ? "FM" : "DF" }; flags.push(was + (w && d ? " and the indicator species disagree" : w || d ? " and too few indicator species" : " and no indicator species")); }
-    mNote = was; }
+  /* v561 (Chris: "we wouldn't be collecting soil moisture … most of the time the species composition is enough"): with no moisture
+     recorded the species decide, upland (Dry-Fresh) unless moist-site species make up 20 % or more and outweigh the upland ones;
+     never a swamp (that needs Wet recorded, the land class Wetland, or a type set by hand), and no flag for it */
+  if (!M.m || M.tie) { const w = sh(ELC98_WETIND_), d = sh(ELC98_DRYIND_); M = { m: w >= 20 && w > d ? "FM" : "DF" }; }
   const organic = /organic/i.test(String(texture == null ? "" : texture).split(/\s+—\s+/)[0]);
   /* hardwood and conifer leaders, for the mixed types */
   const hw = rank.filter(u => !isC(u)), cn = rank.filter(u => isC(u)), H = hw[0] || "", C = cn[0] || "", Hp = H ? units[H] : 0;
