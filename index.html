@@ -425,6 +425,10 @@ try{ (function(){
   #layersMenu .lgroup>summary{ font-family:system-ui,-apple-system,sans-serif; letter-spacing:0; font-size:15px; }
   #layersMenu .lgroup-body>button{ font-size:15px; }
   #layersMenu .layer-hd{ font-size:11px; }
+  /* v562 (Chris, 2026-12-12: "Layers – tap to zoom" and "On the map" were small grey words that did not read as the heading of
+     the items under them): the two section heads of the Layers tab are big, bright and underlined */
+  #layersMenu .layer-hd.lsec{ font:700 17px system-ui,-apple-system,sans-serif; letter-spacing:0; text-transform:none; color:#ffd479; padding:6px 2px 5px; margin:4px 0 6px; border-bottom:2px solid #ffd479; }
+  #layersMenu .layer-hd.lsec small{ font-weight:400; font-size:13px; color:#e8d8a8; }
   #layersMenu .ls-muted{ font-size:13px; }
   #layersMenu [style*="font-size:10px"], #layersMenu [style*="font-size:11px"], #layersMenu [style*="font-size:12px"]{ font-size:13px !important; }
   .more-list button.menu-more{ background:transparent; border-style:dashed; color:#cfe6d4; text-align:center; }
@@ -900,6 +904,7 @@ try{ (function(){
     <details class="lgroup" id="lgroupLio" open data-open><summary>🗺 Provincial layers — lots, roads, water, wetlands, contours</summary>
       <div class="lgroup-body">
         <div id="lioStatus" class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px"></div>
+        <div id="lioActive"></div>
         <div id="lioToggles"></div>
         <button type="button" onclick="closeLayersMenu();lioEnsure_(propActiveTract_(),true)">↻ Refresh provincial layers</button>
         <div class="ls-muted" style="font-size:10px;line-height:1.4;padding:2px">Lots and concessions, roads, water, wetlands, contours and buildings from Land Information Ontario, fetched for the property and kept on this phone. Contains information licensed under the Open Government Licence – Ontario
@@ -1240,21 +1245,21 @@ try{ (function(){
 
       <details class="mgroup" id="mgReports"><summary>📗 Reports for the client</summary>
         <div class="ls-muted mnote">The analysed results, as files to print or send to the client. Each one can be downloaded or emailed to you. <b>Not sure which? Send the 📦 Client package.</b></div>
-        <button type="button" onclick="closeMore();openReportModal()">📊 Inventory report — Excel or PDF<span class="msub">Compartment and plot summaries, species, regeneration and more, for one property or all. You choose the worksheets.</span><span class="muse">For: a client who wants the numbers, and your own analysis. Opens in Excel.</span></button>
-        <button type="button" onclick="closeMore();cpOpen_()">📦 Client package — PDF<span class="msub">One PDF with any of: maps, a compartment table, a plot table and a book of the plot photos</span><span class="muse">For: the landowner or client. The one to send — anyone can open a PDF.</span></button>
-        <button type="button" onclick="closeMore();openCompRpt()">📄 Compartment reports — PDF<span class="msub">A page of results for each compartment — one compartment, a property, or all</span><span class="muse">For: walking a stand with the owner, or the forester's file — one printed page per stand.</span></button>
+        <button type="button" onclick="closeMore();cpOpen_()">📦 Client package — maps, tables, photos in one PDF<span class="msub">One PDF with any of: maps, a compartment table, a plot table and a book of the plot photos</span><span class="muse">For: the landowner or client. The one to send — anyone can open a PDF.</span></button>
+        <button type="button" onclick="closeMore();openCompRpt()">📄 Compartment reports — one page per stand<span class="msub">A PDF page for each compartment, with its map and a photo — one compartment, a property, or all</span><span class="muse">For: walking a stand with the owner, or the forester's file — one printed page per stand.</span></button>
+        <button type="button" onclick="closeMore();openReportModal()">📊 Inventory report — tables, Excel or PDF<span class="msub">Compartment and plot summaries, species, regeneration and more, for one property or all. You choose the worksheets.</span><span class="muse">For: a client who wants the numbers, and your own analysis. Opens in Excel.</span></button>
         <button type="button" data-adv="1" onclick="closeMore();csetOpen_()">💼 Saved client setups — make an export again<span class="msub">A client project's properties and its exports kept under a name — one tap to make them again</span><span class="muse">For: repeat clients — the same set of files again.</span></button>
       </details>
 
       <details class="mgroup" id="mgMaps"><summary>🖨 Printed maps</summary>
         <div class="ls-muted mnote">Maps to print or send, as PDF (or JPEG).</div>
         <button type="button" onclick="closeMore();mmMenuSheet_()">🖨 Make a map of a property<span class="msub">Choose the property and the kind of map: your own map, or MFTIP Maps 4, 6 and 7 — one at a time or all in one PDF</span><span class="muse">For: the MFTIP plan, the landowner, or a map to carry in the field.</span></button>
-        <button type="button" onclick="closeMore();exportTractMapsPdf()">🗺 Quick maps of every property — PDF<span class="msub">One page per property, ready-made — no choices to make</span><span class="muse">For: a quick look at every property, or field sheets for the crew.</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();exportTractMapsPdf()">🗺 Quick maps of every property — PDF<span class="msub">One page per property, ready-made — no choices to make</span><span class="muse">For: a quick look at every property, or field sheets for the crew.</span></button>
       </details>
 
       <details class="mgroup" id="mgExport"><summary>📤 Export data</summary>
-        <div class="ls-muted mnote">Files for GIS programs and your own records, not for the landowner. The compartments in the ArcGIS and shapefile files carry their inventory summary (basal area, volume, stocking and more); the raw plot data is exactly as recorded. Each one can be downloaded or emailed to you. Tracks, routes and areas you drew are saved from ◫ Layers → Files; chosen plots from 🥾 Walk &amp; record → Select.</div>
-        <button type="button" onclick="closeMore();gxOpen_()">🗂 For ArcGIS Pro — geodatabase with photos<span class="msub">Every layer (plots, compartments with their results, boundary, roads, water…) and the plot photos, for one property or all</span><span class="muse">For: a GIS technician or forester who works in ArcGIS Pro.</span></button>
+        <div class="ls-muted mnote">Files for GIS programs and your own records — and often part of the deliverables to a municipality or agency. The ArcGIS and shapefile files carry the inventory summary (basal area, volume, stocking and more) for each compartment and for each plot; the raw plot data is exactly as recorded. Each one can be downloaded or emailed to you. Tracks, routes and areas you drew are saved from ◫ Layers → Files; chosen plots from 🥾 Walk &amp; record → Select.</div>
+        <button type="button" onclick="closeMore();gxOpen_()">🗂 For ArcGIS Pro — geodatabase with photos<span class="msub">Every layer (plots as recorded, each plot's summary, compartments with their results, boundary, roads, water…) and the plot photos, for one property or all</span><span class="muse">For: a GIS technician or forester who works in ArcGIS Pro.</span></button>
         <button type="button" onclick="closeMore();openMap().then(()=>openMapExport())">📍 For QGIS and other GIS — shapefile or CSV<span class="msub">Plots or compartments, with or without their results — you choose</span><span class="muse">For: mapping in QGIS or another GIS program. The CSV also opens in Excel.</span></button>
         <button type="button" onclick="closeMore();invOpen_()">📋 Raw plot data and photos — Excel and a zip<span class="msub">Every plot exactly as recorded (every field), and the photos in folders by property and compartment</span><span class="muse">For: your records, or someone re-checking the field data. Not a report.</span></button>
         <button type="button" data-adv="1" onclick="closeMore();areaXlsxOpen_()">📐 Compartment areas only — Excel<span class="msub">The area of each compartment (m², ha, ac, adjusted ac) — works before any plots are done</span><span class="muse">For: the MFTIP area table before any plots are done. The areas are in the Inventory report too.</span></button>
@@ -1392,7 +1397,7 @@ try{ (function(){
 
 <div class="modal" id="reportModal" style="display:none">
   <div class="modal-card">
-    <div class="modal-title">📊 Inventory report — Excel or PDF</div>
+    <div class="modal-title">📊 Inventory report — tables, Excel or PDF</div>
     <div class="hint" style="margin-bottom:8px">The analysed results for a property: compartment and plot summaries, species, regeneration and the rest — the report for the client. Built fresh from the plots in the Sheet. Choose the worksheets below.</div>
     <div><label class="n">Property / tract</label><select id="reportTractSel" onchange="repOptsLoad_();var d=document.getElementById('repMore'); if(d) d.open=false;"></select>
       <details id="repMore" ontoggle="repMoreToggle_(this)" style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">＋ More properties in the same report</summary><div id="repMoreList" style="max-height:180px;overflow:auto;padding:4px 2px"></div><div style="font-size:11px;color:#8fae95">Ticked properties are summarised together with the one chosen above (a survival report needs one property).</div></details></div>
@@ -1528,7 +1533,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-12 · v562";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-12 · v563";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -8675,7 +8680,7 @@ function renderLayerVis_(){
       `<span onclick="toggleAllPlots()" style="flex:1;cursor:pointer"><b>◉ All plots</b> <small>(${plotTotal_})</small></span>`+
       `<span class="visdot ${any?"on":""}" onclick="toggleAllPlots()" style="cursor:pointer">${on?"ON":(any?"SOME":"OFF")}</span></div>`;
   })() : "";
-  box.innerHTML = rows.length ? `<div class="layer-hd" style="margin-top:2px">Layers — tap ⤢ to zoom</div>`+allRow_+rows.map(([k,label,cnt,canLabel])=>{
+  box.innerHTML = rows.length ? `<div class="layer-hd lsec" style="margin-top:2px">Layers <small>— tap ⤢ to zoom to one</small></div>`+allRow_+rows.map(([k,label,cnt,canLabel])=>{
     const on=(k==="pdf")?(typeof pdfVisible==="undefined"?true:pdfVisible):(layerVis[k]!==false);
     const onTap=(k==="pdf")?"togglePDF();renderLayerVis_()":`toggleLayerVis('${k}')`;
     const lblBtn = canLabel ? `<button type="button" class="visbtn ${labelVis[k]!==false?"on":""}" title="Labels on/off" onclick="event.stopPropagation();toggleLabels('${k}')">🏷</button>` : "";
@@ -8691,7 +8696,7 @@ function renderLayerVis_(){
   const sw=(on,lab,fn,id)=>`<div class="visrow" ${id?`id="${id}"`:""}><span onclick="${fn}" style="flex:1;cursor:pointer">${lab}</span><span class="visdot ${on?"on":""}" onclick="${fn}" style="cursor:pointer">${on?"ON":"OFF"}</span></div>`;
   const go=(lab,fn,id)=>`<div class="visrow" id="${id}" onclick="${fn}"><span style="flex:1">${lab}</span><span style="color:#8fae95">›</span></div>`;
   let cw=false; try{ cw=!!crewWhereOn; }catch(e){}
-  box.innerHTML += `<div class="layer-hd" style="margin-top:12px">On the map</div>`+
+  box.innerHTML += `<div class="layer-hd lsec" style="margin-top:16px">On the map</div>`+
     sw(labelVis.ov!==false&&labelVis.pts!==false, "🏷 Property names &amp; point symbols", "namesToggle_();renderLayerVis_()", "lvNames")+
     sw(labelVis.tw!==false, "🏙 Town names (zoomed out)", "toggleLabels('tw');renderLayerVis_()", "lvTowns")+
     sw(cw, "👤 Where the crew are", "toggleCrewWhere();renderLayerVis_()", "lvCrew")+
@@ -13588,8 +13593,10 @@ function propTracts_(){ const s={}; (tracts||[]).forEach(t=>{ if(String(t||"").t
   /* v401: a tract named only in a loaded boundary file's tract field counts too — its compartments are on the map */
   try{ if(tractField) ((typeof boundFiles!=="undefined"&&boundFiles)||[]).forEach(f=>(f.features||[]).forEach(ft=>{ const v=ft.properties?ft.properties[tractField]:null; const t=String(v==null?"":v).trim(); if(t) s[propK_(t)]=s[propK_(t)]||t; })); }catch(e){}
   return Object.values(s).sort((a,b)=>a.localeCompare(b)); }
+const PROP_NONE_="~none~";      /* v562: the property was unselected on purpose — do not fall back to the plot form's */
 function propActiveTract_(){
   let t=""; try{ t=(STORE&&STORE.getItem("fi_proptract"))||""; }catch(e){}
+  if(t===PROP_NONE_) return "";
   if(!t){ const el=$("TRACT"); t=(el&&el.value&&el.value!==ADD_TRACT)?el.value:""; }
   return t||manualTract||"";
 }
@@ -14836,6 +14843,7 @@ function twMapRender_(fromFetch){
 function lioLayerVis_(){ if(!lioLayer||!fmap) return; const d=mapDetail_(); try{ const pane=fmap.getPane("lioPane"); if(pane) pane.style.display=d?"":"none"; }catch(e){} }
 function lioRender_(){
   const box=$("lioToggles"); if(box) box.innerHTML=lioTogglesHtml_();
+  { const a=$("lioActive"), t0=propActiveTract_(); if(a) a.innerHTML=t0?`<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px;padding:7px 9px;border:1px solid #2f7a44;border-radius:9px;background:#10240f"><span style="flex:1;min-width:0;font-size:14px;color:#eafae8">Showing <b>${esc(t0)}</b></span><button type="button" onclick="propUnselect_()" style="flex:none;width:auto;margin:0;padding:8px 12px;border-radius:8px;border:1px solid #7a5a2f;background:#2a1f12;color:#f3e2c8;font:600 14px system-ui">✕ Unselect</button></div>`:""; }      /* v562 */
   const pt=$("propActiveName"); if(pt) pt.textContent=propActiveTract_()||"none chosen";
   if(typeof fmap==="undefined"||!fmap||!window.L) return;
   if(!lioRenderer){ try{ fmap.createPane("lioPane"); fmap.getPane("lioPane").style.zIndex=350; fmap.getPane("lioPane").style.pointerEvents="none"; }catch(e){}
@@ -15053,6 +15061,14 @@ function propZoomTo_(tract, quiet){ const t=tract||propActiveTract_(); if(!t) re
 function propPickActive_(v){ propSetActive_(v);
   if(typeof mapOnly!=="undefined"&&mapOnly&&v&&propK_(v)!==propK_(mapOnly)){ mapOnly=String(v); try{ STORE&&STORE.setItem("fi_maponly",mapOnly); }catch(e){} try{ renderBoundaries(); renderMapPins(); if(crewShown&&crewData.length) renderCrewPlots(crewData,true); }catch(e){} }   // v406: the one-property view follows the chosen property
   lioCache=null; lioRender_(); lioOnMapOpen_(); try{ mmMenuFill_(); }catch(e){} if(v){ closeLayersMenu(); propZoomTo_(v,true); try{ propSync_(null,{tract:v}); }catch(e){} } }      // v399: fetch its detail
+/* v562 (Chris, 2026-12-12: "we should be able to unselect that property in that location … rather than having to go to another
+   button"): ✕ Unselect, beside the property's name under the provincial layers. No property is then chosen (not even the plot form's),
+   its provincial layers come off the map, and a one-property view is ended. */
+function propUnselect_(){ const was=propActiveTract_(); try{ STORE&&STORE.setItem("fi_proptract",PROP_NONE_); }catch(e){}
+  if(typeof mapOnly!=="undefined"&&mapOnly){ try{ mapOnlySet_(""); }catch(e){} }
+  lioCache=null; try{ lioStatus_(""); }catch(e){} lioRender_(); try{ lioOnMapOpen_(); }catch(e){} try{ mmMenuFill_(); }catch(e){}
+  try{ const s=$("propActiveSel"); if(s) s.innerHTML=propActiveOptions_(); }catch(e){}
+  if(was) toast(was+" unselected — choose a property again in 🏠 Property"); }
 function propActiveOptions_(){ const t=propActiveTract_(); return [["","— choose —"]].concat(propTracts_().map(x=>[x,x])).map(o=>`<option value="${esc(o[0])}"${o[0]===t?" selected":""}>${esc(o[1])}</option>`).join(""); }
 /* v458 — making a map, where someone new to the app looks for it (Chris, 2026-11-05: "have the make a map button in that
    location rather than hidden in the property details and Mfip areas … user-friendly for people who don't know anything
@@ -15311,17 +15327,25 @@ function imgDraw_(srcOverride){
   try{ if(MAP_ALPHA.photo<100){ imgBase.setOpacity(MAP_ALPHA.photo/100); if(imgUnder) imgUnder.setOpacity(MAP_ALPHA.photo/100); } }catch(e){}      // v401
   _imgFails=0;
   if(src.id!=="esri" && imgBase.on){
-    imgBase.on("tileerror",()=>{
+    const fail=why=>{
       if(_imgFellBack || src.id!==imgSource_().id) return;
       if(++_imgFails<8) return;
       _imgFellBack=true; imgDraw_(esri); _imgFellBack=false;      // the choice is kept, so it returns next time
-      toast(src.name+" has no photo here (or is not answering) — showing Esri",true);
-    });
-    imgBase.on("tileload",()=>{ if(_imgFails) _imgFails=Math.max(0,_imgFails-1); });
+      toast(why==="blank"?src.name+" is sending blank (white) pictures — its service may be down. Showing Esri; try it again later.":src.name+" has no photo here (or is not answering) — showing Esri",true);
+    };
+    imgBase.on("tileerror",()=>fail("error"));
+    /* v562 (Chris, 2026-12-12: "York Region 2025, when it is selected, is white"): York's dynamic service answered every box with a
+       plain white picture — its 2025 (and every other year's) photo layer drew nothing, though the service itself was up
+       (checked 2026-12-12: the boundary layer drew, every Image layer came back all white). A white tile is a failure too. */
+    imgBase.on("tileload",e=>{ if(src.type==="export" && imgTileBlank_(e&&e.tile)){ fail("blank"); return; } if(_imgFails) _imgFails=Math.max(0,_imgFails-1); });
   }
   imgCredit_(srcOverride?esri:src);
   if(cov && !srcOverride){ try{ imgCoverMove_(); }catch(e){} }      /* v557: Esri under it where the view passes its edge */
 }
+/* v562: true when a loaded photo tile is one flat near-white colour (a service drawing nothing). False when it cannot be read. */
+function imgTileBlank_(img){ try{ if(!img||!img.naturalWidth) return false; const c=document.createElement("canvas"); c.width=c.height=16;
+    const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0,16,16); const d=g.getImageData(0,0,16,16).data;
+    for(let i=0;i<d.length;i+=4){ if(d[i+3]<250) return false; if(d[i]<240||d[i+1]<240||d[i+2]<240) return false; } return true; }catch(e){ return false; } }
 function imgCredit_(src){
   let el=$("imgCredit");
   if(!el){ const mv=$("mapView"); if(!mv) return; el=document.createElement("div"); el.id="imgCredit";
@@ -17287,7 +17311,7 @@ async function invRun_(opts){ if(_inv&&_inv.busy) return; opts=opts||{};
 function gxOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="function"&&propActiveTract_())||_ppTract||"";
   const opt=t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`;
   showInfoSheet_("🗂 For ArcGIS Pro — geodatabase with photos",
-    `<div style="font-size:13px;line-height:1.45;margin-bottom:10px">One package: a <b>GeoPackage</b> with every layer (plots with all their columns, compartments, property outline, map points, lines, areas and notes), the <b>photos</b>, and an <b>ArcGIS Pro tool</b> that turns it into a file geodatabase with the photos attached. QGIS opens the GeoPackage as it is.</div>`+
+    `<div style="font-size:13px;line-height:1.45;margin-bottom:10px">One package: a <b>GeoPackage</b> with every layer (plots with all their columns, a plot summary layer with each plot's results, compartments, property outline, map points, lines, areas and notes), the <b>photos</b>, and an <b>ArcGIS Pro tool</b> that turns it into a file geodatabase with the photos attached. QGIS opens the GeoPackage as it is.</div>`+
     `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="gxTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px" onchange="var m=document.getElementById('gxMulti'); if(m) m.style.display=this.value==='~'?'block':'none'">${ts.map(opt).join("")}<option value="*"${cur?"":" selected"}>Every property</option><option value="~">Several properties…</option></select>`+
     `<div id="gxMulti" style="display:none;margin:-6px 0 12px;max-height:190px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">${ts.map(t=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" class="gxMt" value="${esc(t)}"${propK_(t)===propK_(cur)?" checked":""}><span>${esc(t)}</span></label>`).join("")}</div>`+
     `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
@@ -17343,6 +17367,15 @@ function gxFldSet_(w){ const l=w==="all"?GX_CF_.map(x=>x[0]):w==="none"?[]:GX_CF
    went to the system share sheet (Chrome on Windows/Mac offers it), which could sit behind the window or be closed — and nothing
    downloaded. The share sheet is now used only on a phone or tablet; a computer downloads, and a failed share downloads too. */
 function fileShareFirst_(){ try{ return !!(window.matchMedia&&window.matchMedia("(pointer: coarse)").matches); }catch(e){ return false; } }
+/* v562: the plot_summary layer — one point per plot, with its own analysis (forest type, BA, QMD, stems, age, %AGS, volume,
+   Plonski, stocking …), from the Sheet's plotsummary feed; only the chosen properties' plots. null when the Sheet sent none. */
+function gxPlotSumLayer_(PS, tracts){ if(!PS||!Array.isArray(PS.head)||!Array.isArray(PS.plots)) return null;
+  const K=new Set((tracts||[]).map(propK_)), ti=PS.head.indexOf("TRACT"), la=PS.head.indexOf("LAT"), lo=PS.head.indexOf("LON");
+  if(la<0||lo<0) return null;
+  const rows=[]; PS.plots.forEach(a=>{ if(!Array.isArray(a)) return; if(ti>=0&&K.size&&!K.has(propK_(a[ti]||""))) return;
+    const lat=parseFloat(a[la]), lon=parseFloat(a[lo]); if(!(isFinite(lat)&&isFinite(lon)&&(lat||lon))) return;
+    const v={}; PS.head.forEach((h,i)=>{ const x=a[i]; v[h]=x==null?"":x; }); rows.push({g:{t:"POINT",c:[lat,lon]}, v}); });
+  return {name:"plot_summary", title:"Plot summary", gtype:"POINT", cols:PS.head.slice(), rows, desc:"Each plot's own results (forest type, basal area, QMD, stems, age, %AGS, volume, stocking …) — the raw plot data is in the plots layer"}; }
 async function gxRun_(opts){ if(_gx&&_gx.busy) return;
   opts=opts||{}; let tv=opts.tract!==undefined?opts.tract:(($("gxTract")||{}).value||"*");
   /* v551 (Chris, 2026-12-10: "can I select multiple properties?") — several properties, one per line */
@@ -17363,6 +17396,10 @@ async function gxRun_(opts){ if(_gx&&_gx.busy) return;
     /* v545: the compartment summary for the compartment layer */
     let SA=null; if(connected&&!isOffline()){ gxSay_("Reading the compartment summaries from the Sheet…");
       try{ const r=await new Promise(res=>jsonp_("action=standanalysis&email="+encodeURIComponent(cruiserEmail||""),x=>res(x),60000)); if(r&&Array.isArray(r.stands)) SA=standAnIndex_(r.stands); }catch(e){} }
+    /* v562 (Chris, 2026-12-12: "there should be a separate layer for the plots summary"): each plot's own results — the
+       same feed as Export data → shapefile → "Plots + the full summary" — as a layer of its own; the plots layer stays raw */
+    let PS=null; if(connected&&!isOffline()){ gxSay_("Reading each plot's summary from the Sheet…");
+      try{ const r=await new Promise(res=>jsonp_("action=plotsummary&set=all",x=>res(x),90000)); if(r&&r.ok&&Array.isArray(r.head)&&Array.isArray(r.plots)) PS=r; }catch(e){} }
     /* v551: the Excel's Compartment Summary and Site Conditions rows, for the chosen fields */
     let CSX=null; if(connected&&!isOffline()&&gxCfChosen_().length){ gxSay_("Building the compartment summaries on the Sheet (up to a minute)…");
       try{ const r=await new Promise(res=>jsonp_("action=gxcomp&tract="+encodeURIComponent(tv==="*"?"":tv)+"&email="+encodeURIComponent(cruiserEmail||"")+(gxCfChosen_().some(k=>GX_CF_.some(x=>x[0]===k&&/^se:/.test(String(x[3]||""))))?"&se=1":""),x=>res(x),130000)); if(r&&r.ok) CSX=gxCsIndex_(r); }catch(e){} }
@@ -17374,6 +17411,7 @@ async function gxRun_(opts){ if(_gx&&_gx.busy) return;
       try{ const nm=await rnOrnNames_(lio.roads.map(f=>(f.properties||{}).OGF_ID));
         lio.roads=lio.roads.map(f=>{ const id=String(Math.round(+((f.properties||{}).OGF_ID))), n=nm[id]; return Object.assign({},f,{properties:Object.assign({STREET_NAME:n||""},f.properties||{})}); }); }catch(e){} }
     const layers=gxLayers_(plots, tracts, lio, SA, CSX);
+    { const L=gxPlotSumLayer_(PS, tracts); if(L) layers.splice(1,0,L); }      /* v562: after the raw plots, before the compartments */
     const want=[]; if(withPh){ layers[0].rows.forEach(r=>gxPhotoNames_(r.v.PHOTOS).forEach(n=>want.push({name:n, key:r.v.PHOTO_KEY, layer:"plots"})));
       layers.find(l=>l.name==="map_points").rows.forEach(r=>gxPhotoNames_(r.v.PHOTOS).forEach(n=>want.push({name:n, key:r.v.PHOTO_KEY, layer:"map_points"}))); }
     if(want.length>GX_BIG_PHOTOS && !opts.yes && !confirm(want.length+" photos — roughly "+Math.round(want.length*0.25)+"–"+Math.round(want.length*0.6)+" MB to download and pack.\n\nOn a phone this is slow and can run out of memory; a laptop on Wi-Fi is better. Go ahead?")){ gxSay_("Stopped — choose one property, or Drive links only."); return null; }
