@@ -1289,6 +1289,7 @@ try{ (function(){
 
       <details class="mgroup" id="mgSettings"><summary>⚙️ Settings &amp; help</summary>
         <button type="button" onclick="closeMore();mapToolHelp_()">❓ How to use the map<span class="msub">What each button on the map does, in plain words</span></button>
+        <button type="button" id="protoBtn" onclick="closeMore();protocolsPanel_()">📘 Protocols — how plots are measured and worked out<span class="msub">Regeneration stocking, stand age, sampling error and more — PDFs to open, save or print</span><span class="muse">For: the crew before field work, and anyone who asks how a figure was worked out.</span></button>
         <button type="button" onclick="closeMore();openCruiser()">👤 Your name &amp; email<span class="msub">Set this first — it goes on every plot, and reports are emailed to it</span></button>
         <button type="button" id="signInBtn" onclick="closeMore();accountPanel_()">🔐 Sign in or sign out<span class="msub">Only needed once the office switches sign-in on</span></button>
         <button type="button" id="sunBtn" onclick="sunToggle_()">☀ Sunlight mode<span class="msub">Black and white, bigger text — for bright days or easier reading</span></button>
@@ -1539,7 +1540,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-13 · v571";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-13 · v573";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7036,33 +7037,36 @@ const REP_TABS_=[["Property Description","Property description (written summary)
   ["Quality Breakdown","Quality Breakdown"],["DBH Range","DBH Range (what comes out, what stays)"],["Regeneration","Regeneration"],["Ground Vegetation","Ground Vegetation"],
   ["Site Conditions","Site Conditions"],["Wildlife Habitat","Wildlife Habitat"],["Species by Tract","Species by property"],["Species List","Species List"],
   ["Plantation Survival","Plantation Survival (when a survival report is added)"],["Plot Data","Plot Data (every field recorded at each plot)"],
-  ["Data Dictionary","Data Dictionary (what each column means; its shapefile field names)"],["Sampling Error","Sampling error — for foresters: ± on basal area, volume and species shares, and how it is worked out (off unless ticked)"],["Plonski & Stocking","Plonski tables and the stocking method"]];
+  ["Data Dictionary","Data Dictionary (what each column means; its shapefile field names)"],["Sampling Error","Sampling error — for foresters: ± on basal area, volume and species shares, and how it is worked out (off unless ticked)"],["Plonski & Stocking","Plonski tables and the stocking method"],["Petawawa Volume","Petawawa volume equations (how each tree's volume is worked out)"]];
 /* v541 (Chris: "an additional drop down for user to select the fields shown in the compartment summary" and "a checkbox …
    so the app also produces the compartment summary as a table in word file in Calibri 10pt"). Keys are the Sheet's headings. */
-const REP_CS_=[["Forest Type","Forest type"],["ELC","ELC vegetation type"],["Plots","Number of plots"],["Area ha","Area (ha)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
+const REP_CS_=[["Forest Type","Forest type (York Region)"],["Forest Type MI","Forest type (Mississauga)"],["ELC","ELC vegetation type"],["Plots","Number of plots"],["Area ha","Area (ha)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
   ["BA m²/ha","Basal area (m²/ha)"],["QMD cm","Average diameter (cm)"],["Stems/ha","Stems per hectare"],["Age","Age (years)"],["Age Source","Age source"],["Age Class","Age class"],["Ht m","Average height (m)"],
   ["Canopy Closure %","Canopy closure (%)"],["% AGS","Acceptable growing stock (%)"],
   ["BA Sapling 6-8 cm","Basal area, saplings 6–8 cm"],["BA Pole 10-24 cm","Basal area, poles 10–24 cm"],["BA Small 26-36 cm","Basal area, small 26–36 cm"],["BA Medium 38-48 cm","Basal area, medium 38–48 cm"],["BA Large 50-60 cm","Basal area, large 50–60 cm"],["BA XLarge 61+ cm","Basal area, extra-large 61+ cm"],
   ["Stems Sapling 6-8 cm","Stems/ha, saplings 6–8 cm"],["Stems Pole 10-24 cm","Stems/ha, poles 10–24 cm"],["Stems Small 26-36 cm","Stems/ha, small 26–36 cm"],["Stems Medium 38-48 cm","Stems/ha, medium 38–48 cm"],["Stems Large 50-60 cm","Stems/ha, large 50–60 cm"],["Stems XLarge 61+ cm","Stems/ha, extra-large 61+ cm"],
-  ["Adv Comp","Advance regeneration composition"],["Adv sph","Advance regeneration (stems/ha)"],["Early Comp","Early regeneration composition"],["Early sph","Early regeneration (stems/ha)"],["Regen Class","Regeneration stocking class"],
+  ["Adv Comp","Advance regeneration composition"],["Adv sph","Advance regeneration (stems/ha)"],["Early Comp","Early regeneration composition"],["Early sph","Early regeneration (stems/ha)"],["Desirable Regen sph","Desirable regeneration, incl. saplings (stems/ha)"],["Regen Class","Regeneration stocking class"],
   ["% Moss","Moss cover (%)"],["% Herbs","Herb cover (%)"],["% Grasses/Sedges","Grass and sedge cover (%)"],["Ground Species Observed","Ground vegetation species"],["Shrub Comp","Shrub composition"],["Shrub sph","Shrubs (stems/ha)"],
   ["Vol m³/ha","Total volume (m³/ha)"],["Cords/ha","Volume (cords/ha)"],["Plonski Vol","Plonski normal-yield volume"],["Stocking Ratio","Stocking (BA ÷ Plonski)"],["Vol Ratio","Volume ratio"],["Yield Gap","Yield gap"],
   ["Cavity/ha","Cavity trees/ha"],["CWD/ha","Coarse woody debris/ha"],["Snags/ha","Snags/ha"],["Total Stems","Total stems"],["Total m³","Total volume (m³)"],["Total Cords","Total volume (cords)"],["Crew Notes","Crew notes summary"]];
 const REP_CS_KEY_=["Forest Type","Plots","Area ha","Comp (>9cm)","BA m²/ha","QMD cm","Stems/ha","Age","Age Source","Ht m","% AGS","Adv Comp","Early Comp","Regen Class","Shrub Comp","Vol m³/ha","Stocking Ratio","Crew Notes"];
+/* v573 (Chris: "Include both as options in the list to choose"): the Mississauga forest type is off until ticked, so it is kept as true or false */
+const REP_CS_OFF0_=["Forest Type MI"];
+function repCsOn_(o,k){ return REP_CS_OFF0_.indexOf(k)>=0?o[k]===true:o[k]!==false; }
 function repCsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repCs"))||"{}")||{}; }catch(e){ o={}; } return o; }
 function repCsHtml_(){ const off=repCsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
-  const n=REP_CS_.filter(c=>off[c[0]]!==false).length; let word=false; try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){}
+  const n=REP_CS_.filter(c=>repCsOn_(off,c[0])).length; let word=false; try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){}
   return `<details id="repCsBox" style="margin:10px 0 4px;border:1px solid #33623a;border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:14px;font-weight:600;color:#eafae8">Compartment Summary columns <span id="repCsN" style="color:#8fae95;font-weight:400;font-size:12px">· ${n} of ${REP_CS_.length}</span></summary>`+
     `<div class="hint" style="margin:4px 0">Stand ID is always shown. Kept on this device.</div>`+
     `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repCsAll_(1)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repCsAll_(2)">Key figures</button></div>`+
-    REP_CS_.map((c,i)=>`<label ${lbl}><input type="checkbox" id="repC_${i}" data-c="${esc(c[0])}" ${off[c[0]]===false?"":"checked"} onchange="repCsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`).join("")+`</details>`+
+    REP_CS_.map((c,i)=>`<label ${lbl}><input type="checkbox" id="repC_${i}" data-c="${esc(c[0])}" ${repCsOn_(off,c[0])?"checked":""} onchange="repCsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`).join("")+`</details>`+
     `<label ${lbl} style="display:flex;align-items:center;gap:8px;padding:8px 0 2px;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" id="repWord" ${word?"checked":""} onchange="repCsSave_()" style="width:20px;height:20px;flex:none"> Also send the Compartment Summary as a Word table (Calibri 10 pt)</label>`; }
-function repCsSave_(){ const o={}; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(x&&!x.checked) o[c[0]]=false; }); try{ if(STORE){ STORE.setItem("fi_repCs",JSON.stringify(o)); const w=$("repWord"); if(w) STORE.setItem("fi_repWord",w.checked?"1":"0"); } }catch(e){}
+function repCsSave_(){ const o={}; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(!x) return; if(REP_CS_OFF0_.indexOf(c[0])>=0) o[c[0]]=x.checked; else if(!x.checked) o[c[0]]=false; }); try{ if(STORE){ STORE.setItem("fi_repCs",JSON.stringify(o)); const w=$("repWord"); if(w) STORE.setItem("fi_repWord",w.checked?"1":"0"); } }catch(e){}
   const n=$("repCsN"); if(n) n.textContent=`· ${REP_CS_.length-Object.keys(o).length} of ${REP_CS_.length}`; }
 function repCsAll_(m){ const key=new Set(REP_CS_KEY_); REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repCsSave_(); }
-function repCsParam_(){ const on=[]; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(x?x.checked:repCsGet_()[c[0]]!==false) on.push(c[0]); });
+function repCsParam_(){ const on=[], g=repCsGet_(); let ms=false; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(REP_CS_OFF0_.indexOf(c[0])>=0){ ms=v; return; } if(v) on.push(c[0]); });
   const w=$("repWord"); let word=w?w.checked:false; if(!w){ try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){} }
-  return (on.length===REP_CS_.length?"":"&csCols="+encodeURIComponent(JSON.stringify(on)))+(word?"&word=1":""); }
+  return (on.length===REP_CS_.length-REP_CS_OFF0_.length?"":"&csCols="+encodeURIComponent(JSON.stringify(on)))+(word?"&word=1":"")+(ms?"&msft=1":""); }
 /* v545 (Chris, 2026-12-09: "in the plot summary worksheet, the app should include plot comments and also have an ability to select
    the fields included in this summary"). Keys are the Sheet's Plot Summary headings; Stand, Stand ID and Plot always stay. */
 const REP_PS_=[["Lat","Latitude"],["Long","Longitude"],["Forest Type","Forest type"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
@@ -11791,6 +11795,34 @@ function showInfoSheet_(title, html, onClose){
   $("infoSheetTitle").textContent=title; $("infoSheetBody").innerHTML=html; m.style.display="flex"; sheetTop_(m);
 }
 function closeInfoSheet_(){ const m=$("infoSheet"); if(m) m.style.display="none"; const cb=_infoSheetOnClose; _infoSheetOnClose=null; if(cb) try{ cb(); }catch(e){} }
+/* v571 (Chris, 2026-12-13: "Ensure the protocol for regeneration stocking and protocol for age estimation and other protocols are prepared
+   and available as a download from the app"): the written protocols, as PDFs beside index.html in protocols/ (made by
+   analysis/protocols/make.py from what Code.gs and this file do). The service worker keeps a copy, so they open with no signal once the
+   app has been opened online. Open = the phone's PDF viewer (print or share from there); Save = a copy in Downloads. */
+const PROTOCOLS_ = [
+  ["all-protocols.pdf", "All the protocols in one PDF", "Everything below, with a contents page (19 pages)"],
+  ["01-plot-measurement.pdf", "Plot measurement — field protocol", "Laying out and recording a plot, section by section"],
+  ["02-regeneration-stocking.pdf", "Regeneration stocking", "Counting young trees, and how the stocking class is worked out"],
+  ["03-stand-age.pdf", "Stand age", "Coring the sample tree, where the age comes from, and the estimate"],
+  ["04-stand-figures.pdf", "Stand figures", "Basal area, stems, average diameter, volume, cords and composition"],
+  ["05-forest-type-elc.pdf", "Forest type and ELC type", "How each compartment is typed from its species"],
+  ["06-plonski-stocking.pdf", "Plonski stocking and yield", "Stocking, volume ratio and yield gap"],
+  ["07-sampling-error.pdf", "Sampling error and number of plots", "How sure the averages are, and how many more plots"],
+  ["08-invasives-sar-wildlife.pdf", "Invasive species, species at risk and wildlife", "What is recorded and how it is summed up"]];
+function protoUrl_(f){ return "protocols/"+f; }
+function protocolsPanel_(){
+  const b="flex:none;min-width:64px;min-height:40px;padding:8px 10px;border-radius:9px;font:600 13px system-ui;cursor:pointer;border:1px solid #33623a;background:#16271a;color:#cdebcf";
+  const rows=PROTOCOLS_.map(([f,t,d],i)=>`<div style="display:flex;gap:8px;align-items:center;padding:9px 0;border-top:${i?"1px solid #24402a":"0"}">`+
+    `<div style="flex:1;min-width:0"><div style="font-weight:700;color:#eafae8;font-size:14px">${i?"":"📚 "}${t}</div><div style="color:#a9c9ae;font-size:12px;line-height:1.3">${d}</div></div>`+
+    `<button type="button" style="${b}" onclick="protoOpen_(${i})">Open</button><button type="button" style="${b}" onclick="protoSave_(${i})">⬇ Save</button></div>`).join("");
+  showInfoSheet_("📘 Protocols", `<div style="color:#cdebcf;font-size:12.5px;line-height:1.4;margin-bottom:6px">How the plots are measured and how the app works out each result, in plain words. <b>Open</b> shows it (print or share from there); <b>⬇ Save</b> keeps a copy on this device.</div>`+rows);
+}
+function protoOpen_(i){ const p=PROTOCOLS_[i]; if(!p) return; const w=window.open(protoUrl_(p[0]),"_blank"); if(!w) location.href=protoUrl_(p[0]); }
+async function protoSave_(i){ const p=PROTOCOLS_[i]; if(!p) return; const name="FRI Plot Card - "+p[1].replace(/ — /g," - ")+".pdf";
+  try{ const r=await fetch(protoUrl_(p[0])); if(!r.ok) throw new Error("HTTP "+r.status); const blob=await r.blob();
+    const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000); toast("Saved: "+name); }
+  catch(e){ toast("Couldn't get the protocol — it needs a connection the first time. Try again with signal.",true); } }
 // Form help — explains the top bar, every section, the red-cell prompts, and the shortcuts.
 function showFormHelp(){
   const row=(ic,t)=>`<div style="display:flex;gap:10px;align-items:flex-start;margin:7px 0"><div style="flex:none;width:30px;text-align:center;font-size:14px;color:#8fe6a0;font-weight:700">${ic}</div><div style="flex:1;color:#dcefe0;font-size:12.5px;line-height:1.35">${t}</div></div>`;
@@ -16957,13 +16989,16 @@ const GX_CF_=[
   ["TOTSAPLI","Saplings, whole area","Size classes",null],["TOTPOLES","Poles, whole area","Size classes",null],["TOTSMALL","Small, whole area","Size classes",null],
   ["TOTMEDIU","Medium, whole area","Size classes",null],["TOTLARGE","Large, whole area","Size classes",null],["TOTXLARG","Extra large, whole area","Size classes",null],
   ["COMPADVA","Advance regeneration composition (>1.3 m)","Regeneration","Adv Comp"],["DENSADVA","Advance regeneration (stems/ha)","Regeneration","Adv sph"],["TOTADV","Advance regeneration, whole area","Regeneration",null],
-  ["COMPEARL","Early regeneration composition (<1.3 m)","Regeneration","Early Comp"],["DENSEARL","Early regeneration (stems/ha)","Regeneration","Early sph"],["TOTEARL","Early regeneration, whole area","Regeneration",null],
+  ["COMPEARL","Early regeneration composition (<1.3 m)","Regeneration","Early Comp"],["DENSEARL","Early regeneration (stems/ha)","Regeneration","Early sph"],["DENSDESI","Desirable regeneration (stems/ha): advance + early + saplings 6–8 cm, without buckthorn, other shrubs, Manitoba and Norway maple","Regeneration","Desirable Regen sph"],["TOTEARL","Early regeneration, whole area","Regeneration",null],
+  /* v572 (Chris, 2026-12-13: "drop site index, regeneration stocking should be its own field") — SITEINDEX carried the regeneration
+     stocking index; the app has no site-index method */
+  ["REGNINDX","Regeneration stocking index","Regeneration",null],
   ["REGNSTATE","Regeneration stocking class","Regeneration","Regen Class"],
   ["PCTMOSS","Moss cover (%)","Ground & shrubs","% Moss"],["PCTHERB","Herb cover (%)","Ground & shrubs","% Herbs"],["PCTGRASS","Grass & sedge cover (%)","Ground & shrubs","% Grasses/Sedges"],
   ["GRNDSPEC","Ground species observed","Ground & shrubs","Ground Species Observed"],["COMPSHRU","Shrub composition","Ground & shrubs","Shrub Comp"],["DENSSHRU","Shrubs (stems/ha)","Ground & shrubs","Shrub sph"],
   ["VTOTPETHA","Total volume (m³/ha)","Volume & stocking","Vol m³/ha"],["VTOTPET","Total volume, whole area (m³)","Volume & stocking","Total m³"],["CORDSHA","Cords/ha","Volume & stocking","Cords/ha"],
   ["CORDSTOT","Cords, whole area","Volume & stocking","Total Cords"],["VHAFUEL","Total volume (m³/ha) — as VHAFUEL, the Mississauga name","Volume & stocking",null],["VFUELTOT","Total volume, whole area — as VFUELTOT","Volume & stocking",null],["VHAPLONKHA","Plonski normal volume (m³/ha)","Volume & stocking","Plonski Vol"],["STOCKING","Stocking ratio","Volume & stocking","Stocking Ratio"],
-  ["VOLRATIO","Volume ratio","Volume & stocking","Vol Ratio"],["YIELDGAP","Yield gap (m³/ha)","Volume & stocking","Yield Gap"],["SITEINDEX","Site index","Volume & stocking",null],
+  ["VOLRATIO","Volume ratio","Volume & stocking","Vol Ratio"],["YIELDGAP","Yield gap (m³/ha)","Volume & stocking","Yield Gap"],
   ["DENSSNAG","Snags/ha","Wildlife","Snags/ha"],["DENSCAV","Cavity trees/ha","Wildlife","Cavity/ha"],["DENSCWD","Coarse woody debris (pieces/ha)","Wildlife","CWD/ha"],
   /* v559 (Chris, 2026-12-12: "ensure that the geodatabase is appropriately updated … our ability to select fields"): the Sampling Error
      worksheet's figures for the compartment */
@@ -17238,10 +17273,18 @@ function gxLandClass_(own, ft, ba){ const o=String(own||"").trim(); if(o) return
   if(GX_PLANT_FT_.indexOf(f)>=0) return "Plantation"; if(f||b>0) return "Natural forest"; return ""; }
 const GX_LANDCLASSES_=["Natural forest","Plantation","Meadow","Wetland"];
 /* the fields the v545 layer had, under their FRI names — the starting choice */
-const GX_CF_USUAL_=["FORTYPE","ELC_CODE","ELC","ELC_FIT","LANDCLASS","PLOTS","SPECCOMP","DOMSP","BASAAREA","AVERDBH","OVERDENS","AGE","AGESOURCE","YEAREST","HT","AGSPCNT","VTOTPETHA","CORDSHA","STOCKING","CANOPCLOS","SITEINDEX","COMPADVA","DENSADVA","COMPEARL","DENSEARL","REGNSTATE","DENSSNAG","DENSCAV","DENSCWD","BASE95PCT","PRECISION","COMMENT"];
+const GX_CF_USUAL_=["FORTYPE","ELC_CODE","ELC","ELC_FIT","LANDCLASS","PLOTS","SPECCOMP","DOMSP","BASAAREA","AVERDBH","OVERDENS","AGE","AGESOURCE","YEAREST","HT","AGSPCNT","VTOTPETHA","CORDSHA","STOCKING","CANOPCLOS","COMPADVA","DENSADVA","COMPEARL","DENSEARL","DENSDESI","REGNINDX","REGNSTATE","DENSSNAG","DENSCAV","DENSCWD","BASE95PCT","PRECISION","COMMENT"];
 const GX_PLANT_FT_=["red pine","white pine","spruce - larch","other conifer plantation","plantation"];
-function gxCfChosen_(){ let a=null; try{ a=JSON.parse(STORE&&STORE.getItem("fi_gxcols")); }catch(e){} return Array.isArray(a)?a.filter(f=>GX_CF_.some(x=>x[0]===f)):GX_CF_USUAL_.slice(); }
-function gxCfSave_(list){ try{ STORE&&STORE.setItem("fi_gxcols",JSON.stringify(list)); }catch(e){} }
+/* v572 (Chris, 2026-12-13): SITEINDEX is gone — it carried the regeneration stocking index, now REGNINDX. A field list saved before v572
+   (on this device, or in a saved client setup) is brought up to date once: a ticked SITEINDEX becomes REGNINDX, and a list with the
+   stocking class (REGNSTATE) gains the index beside it. After that the person's own ticks are kept as they are. */
+const GX_CF_V_="572";
+function gxCfFix_(a){ if(!Array.isArray(a)) return a; const o=[]; a.forEach(f=>{ f=f==="SITEINDEX"?"REGNINDX":f; if(o.indexOf(f)<0) o.push(f); });
+  const i=o.indexOf("REGNSTATE"); if(i>=0&&o.indexOf("REGNINDX")<0) o.splice(i,0,"REGNINDX"); return o; }
+function gxCfChosen_(){ let a=null; try{ a=JSON.parse(STORE&&STORE.getItem("fi_gxcols")); }catch(e){}
+  if(Array.isArray(a)){ let v=null; try{ v=STORE.getItem("fi_gxcolsV"); }catch(e){} if(v!==GX_CF_V_){ a=gxCfFix_(a); gxCfSave_(a); } }
+  return Array.isArray(a)?a.filter(f=>GX_CF_.some(x=>x[0]===f)):GX_CF_USUAL_.slice(); }
+function gxCfSave_(list){ try{ STORE&&STORE.setItem("fi_gxcols",JSON.stringify(list)); STORE&&STORE.setItem("fi_gxcolsV",GX_CF_V_); }catch(e){} }
 /* one compartment's values: the Excel's row (Compartment Summary + Site Conditions), else the standanalysis feed, then the worked-out ones */
 function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
   const o={}, cell=(T,h)=>{ if(!T||!T.row) return undefined; const i=typeof h==="string"?T.head.indexOf(h):T.head.findIndex(x=>h.test(x)); return i<0?undefined:T.row[i]; };
@@ -17251,7 +17294,7 @@ function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
       VTOTPETHA:a.vol, CORDSHA:a.cords, STOCKING:a.stk, CANOPCLOS:a.cc, COMPADVA:a.advComp, DENSADVA:a.advSph, COMPEARL:a.earlyComp, DENSEARL:a.earlySph,
       REGNSTATE:a.regenClass, DENSSNAG:a.snags, DENSCAV:a.cavity, DENSCWD:a.cwd, COMMENT:a.notes, VHAPLONKHA:a.plonVol, VOLRATIO:a.volRatio, YIELDGAP:a.yieldGap};
     Object.keys(A).forEach(k=>{ if((o[k]===undefined||o[k]==="")&&A[k]!=null&&A[k]!=="") o[k]=A[k]; });
-    if(a.dom) o.DOMSP=a.dom; if(a.si!=null&&a.si!=="") o.SITEINDEX=a.si;
+    if(a.dom) o.DOMSP=a.dom; if(a.si!=null&&a.si!=="") o.REGNINDX=a.si; if((o.DENSDESI===undefined||o.DENSDESI==="")&&a.desir!=null&&a.desir!=="") o.DENSDESI=a.desir;
     const bc=["BASAPLI","BAPOLES","BASMALL","BAMEDIUM","BALARGE","BAXLARGE"], sc=["DENSAPLI","DENPOLES","DENSMALL","DENMEDIU","DENLARGE","DENXLARG"];
     (a.baCls||[]).forEach((x,i)=>{ if(bc[i]&&(o[bc[i]]===undefined||o[bc[i]]==="")) o[bc[i]]=x; }); (a.stCls||[]).forEach((x,i)=>{ if(sc[i]&&(o[sc[i]]===undefined||o[sc[i]]==="")) o[sc[i]]=x; }); }
   const n=x=>{ const v=parseFloat(x); return isFinite(v)?v:null; }, ha=n(o.HA)>0?n(o.HA):(n(ha0)>0?n(ha0):null);
@@ -18632,15 +18675,15 @@ function csetPush_(){ if(!_csetOk||!connected||isOffline()) return; const pend=C
 try{ window.addEventListener("online",()=>setTimeout(()=>csetFetch_(true),5000)); setTimeout(()=>{ try{ csetFetch_(true); }catch(e){} },15000); }catch(e){}
 
 /* ---- the device's export choices: read into a setup, put from a setup, kept aside and put back ---- */
-const CSET_KEYS_=["fi_repTabs","fi_repCs","fi_repPs","fi_repWord","fi_gxcols","fi_cpkg","fi_deliver"];
+const CSET_KEYS_=["fi_repTabs","fi_repCs","fi_repPs","fi_repWord","fi_gxcols","fi_gxcolsV","fi_cpkg","fi_deliver"];
 function csetSnap_(){ const o={}; CSET_KEYS_.forEach(k=>{ try{ o[k]=STORE?STORE.getItem(k):null; }catch(e){ o[k]=null; } }); return o; }
 function csetRestore_(o){ if(!o) return; CSET_KEYS_.forEach(k=>{ try{ if(!STORE) return; if(o[k]==null) STORE.removeItem(k); else STORE.setItem(k,o[k]); }catch(e){} }); }
 function csetFromDevice_(){ let word=false; try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){}
-  const cp=cpOpts_(); return {tabs:repTabsGet_(), cs:repCsGet_(), ps:repPsGet_(), word, gxCols:gxCfChosen_(), gxPhotos:"in",
+  const cp=cpOpts_(); return {tabs:repTabsGet_(), cs:repCsGet_(), ps:repPsGet_(), word, gxCols:gxCfChosen_(), gxV:GX_CF_V_, gxPhotos:"in",
     pkg:{title:cp.title, maps:cp.maps, mapMode:cp.mapMode, comps:cp.comps, plots:cp.plots, photos:cp.photos, per:cp.per, intro:cp.intro||""}, deliver:deliverHow_("mail")}; }
 function csetToDevice_(o){ o=o||{}; try{ if(!STORE) return;
   STORE.setItem("fi_repTabs",JSON.stringify(o.tabs||{})); STORE.setItem("fi_repCs",JSON.stringify(o.cs||{})); STORE.setItem("fi_repPs",JSON.stringify(o.ps||{})); STORE.setItem("fi_repWord",o.word?"1":"0");
-  if(Array.isArray(o.gxCols)) gxCfSave_(o.gxCols);
+  if(Array.isArray(o.gxCols)) gxCfSave_(o.gxV===GX_CF_V_?o.gxCols:gxCfFix_(o.gxCols));      /* v572: a setup saved earlier gets REGNINDX for SITEINDEX */
   const cp=Object.assign({}, cpOpts_(), o.pkg||{}); cp.cs=REP_CS_.filter(c=>(o.cs||{})[c[0]]!==false).map(c=>c[0]); cp.ps=REP_PS_.filter(c=>(o.ps||{})[c[0]]!==false).map(c=>c[0]); cpSaveOpts_(cp);
   if(o.deliver) deliverSet_(o.deliver); }catch(e){} }
 function csetOutsTxt_(s){ const on=(s.opts&&s.opts.outs)||{}; return CSET_OUTS_.filter(x=>on[x[0]]).map(x=>x[1].replace(/ —.*$/,"").replace(/^\S+\s/,"")).join(" · ")||"nothing ticked"; }
@@ -18751,11 +18794,11 @@ function csetSaveFromReport_(){ let t=""; try{ t=repTracts_(); }catch(e){} if(St
   const tr=t?String(t).split("\n").filter(Boolean):propTracts_(); try{ closeReportModal(); }catch(e){} csetEdit_(null, {tracts:tr, opts:{outs:{xlsx:true}}}); }
 function csetSaveFromGx_(){ let tv=(($("gxTract")||{}).value)||"*"; const tr=tv==="~"?[...document.querySelectorAll(".gxMt")].filter(i=>i.checked).map(i=>i.value):(tv==="*"?propTracts_():[tv]);
   try{ gxFldRead_(); }catch(e){} const ph=((document.querySelector('input[name="gxPh"]:checked')||{}).value==="link")?"link":"in";
-  csetEdit_(null, {tracts:tr, opts:{outs:{gx:true}, gxPhotos:ph, gxCols:gxCfChosen_()}}); }
+  csetEdit_(null, {tracts:tr, opts:{outs:{gx:true}, gxPhotos:ph, gxCols:gxCfChosen_(), gxV:GX_CF_V_}}); }
 function csetSaveFromPkg_(){ const o=cpOpts_(), v=id=>$(id);
   ["title","maps","mftip","comps","compPages","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
   o.mapMode=(v("cpMapMode")||{}).value||o.mapMode; o.per=+((v("cpPer")||{}).value||o.per); o.intro=String((v("cpIntro")||{}).value||o.intro||"").slice(0,600);
-  const cs={}, ps={}; const csOn=cpColsRead_("cpC_",REP_CS_), psOn=cpColsRead_("cpP_",REP_PS_); REP_CS_.forEach(c=>{ if(csOn.indexOf(c[0])<0) cs[c[0]]=false; }); REP_PS_.forEach(c=>{ if(psOn.indexOf(c[0])<0) ps[c[0]]=false; });
+  const cs={}, ps={}; const csOn=cpColsRead_("cpC_",REP_CS_), psOn=cpColsRead_("cpP_",REP_PS_); REP_CS_.forEach(c=>{ if(csOn.indexOf(c[0])<0) cs[c[0]]=false; else if(REP_CS_OFF0_.indexOf(c[0])>=0) cs[c[0]]=true; }); REP_PS_.forEach(c=>{ if(psOn.indexOf(c[0])<0) ps[c[0]]=false; });
   const t=((v("cpTract")||{}).value)||"";
   csetEdit_(null, {tracts:t?[t]:[], opts:{outs:{pkg:true}, cs, ps, pkg:{title:o.title, maps:o.maps, mapMode:o.mapMode, comps:o.comps, plots:o.plots, photos:o.photos, per:o.per, intro:o.intro}}}); }
 
