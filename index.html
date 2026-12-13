@@ -429,6 +429,7 @@ try{ (function(){
      the items under them): the two section heads of the Layers tab are big, bright and underlined */
   #layersMenu .layer-hd.lsec{ font:700 17px system-ui,-apple-system,sans-serif; letter-spacing:0; text-transform:none; color:#ffd479; padding:6px 2px 5px; margin:4px 0 6px; border-bottom:2px solid #ffd479; }
   #layersMenu .layer-hd.lsec small{ font-weight:400; font-size:13px; color:#e8d8a8; }
+  #layersMenu .layer-hd.lsec.lsub{ font-size:16px; border-bottom-width:1px; }      /* v565: the provincial groups (Land, soils & ecology …) */
   #layersMenu .ls-muted{ font-size:13px; }
   #layersMenu [style*="font-size:10px"], #layersMenu [style*="font-size:11px"], #layersMenu [style*="font-size:12px"]{ font-size:13px !important; }
   .more-list button.menu-more{ background:transparent; border-style:dashed; color:#cfe6d4; text-align:center; }
@@ -1123,6 +1124,8 @@ try{ (function(){
   <!-- v413: the property, one tap from the map -->
   <div id="propBar" style="display:none;position:absolute;left:8px;right:8px;bottom:10px;max-height:60vh;overflow-y:auto;z-index:5450;background:rgba(15,30,13,.96);border:1px solid #33623a;border-radius:10px;padding:8px;box-shadow:0 2px 12px rgba(0,0,0,.5)">
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><div style="flex:1;font-weight:700;color:#eafae8;font-size:16px">Property</div><button type="button" class="bbar-q" onclick="helpOne_('prop')" title="What does this do?">?</button><button type="button" onclick="propBarClose_()" style="flex:none;padding:6px 10px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#cdebcf;font:inherit;font-size:13px">✕</button></div>
+    <div id="propBarNew"></div>
+    <div id="propBarSelLbl" style="font-size:14px;color:#cfe6d4;margin:2px 0 4px">Or choose a property you already have:</div>
     <select id="propBarSel" onchange="propBarPick_(this.value)" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></select>
     <div id="propBarBtns" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"></div>
   </div>
@@ -1533,7 +1536,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-12 · v564";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-12 · v565";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -10557,7 +10560,8 @@ function exportTrackShp(){
   toast(`Track shapefile (UTM 17N) exported — ${trackLog.length} pts`);
 }
 
-function toggleLayersMenu(){ const m=$("layersMenu"); const show=m.style.display==="none"; if(show){ try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
+function toggleLayersMenu(){ const m=$("layersMenu"); const show=m.style.display==="none"; if(show){ try{ propBarClose_(); findClose_(); }catch(e){}      /* v565: one panel at a time — Layers and the 🏠 Property panel were open together, one over the other */
+    try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
 /* v560 — one button per thing (track, route, area) and one question: which kind of file. Was six buttons named by format. */
 function fmtAsk_(k){ const F={track:["The track you walked",exportTrackShp,exportTrack],route:["The cruise route",exportRouteShp,exportRoute],poly:["The area you drew",exportPolyShp,exportPoly]}[k]; if(!F) return;
   window.__fmt=F; const B=(i,t,sub)=>`<button type="button" onclick="closeInfoSheet_();window.__fmt[${i}]()" style="display:block;width:100%;text-align:left;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:16px">${t}<div style="font-size:13px;color:#a9c9b0;margin-top:3px">${sub}</div></button>`;
@@ -14460,7 +14464,7 @@ async function lioEnsure_(tract, force, quiet){
   const k=propK_(tract); if(_lioBusy[k]) return; _lioBusy[k]=1;
   /* v536 (Chris, 2026-12-04: "Why does it say Mississauga, the layers were showing before"): another property's layers — fetched when
      its outline is remade in the background — are saved, but never replace the ones of the property being worked on */
-  const mine=()=>{ const a=propActiveTract_(); return !a || propK_(a)===k; }, useIf=c=>{ if(mine()) lioUse_(tract,c); }, stIf=m=>{ if(mine()) lioStatus_(m); };
+  const mine=()=>{ const a=propActiveTract_(); return !!a && propK_(a)===k; }      /* v565: with no property chosen, a background fetch no longer claims the status line (it said "344 features" while every layer showed 0) */, useIf=c=>{ if(mine()) lioUse_(tract,c); }, stIf=m=>{ if(mine()) lioStatus_(m); };
   try{
     const ext=propExtent_(tract);
     if(!ext){ stIf(`No outline or compartments for <b>${esc(tract)}</b> yet — the provincial layers need one of them.`); if(!quiet) toast("Load or draw the property outline or its compartments first",true); return; }
@@ -14638,21 +14642,26 @@ async function lioViewRun_(){ if(!lioViewOn||typeof fmap==="undefined"||!fmap) r
       if(!lioViewOn) return; lioViewData=lioViewMerge_(recs); lioRender_(); }
     lioStatus_(failed?`🌐 Some provincial layers didn't come back here (${failed}) — they are asked again next time.`:fetched?"🌐 Provincial layers shown for this area.":"");
   } finally { _lioViewBusy=false; if(_lioViewAgain){ _lioViewAgain=false; lioViewSoon_(300); } } }
+let _lioMoreOpen=false;      /* v565: ➕ More provincial layers stays as it was left while the list is redrawn */
 function lioTogglesHtml_(){
   const SRC=lioSrc_();
-  return `<div class="layer-hd" style="margin-top:2px">Provincial layers</div>`+
+  return `<div class="layer-hd lsec" style="margin-top:2px">Provincial layers <small>— tap a name to turn it on or off</small></div>`+
     `<div class="visrow"><span onclick="lioViewSet_(${!lioViewOn})" style="flex:1;cursor:pointer">🌐 Show wherever I look <small style="display:block;color:#8fae95">${lioViewOn?"On: fetched for the area on screen when zoomed in":"Off: shown around the chosen property"}</small></span><span class="visdot ${lioViewOn?"on":""}" onclick="lioViewSet_(${!lioViewOn})" style="cursor:pointer">${lioViewOn?"ON":"OFF"}</span></div>`+
-    LIO_LAYERS.filter(L_=>L_.k!=="towns").map(L_=>{ const n=(SRC&&SRC.layers&&SRC.layers[L_.k]&&SRC.layers[L_.k].n)||0, on=!!lioVis[L_.k];
-    const lb=LIO_LBL_KEYS[L_.k]?`<span class="visdot ${lioLbl[L_.k]!==false&&on?"on":""}" title="${esc(LIO_LBL_KEYS[L_.k])} on the map" onclick="lioLblToggle_('${L_.k}')" style="cursor:pointer;margin-right:6px;${on?"":"opacity:.45"}">Aa ${lioLbl[L_.k]!==false?"ON":"OFF"}</span>`:"";
+    (function(){ const row=L_=>{ const n=(SRC&&SRC.layers&&SRC.layers[L_.k]&&SRC.layers[L_.k].n)||0, on=!!lioVis[L_.k];
+    const lb=LIO_LBL_KEYS[L_.k]?`<span class="visdot ${lioLbl[L_.k]!==false&&on?"on":""}" title="${esc(LIO_LBL_KEYS[L_.k])} on the map" onclick="lioLblToggle_('${L_.k}')" style="cursor:pointer;margin-right:6px;${on?"":"opacity:.45"}">Names ${lioLbl[L_.k]!==false?"ON":"OFF"}</span>`:"";
     /* v560: the specialist layers fetched when turned on (soils, ecology, heritage & planning) only with ☰ Menu → Show all tools, unless one is on */
-    const adv=L_.lazy&&!on?' data-adv="1"':"", grpOn=L_.grp&&LIO_LAYERS.some(x=>x.grp===L_.grp&&lioVis[x.k]);
-    return (L_.grp?`<div class="layer-hd"${grpOn?"":' data-adv="1"'} style="margin-top:8px;font-size:12px">${esc(L_.grp)} <span style="font-weight:400;color:#8fae95">— fetched when turned on</span></div>`:"")+`<div class="visrow"${adv}><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)} <small>(${n})</small></span>`+lb+
+    /* v565 (Chris, 2026-12-13: "The additional provincial layers should be accessible without needing to go to menu, show more tools"):
+       never behind Show all tools now — they sit in "➕ More provincial layers", folded, one tap away */
+    const adv="";
+    return (L_.grp?`<div class="layer-hd lsec lsub" style="margin-top:14px">${esc(L_.grp)} <small>— fetched when turned on</small></div>`:"")+`<div class="visrow"${adv}><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)} <small>(${n})</small></span>`+lb+
       `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span></div>`+
       /* v545: how many contour heights on the screen (the printed maps have their own choice in the map options) */
       (L_.k==="contour"&&on&&lioLbl.contour!==false?`<div class="visrow" style="padding-left:14px"><span style="flex:1;font-size:12px">Contour height labels</span><select id="lioCtSel" onchange="lioCtSet_(this.value)" style="width:auto;flex:none;font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
-        [["fewer","Fewer"],["normal","Normal"],["more","More"]].map(x=>`<option value="${x[0]}"${lioCtLbl===x[0]?" selected":""}>${x[1]}</option>`).join("")+`</select></div>`:""); }).join("")+
-    `<div class="ls-muted" style="font-size:11px;padding:2px 2px 6px">Aa = names on the map (roads, rivers, lakes, wetlands, lots, contour heights). Tap the map for what's there.</div>`+
-    `<div class="ls-muted" style="font-size:11px;padding:0 2px 6px" data-simple="1">More provincial layers (soils, ecodistricts, ANSIs, Greenbelt, Oak Ridges Moraine…): ☰ Menu → ➕ Show all tools.</div>`;
+        [["fewer","Fewer"],["normal","Normal"],["more","More"]].map(x=>`<option value="${x[0]}"${lioCtLbl===x[0]?" selected":""}>${x[1]}</option>`).join("")+`</select></div>`:""); };
+      const all=LIO_LAYERS.filter(L_=>L_.k!=="towns"), base=all.filter(L_=>!L_.lazy), more=all.filter(L_=>L_.lazy), anyOn=more.some(L_=>lioVis[L_.k]);
+      return base.map(row).join("")+(more.length?`<details id="lioMore" class="lgroup" style="margin:12px 0 4px"${(_lioMoreOpen||anyOn)?" open":""} ontoggle="_lioMoreOpen=this.open"><summary>➕ More provincial layers — soils, ecology, heritage &amp; planning</summary><div class="lgroup-body">`+more.map(row).join("")+`</div></details>`:""); })()+
+    `<div class="ls-muted" style="font-size:11px;padding:2px 2px 6px">“Names” shows or hides the names on the map (roads, rivers, lakes, wetlands, lots, contour heights). Tap the map for what's there.</div>`+
+    "";
 }
 /* ============ v399 — what the map shows at each zoom ============
    Zoomed out (below MAP_DETAIL_ZOOM) the map is for finding your way: every property's outline and name, roads and
@@ -14843,6 +14852,8 @@ function twMapRender_(fromFetch){
 function lioLayerVis_(){ if(!lioLayer||!fmap) return; const d=mapDetail_(); try{ const pane=fmap.getPane("lioPane"); if(pane) pane.style.display=d?"":"none"; }catch(e){} }
 function lioRender_(){
   const box=$("lioToggles"); if(box) box.innerHTML=lioTogglesHtml_();
+  { const st0=$("lioStatus"); if(st0 && (propActiveTract_()||lioViewOn) && /class="lio-none"/.test(st0.innerHTML||"")) st0.innerHTML=""; }      /* the note below goes once a property is chosen */
+  if(!propActiveTract_() && !lioViewOn){ const st=$("lioStatus"); if(st) st.innerHTML=`<span class="lio-none" style="font-size:14px;color:#e8d8a8">No property chosen. Choose one in 🏠 Property (on the map) to see its provincial layers, or turn on “Show wherever I look”.</span>`; }      /* v565 */
   { const a=$("lioActive"), t0=propActiveTract_(); if(a) a.innerHTML=t0?`<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px;padding:7px 9px;border:1px solid #2f7a44;border-radius:9px;background:#10240f"><span style="flex:1;min-width:0;font-size:14px;color:#eafae8">Showing <b>${esc(t0)}</b></span><button type="button" onclick="propUnselect_()" style="flex:none;width:auto;margin:0;padding:8px 12px;border-radius:8px;border:1px solid #7a5a2f;background:#2a1f12;color:#f3e2c8;font:600 14px system-ui">✕ Unselect</button></div>`:""; }      /* v562 */
   const pt=$("propActiveName"); if(pt) pt.textContent=propActiveTract_()||"none chosen";
   if(typeof fmap==="undefined"||!fmap||!window.L) return;
@@ -15108,24 +15119,28 @@ try{ new MutationObserver(()=>railFieldState_()).observe(document.getElementById
 function railEditToggle_(force){ const r=document.querySelector(".map-rail"); if(!r) return; const on=force!=null?!!force:!r.classList.contains("edit-open"); r.classList.toggle("edit-open",on); if(on) r.classList.remove("field-open"); try{ STORE&&STORE.setItem("fi_railedit",on?"1":"0"); }catch(e){} }
 function railEditInit_(){ try{ if(STORE&&STORE.getItem("fi_railedit")==="1") railEditToggle_(true); }catch(e){} }
 /* v413 — 🏠 Property on the rail: the property shown on the map, one tap away — pick it (zooms), its details, its maps */
-function propBarOpen_(){ const b=$("propBar"); if(!b) return; try{ findClose_(); }catch(e){}
+function propBarOpen_(){ const b=$("propBar"); if(!b) return; try{ findClose_(); }catch(e){} try{ if(b.style.display!=="block") closeLayersMenu(); }catch(e){}      /* v565: one panel at a time */
   const show=b.style.display!=="block"; b.style.display=show?"block":"none"; const t=$("toolProp"); if(t) t.classList.toggle("on",show); if(show) propBarFill_(); }
 function propBarClose_(){ const b=$("propBar"); if(b) b.style.display="none"; const t=$("toolProp"); if(t) t.classList.remove("on"); }
 function propBarFill_(){ const sel=$("propBarSel"), box=$("propBarBtns"); if(!sel||!box) return; const cur=propActiveTract_(), list=propTracts_();
-  sel.innerHTML=`<option value="">${list.length?"— choose the property to show —":"— no properties yet: tap ＋ Set up a new property below —"}</option>`+list.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("");
+  sel.innerHTML=`<option value="">${list.length?"— choose the property to show —":"— no properties yet: tap ＋ Set up a new property above —"}</option>`+list.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("");
   const B=(fn,label,dis,wide)=>`<button type="button" ${dis?"disabled":""} onclick="${fn}" style="${wide?"grid-column:1/-1;":""}padding:9px 6px;border-radius:8px;border:1px solid ${dis?"#2a4030":"#2f7a44"};background:${dis?"#14201a":"#123a1c"};color:${dis?"#6f8a76":"#e8f0e6"};font:inherit;font-size:13px">${label}</button>`;
   const has=!!cur;
+  /* v565 (Chris, 2026-12-13: "the add property button should be more up front … at the top of the property popup … this menu system
+     must be obvious for computer illiterate users"): ＋ Set up a new property is the first thing in the panel, big and bright; the
+     chooser under it says what it is for */
+  { const nw=$("propBarNew"); if(nw) nw.innerHTML=`<button type="button" onclick="propBarClose_();pwOpen_()" style="display:block;width:100%;margin:0 0 8px;padding:13px 10px;border-radius:10px;border:2px solid #6fd08a;background:#1f6b35;color:#fff;font:700 17px system-ui,-apple-system,sans-serif">＋ Set up a new property</button>`;
+    const lb=$("propBarSelLbl"); if(lb) lb.style.display=list.length?"":"none"; }
   box.innerHTML=B("propBarClose_();openPropSheet_(propActiveTract_())","🏠 Details & areas",!has)+B("propZoomTo_()","🔍 Zoom to it",!has)+
     B("propBarClose_();mmMenuSheet_()","🖨 Make a map…",!has)+      /* v458: one plain way in — the Make a map block lists Custom, Map 6, Map 4, Map 7 and all of them in one PDF.
                                                                        v560: it opens the chooser itself (not ◫ Layers), and "📦 Map package" went — it was the same PDF as "All MFTIP maps in one PDF" inside */
     B("propBarClose_();_ppTract=propActiveTract_();pwOpen_(propActiveTract_())","✂ Compartments (＋ Set up)",!has)+      /* v470: one home — Set up */
     B("propBarClose_();_ppTract=propActiveTract_();propRename_(propActiveTract_())","✎ Rename property…",!has)+      /* v518 */
     B("propBarClose_();_ppTract=propActiveTract_();propDelete_(propActiveTract_())","🗑 Delete property…",!has)+
-    B("propBarClose_();pwOpen_()","＋ Set up a new property",false,true)+      /* v561: the rail's ＋ Set up is behind Show all tools now */
     ((typeof mapOnly!=="undefined"&&mapOnly)?B("mapOnlyClear_();propBarFill_()","👁 Show all properties",false,true):B("propBarClose_();if($('layersMenu').style.display==='none') toggleLayersMenu(); layersTab_('prop');","☰ Provincial layers & more",false,true));
 }
 function propBarPick_(v){ if(!v) return; propPickActive_(v); propBarFill_(); try{ mmMenuFill_(); }catch(e){} setTimeout(propBarClose_,500); }
-function findOpen_(){ const b=$("findBar"); if(!b) return; try{ propBarClose_(); }catch(e){}
+function findOpen_(){ const b=$("findBar"); if(!b) return; try{ propBarClose_(); }catch(e){} try{ if(b.style.display==="none") closeLayersMenu(); }catch(e){}
   const show=b.style.display==="none"; b.style.display=show?"block":"none"; const t=$("toolFind"); if(t) t.classList.toggle("on",show);
   if(show){ findPropFill_(); try{ const sa=$("findShowAll"); if(sa) sa.style.display=mapOnly?"":"none"; }catch(e){} const i=$("findInput"); if(i) try{ i.focus(); }catch(e){} findRender_(); } }
 function findClose_(){ const b=$("findBar"); if(b) b.style.display="none"; const t=$("toolFind"); if(t) t.classList.remove("on"); try{ const i=$("findInput"); if(i) i.blur(); }catch(e){} }
@@ -15346,14 +15361,17 @@ function imgDraw_(srcOverride){
 }
 /* v563: the "not loading" notice — on the map until closed or another photo is chosen; the name in Layers says so too */
 function imgNotLoading_(src, why){ _imgNotLoading=src.id;
-  const msg=why==="blank"?`${esc(src.name)} is not loading — its server is sending blank (white) pictures. It may be down for now.`:`${esc(src.name)} is not loading here — no photo for this spot, or its server is not answering.`;
-  let el=$("imgNotice"); const host=document.getElementById("fmap")||document.body;
+  /* v565 (Chris's iPhone, 2026-12-13): inside the map the notice sat under the top bar (first line cut off), the crew's "Last known"
+     box covered "Choose another photo" and the Find / Property buttons covered "✕ Close". It now belongs to the map screen, starts
+     just under the top bar (where the right-hand buttons start) and sits above every map overlay (they are 5200), but under ◫ Layers (5300) and the 🏠 Property panel (5450), which it must not cover. */
+  const msg=why==="blank"?`${esc(src.name)} is sending blank (white) pictures — its server may be down for now.`:`${esc(src.name)} has no photo for this spot, or its server is not answering.`;
+  let el=$("imgNotice"); const host=document.getElementById("mapView")||document.getElementById("fmap")||document.body;
   if(!el){ el=document.createElement("div"); el.id="imgNotice"; el.setAttribute("role","alert");
-    el.style.cssText="position:absolute;left:10px;right:10px;top:10px;z-index:1200;background:#3a2a10;border:2px solid #e8b04a;border-radius:10px;padding:10px 12px;color:#fff3dc;font:15px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.4)";
+    el.style.cssText="position:absolute;left:10px;right:10px;top:calc(64px + env(safe-area-inset-top));z-index:5250;background:#3a2a10;border:2px solid #e8b04a;border-radius:10px;padding:10px 12px;color:#fff3dc;font:15px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 3px 14px rgba(0,0,0,.55)";
     host.appendChild(el); }
   el.innerHTML=`<div style="font-weight:700;margin-bottom:4px">⚠ Aerial photo not loading</div><div>${msg}</div>`+
-    `<div style="display:flex;gap:8px;margin-top:8px"><button type="button" onclick="imgNotLoadingPick_()" style="flex:1;padding:9px;border-radius:8px;border:1px solid #e8b04a;background:#5a4016;color:#fff3dc;font:600 14px system-ui">Choose another photo</button>`+
-    `<button type="button" onclick="imgNotLoadingClear_(true)" style="flex:none;padding:9px 14px;border-radius:8px;border:1px solid #8a7550;background:transparent;color:#fff3dc;font:600 14px system-ui">✕ Close</button></div>`;
+    `<div style="display:flex;gap:8px;margin-top:8px"><button type="button" onclick="imgNotLoadingPick_()" style="flex:1;padding:10px;border-radius:8px;border:1px solid #e8b04a;background:#5a4016;color:#fff3dc;font:600 15px system-ui">Choose another photo</button>`+
+    `<button type="button" onclick="imgNotLoadingClear_(true)" style="flex:none;padding:10px 14px;border-radius:8px;border:1px solid #8a7550;background:transparent;color:#fff3dc;font:600 15px system-ui">✕ Close</button></div>`;
   const nm=$("imgName"); if(nm) nm.textContent=src.name+" — not loading";
   try{ toast(src.name+" is not loading",true); }catch(e){} }
 function imgNotLoadingClear_(keepFlag){ const el=$("imgNotice"); if(el&&el.parentNode) el.parentNode.removeChild(el); if(!keepFlag) _imgNotLoading=""; }
