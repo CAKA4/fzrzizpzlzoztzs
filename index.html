@@ -1539,7 +1539,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-13 · v569";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-13 · v570";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7098,6 +7098,15 @@ function repTabsHtml_(){ const off=repTabsGet_(), lbl='style="display:flex;align
     `<div class="hint" style="margin:4px 0">Untick the worksheets the client doesn't need. Your choice is kept on this device.</div>`+
     `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repTabsAll_(true)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repTabsAll_(false)">The summaries only</button></div>`+
     REP_TABS_.map((t,i)=>`<label ${lbl}><input type="checkbox" id="repT_${i}" data-t="${esc(t[0])}" ${repTabOn_(off,t[0])?"checked":""} onchange="repTabsSave_()" style="width:20px;height:20px;flex:none"> ${esc(t[1])}</label>`).join("")+`</details>`; }
+/* v570 (Chris, 2026-12-13: "Have an option to download the photos with the excel export, where the photo link in the plot data worksheet
+   would be direct to the photo in the folder that accompanies the excel download … A note to the user about how to set this up should
+   accompany the photos"): ticked, a downloaded report comes as one zip — the workbook, a photos folder (photos/<property>/<compartment>/)
+   and "How to open the photos.txt"; the Sheet puts a link a photo in Plot Data (Photo 1, Photo 2 …) that opens the photo from that folder.
+   Emailed reports go without the photos (a season's photos are far too big to email). Kept on this device. */
+function repPhOn_(){ try{ return !!(STORE&&STORE.getItem("fi_repPh")==="1"); }catch(e){ return false; } }
+function repPhSave_(c){ try{ if(STORE) STORE.setItem("fi_repPh", c&&c.checked?"1":"0"); }catch(e){} }
+function repPhHtml_(){ return `<label style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;margin:8px 0 4px;border:1px solid #33623a;border-radius:10px;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400">`+
+  `<input type="checkbox" id="repPh" ${repPhOn_()?"checked":""} onchange="repPhSave_(this)" style="width:20px;height:20px;flex:none;margin-top:1px"><span>📷 Include the photos<span style="display:block;font-size:12px;color:#8fae95;margin-top:2px">One zip: the Excel file, a photos folder and a short how-to. In Plot Data, click a photo link to open the photo. Download only (photos are too big to email); about 0.6 MB a photo.</span></span></label>`; }
 function repTabsSave_(){ const o={}; let on=0; REP_TABS_.forEach((t,i)=>{ const c=$("repT_"+i); if(!c) return; if(c.checked) on++; if(REP_TABS_OPTIN_.has(t[0])){ if(c.checked) o[t[0]]=true; } else if(!c.checked) o[t[0]]=false; }); try{ if(STORE) STORE.setItem("fi_repTabs",JSON.stringify(o)); }catch(e){}
   const n=$("repTabsN"); if(n) n.textContent=`· ${on} of ${REP_TABS_.length}`; }
 function repTabsAll_(all){ const keep=new Set(["Compartment Summary","Plot Summary","Species Summary","Regeneration","Ground Vegetation","Data Dictionary"]);
@@ -7124,7 +7133,7 @@ function repOptsRender_(){
           `<div id="repSB_${i}" style="display:none;padding:0 0 6px 28px"><div style="display:flex;gap:6px;align-items:center"><input id="repSph_${i}" inputmode="numeric" placeholder="stems/ha" value="${esc(p.sph||"")}" style="width:110px;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"> <span style="font-size:12px;color:#a9c9b0">prescribed stems/ha</span></div>`+
           `<input id="repBy_${i}" placeholder="planted species (optional) — e.g. Ce Ta Pw Sw, or Pw 800; Or 600" value="${esc(p.by||"")}" style="width:100%;box-sizing:border-box;margin-top:5px;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div></div>`; }).join("")+`</details>`;
   } else if(!t) h+=`<div class="hint" style="margin-top:6px">Choose one property to add a survival report.</div>`;
-  box.innerHTML=h+repTabsHtml_()+repCsHtml_()+repPsHtml_();
+  box.innerHTML=h+repTabsHtml_()+repPhHtml_()+repCsHtml_()+repPsHtml_();
 }
 function repSurvTick_(i){ const c=$("repS_"+i), b=$("repSB_"+i); if(b) b.style.display=(c&&c.checked)?"block":"none"; if(c&&c.checked){ const p=$("repSph_"+i); if(p&&!p.value) try{ p.focus(); }catch(e){} } }
 /* The panel's choices as request parameters; null (with a toast) if something ticked has no density. */
@@ -7181,7 +7190,7 @@ function xpOpen_(job, tract){ xpClose_(true); let el=$("xpPanel");
 function xpFmt_(ms){ const s=Math.max(0,Math.round(ms/1000)); return s<60?s+" s":Math.floor(s/60)+" min "+String(s%60).padStart(2,"0")+" s"; }
 function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; if(_xp.hidden){ el.style.display="none"; return; } el.style.display="block";
   const X=_xp, notes=X.stage==="Writing compartment notes"&&X.total, pct=notes?Math.round(100*(X.done||0)/X.total):null;
-  const title=X.finished?(X.ok?"✓ Workbook emailed":"✗ Export stopped"):"📗 Preparing "+(X.tract?"“"+esc(X.tract)+"”":"all properties")+"…";
+  const title=X.finished?(X.ok?(X.dl?"✓ Workbook downloaded":"✓ Workbook emailed"):"✗ Export stopped"):"📗 Preparing "+(X.tract?"“"+esc(X.tract)+"”":"all properties")+"…";
   const line=X.finished?esc(X.msg||""):esc(X.stage)+(notes?" — "+(X.done||0)+" of "+X.total:"")+(X.stopping&&!X.finished?" · sending as is…":"");
   el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${title}</b><span style="color:#8fae95;font-size:12px">${xpFmt_((X.endAt||Date.now())-X.t0)}</span></div>`+
     `<div style="margin-top:4px;color:#cfe6d3;font-size:13px">${line}</div>`+
@@ -7198,12 +7207,14 @@ function xpStop_(){ if(!_xp||_xp.finished||_xp.stopping) return; const job=_xp.j
   jsonp_("action=exportstop&job="+encodeURIComponent(job), r=>{ if(!(r&&r.ok)&&_xp&&_xp.job===job){ _xp.stopping=false; xpRender_(); toast("Couldn't reach the Sheet to stop the notes — the export carries on",true); } }, 15000); }
 function xpHide_(){ if(!_xp) return; _xp.hidden=true; xpRender_(); toast("The export carries on — you'll get a message when it's emailed"); }
 function xpDone_(job, resp){ if(!_xp||_xp.job!==job) return; clearInterval(_xp.timer); _xp.finished=true; _xp.endAt=Date.now(); _xp.ok=!!(resp&&resp.ok);
-  const n=resp&&resp.notes; _xp.msg=_xp.ok?("Sent to "+(resp.to||"you")+(n&&n.total?" · compartment notes "+n.written+" of "+n.total+(n.stopped?" (sent as is — export again to finish them)":""):"")):((resp&&resp.error)||"Couldn't email the report");
+  const n=resp&&resp.notes; _xp.dl=!!(resp&&resp.dl); _xp.msg=_xp.ok&&_xp.dl?("Saved to this device"+(resp.photosDone!=null?" with "+resp.photosDone+" photo"+(resp.photosDone===1?"":"s")+" (one zip)":"")):_xp.ok?("Sent to "+(resp.to||"you")+(n&&n.total?" · compartment notes "+n.written+" of "+n.total+(n.stopped?" (sent as is — export again to finish them)":""):"")):((resp&&resp.error)||"Couldn't email the report");
   if(_xp.hidden&&!_xp.ok) _xp.hidden=false; xpRender_(); if(_xp.ok) setTimeout(()=>{ if(_xp&&_xp.job===job) xpClose_(); }, 12000); }
 function xpClose_(quiet){ if(_xp){ clearInterval(_xp.timer); } _xp=null; const el=$("xpPanel"); if(el) el.style.display="none"; }
 function emailReport(tract, extra){
   if(!connected){ toast("Connect to a Sheet first",true); return; }
   const dl=/&dl=1/.test(extra||"");      /* v547: ⬇ Download to this device */
+  /* v570: the photos come with a download only */
+  if(repPhOn_()&&!/&ph=/.test(extra||"")){ if(dl) extra=(extra||"")+"&ph=1"; else toast("📷 Photos come only with ⬇ Download — this report is emailed without them"); }
   if(!dl && mailNeedsEmail_()){ toast("Add your email in “Entered by” first — that's where the report goes",true); openCruiser(); return; }
   if(isOffline()){ toast("Need internet to make the report",true); return; }
   const t=String(tract||"").trim(), tShow=t.replace(/\n/g,", ");      // v551: several properties
@@ -7213,7 +7224,8 @@ function emailReport(tract, extra){
   const cb="__mail"+Date.now(), sep=SCRIPT_URL.includes("?")?"&":"?";
   const sc=document.createElement("script");
   const cleanup=()=>{ try{ delete window[cb]; }catch(e){ window[cb]=undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); };
-  window[cb]=resp=>{ xpDone_(job, resp); if(resp&&resp.ok&&resp.dl&&resp.data){ try{ dl_(b64Blob_(resp.data,resp.mime),resp.name||"FRI workbook.xlsx"); if(resp.docx&&resp.docx.data) setTimeout(()=>dl_(b64Blob_(resp.docx.data,resp.docx.mime),resp.docx.name||"Compartment Summary.docx"),900); toast(`✓ Report downloaded${resp.tract?` — ${resp.tract}`:""}`); }catch(e){ toast("The workbook came back but couldn't be saved",true); } cleanup(); return; }
+  window[cb]=resp=>{ if(resp&&resp.ok&&resp.dl&&resp.data&&Array.isArray(resp.photos)){ cleanup(); repPhotoZip_(job, resp); return; }      /* v570 */
+                     xpDone_(job, resp); if(resp&&resp.ok&&resp.dl&&resp.data){ try{ dl_(b64Blob_(resp.data,resp.mime),resp.name||"FRI workbook.xlsx"); if(resp.docx&&resp.docx.data) setTimeout(()=>dl_(b64Blob_(resp.docx.data,resp.docx.mime),resp.docx.name||"Compartment Summary.docx"),900); toast(`✓ Report downloaded${resp.tract?` — ${resp.tract}`:""}`); }catch(e){ toast("The workbook came back but couldn't be saved",true); } cleanup(); return; }
                      if(resp&&resp.ok) toast(`✓ Report emailed to ${resp.to}${resp.tract?` — ${resp.tract}`:""} — check your inbox`);
                      else toast("Couldn't email the report"+((resp&&resp.error)?": "+resp.error:""),true); cleanup(); };
   sc.onerror=()=>{ cleanup(); xpDone_(job, {ok:false, error:"Couldn't reach the Sheet"}); toast("Couldn't reach the Sheet — check your connection",true); };
@@ -7221,6 +7233,37 @@ function emailReport(tract, extra){
   document.body.appendChild(sc);
 }
 
+/* v570: the downloaded report with its photos — fetched one by one (a copy on this device first, else from Drive), zipped with the
+   workbook, its Word table if asked for, and the how-to note. The progress shows in the export panel. */
+const REP_PH_README_=(n,miss)=>"HOW TO OPEN THE PHOTOS FROM THE EXCEL FILE\r\n\r\n"+
+  "1. Unzip this zip file first. On Windows: right-click it, choose Extract All, then Extract. On a Mac: double-click it.\r\n"+
+  "2. Keep the Excel file and the folder named \"photos\" side by side in the same folder. Do not rename or move the photos folder or the files in it.\r\n"+
+  "3. Open the Excel file from that folder (not from inside the zip). Go to the Plot Data worksheet. The columns \"Photo 1 (in the photos folder)\", \"Photo 2\" and so on, next to \"Photo files\", have a link for each photo of the plot. Click a link (Ctrl+click in some versions of Excel) and the photo opens.\r\n"+
+  "4. If Excel asks whether to open the file, choose Yes or Open: it is the photo.\r\n\r\n"+
+  "If a link says it cannot open the file, check that the Excel file and the photos folder are in the same folder, and that the zip was unzipped first.\r\n"+
+  "You can also browse the photos directly: photos\\<property>\\<compartment>\\. There are "+n+" photos.\r\n"+
+  (miss.length?"\r\nNot found (no copy on the device or in Drive), so their links will not open: "+miss.length+"\r\n"+miss.slice(0,300).map(x=>"  "+x).join("\r\n")+"\r\n":"");
+async function repPhotoZip_(job, resp){
+  const L=resp.photos||[], files=[], miss=[]; let i=0, done=0;
+  const say=t=>{ if(_xp&&_xp.job===job){ _xp.stage=t; _xp.done=null; _xp.total=null; xpRender_(); } };
+  say(L.length?"Adding the photos — 0 of "+L.length:"Putting the zip together");
+  const one=async w=>{ let data=null;
+    try{ const rec=await ftPhotoRec_(w.n); if(rec&&rec.data){ const m=String(rec.data).match(/^data:[^;]+;base64,(.*)$/); if(m) data=gxB64_(m[1]); } }catch(e){}
+    if(!data&&w.id){ try{ const r=await gxPhotoGet_(w.id); if(r) data=gxB64_(r.data); }catch(e){} }
+    if(data) files.push({name:w.p, data}); else miss.push(w.n);
+    done++; say("Adding the photos — "+done+" of "+L.length); };
+  const lane=async()=>{ while(i<L.length){ await one(L[i++]); } };
+  try{
+    await Promise.all([lane(),lane(),lane()]);
+    const xn=resp.name||"FRI workbook.xlsx", parts=[{name:xn, data:gxB64_(resp.data)}];
+    if(resp.docx&&resp.docx.data) parts.push({name:resp.docx.name||"Compartment Summary.docx", data:gxB64_(resp.docx.data)});
+    parts.push({name:"How to open the photos.txt", data:new TextEncoder().encode(REP_PH_README_(files.length, miss))});
+    const zip=new Blob([nurZip_(parts.concat(files))],{type:"application/zip"}), zn=xn.replace(/\.xlsx$/i,"")+" with photos.zip";
+    dl_(zip, zn);
+    xpDone_(job, Object.assign({}, resp, {photosDone:files.length, photosMissing:miss.length}));
+    toast("✓ Report and "+files.length+" photo"+(files.length===1?"":"s")+" downloaded as one zip"+(miss.length?" ("+miss.length+" not found — listed in the how-to note)":"")+" — unzip it before opening the Excel file");
+  }catch(e){ xpDone_(job,{ok:false,error:"Couldn't add the photos: "+String(e&&e.message||e)});
+    try{ dl_(b64Blob_(resp.data,resp.mime),resp.name||"FRI workbook.xlsx"); toast("The photos couldn't be added — the workbook was downloaded on its own",true); }catch(e2){} } }
 /* ---------- draft auto-save: keep the in-progress plot, offer to resume after an accidental close ---------- */
 const DRAFTKEY="fi_draft"; let draftTimer=null;
 function draftDataHasContent(d){ if(!d) return false;
@@ -7861,7 +7904,7 @@ function rgPlot_(p){ const o={adv:{},ear:{}};
 function rgStand_(plots){ const n=plots.length; const adv={}, ear={}; let sap=0, withRegen=0;
   plots.forEach(p=>{ const r=rgPlot_(p); let any=false;
     Object.keys(r.adv).forEach(s=>{ adv[s]=(adv[s]||0)+r.adv[s]; if(!RG_EXCL_[s]) any=true; }); Object.keys(r.ear).forEach(s=>{ ear[s]=(ear[s]||0)+r.ear[s]; if(!RG_EXCL_[s]) any=true; });
-    try{ plotTrees(p).forEach(t=>{ if(t.dbh!=null&&t.dbh>=6&&t.dbh<=8&&!structBucket_(t.sp)) sap+=BAF/treeBA(t.dbh); }); }catch(e){}
+    try{ plotTrees(p).forEach(t=>{ if(t.dbh!=null&&t.dbh>=6&&t.dbh<=8&&!structBucket_(t.sp)&&!RG_EXCL_[String(t.sp||"").trim()]) sap+=BAF/treeBA(t.dbh); }); }catch(e){}      /* v570: buckthorn saplings never count toward stocking (Code.gs the same) */
     if(any) withRegen++; });
   const per=o=>{ const out={}; Object.keys(o).forEach(s=>out[s]=n?Math.round(o[s]/n):0); return out; };
   const A=per(adv), E=per(ear), sum=(o,ex)=>Object.keys(o).reduce((t,s)=>t+(!!RG_EXCL_[s]===!!ex?o[s]:0),0);
@@ -18635,7 +18678,7 @@ function csetEdit_(id, preset){ const s=id?CSET_LIST.find(x=>x.id===id):null; if
     `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">Name — the client or project</div><input id="csetName" type="text" maxlength="80" value="${esc(s?s.name:((preset&&preset.name)||""))}" placeholder="e.g. City of Mississauga — woodlot inventory" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:10px">`+
     `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">Properties</div>`+csetTractsHtml_(tr,"csetT")+
     `<div style="font-size:12px;color:#a9c9b0;margin:12px 0 4px">What to make</div>`+
-    out("xlsx", repTabsHtml_()+repCsHtml_()+repPsHtml_())+
+    out("xlsx", repTabsHtml_()+repPhHtml_()+repCsHtml_()+repPsHtml_())+
     out("pdf")+
     out("gx", gxFieldsHtml_()+`<label ${lbl}><input type="radio" name="csetGxPh" value="in" ${o.gxPhotos!=="link"?"checked":""}> Photos in the package (attached in the geodatabase)</label><label ${lbl}><input type="radio" name="csetGxPh" value="link" ${o.gxPhotos==="link"?"checked":""}> Photos as Drive links only</label>`)+
     out("pkg", `<div style="margin:2px 0 4px 28px">`+[["title","Title page and contents"],["maps","Maps"],["comps","Compartment inventory table"],["plots","Plot table"],["photos","Photo book"]].map(x=>`<label ${lbl}><input type="checkbox" id="csetP_${x[0]}" ${pk[x[0]]?"checked":""} ${cb}> ${x[1]}</label>`).join("")+
