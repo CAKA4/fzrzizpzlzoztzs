@@ -1533,7 +1533,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-12 · v563";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-12 · v564";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -15226,7 +15226,7 @@ const IMAGERY=[
    url:"https://maps.simcoe.ca/arcgis/rest/services/Public/Ortho_2018_Cache/MapServer/tile/{z}/{y}/{x}", note:"An earlier year.", cors:true},
   {id:"custom", name:"Another service…", zOff:0, maxNative:21, credit:"", url:"", note:"Paste any ArcGIS tile URL."}
 ];
-let imageryId="esri", imgBase=null, imgUnder=null, _imgFails=0, _imgFellBack=false;
+let imageryId="esri", imgBase=null, imgUnder=null, _imgFails=0, _imgFellBack=false, _imgNotLoading="";
 /* v557 (Chris, 2026-12-11: "The aerial photos for Esri take a little bit to load and the others don't appear. I just see a black
    screen with the inventory plots and compartments on top of it" — over the Mississauga parks): York Region's and Simcoe County's
    photos cover only their own county. York's 2025 service draws a picture for any box asked of it, black where it has no photo, so
@@ -15325,13 +15325,15 @@ function imgDraw_(srcOverride){
   }
   imgBase.addTo(fmap); try{ imgBase.setZIndex(0); if(imgUnder) imgUnder.setZIndex(0); }catch(e){}
   try{ if(MAP_ALPHA.photo<100){ imgBase.setOpacity(MAP_ALPHA.photo/100); if(imgUnder) imgUnder.setOpacity(MAP_ALPHA.photo/100); } }catch(e){}      // v401
-  _imgFails=0;
+  _imgFails=0; imgNotLoadingClear_();
   if(src.id!=="esri" && imgBase.on){
+    /* v563 (Chris, 2026-12-12: "If an aerial photo doesn't load we should not replace with another because the switch may not be
+       obvious"): a photo that is not loading is no longer swapped for Esri. The chosen photo stays; a notice on the map says it is
+       not loading and offers the list of photos, and the Layers tab says "not loading" beside its name. */
     const fail=why=>{
-      if(_imgFellBack || src.id!==imgSource_().id) return;
-      if(++_imgFails<8) return;
-      _imgFellBack=true; imgDraw_(esri); _imgFellBack=false;      // the choice is kept, so it returns next time
-      toast(why==="blank"?src.name+" is sending blank (white) pictures — its service may be down. Showing Esri; try it again later.":src.name+" has no photo here (or is not answering) — showing Esri",true);
+      if(src.id!==imgSource_().id) return;
+      if(++_imgFails<8 || _imgNotLoading===src.id) return;
+      imgNotLoading_(src, why);
     };
     imgBase.on("tileerror",()=>fail("error"));
     /* v562 (Chris, 2026-12-12: "York Region 2025, when it is selected, is white"): York's dynamic service answered every box with a
@@ -15342,6 +15344,20 @@ function imgDraw_(srcOverride){
   imgCredit_(srcOverride?esri:src);
   if(cov && !srcOverride){ try{ imgCoverMove_(); }catch(e){} }      /* v557: Esri under it where the view passes its edge */
 }
+/* v563: the "not loading" notice — on the map until closed or another photo is chosen; the name in Layers says so too */
+function imgNotLoading_(src, why){ _imgNotLoading=src.id;
+  const msg=why==="blank"?`${esc(src.name)} is not loading — its server is sending blank (white) pictures. It may be down for now.`:`${esc(src.name)} is not loading here — no photo for this spot, or its server is not answering.`;
+  let el=$("imgNotice"); const host=document.getElementById("fmap")||document.body;
+  if(!el){ el=document.createElement("div"); el.id="imgNotice"; el.setAttribute("role","alert");
+    el.style.cssText="position:absolute;left:10px;right:10px;top:10px;z-index:1200;background:#3a2a10;border:2px solid #e8b04a;border-radius:10px;padding:10px 12px;color:#fff3dc;font:15px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.4)";
+    host.appendChild(el); }
+  el.innerHTML=`<div style="font-weight:700;margin-bottom:4px">⚠ Aerial photo not loading</div><div>${msg}</div>`+
+    `<div style="display:flex;gap:8px;margin-top:8px"><button type="button" onclick="imgNotLoadingPick_()" style="flex:1;padding:9px;border-radius:8px;border:1px solid #e8b04a;background:#5a4016;color:#fff3dc;font:600 14px system-ui">Choose another photo</button>`+
+    `<button type="button" onclick="imgNotLoadingClear_(true)" style="flex:none;padding:9px 14px;border-radius:8px;border:1px solid #8a7550;background:transparent;color:#fff3dc;font:600 14px system-ui">✕ Close</button></div>`;
+  const nm=$("imgName"); if(nm) nm.textContent=src.name+" — not loading";
+  try{ toast(src.name+" is not loading",true); }catch(e){} }
+function imgNotLoadingClear_(keepFlag){ const el=$("imgNotice"); if(el&&el.parentNode) el.parentNode.removeChild(el); if(!keepFlag) _imgNotLoading=""; }
+function imgNotLoadingPick_(){ imgNotLoadingClear_(true); try{ const m=$("layersMenu"); if(m&&m.style.display==="none") toggleLayersMenu(); layersTab_("layers"); const g=$("lgroupImg"); if(g){ g.open=true; g.scrollIntoView({block:"start"}); } }catch(e){} }
 /* v562: true when a loaded photo tile is one flat near-white colour (a service drawing nothing). False when it cannot be read. */
 function imgTileBlank_(img){ try{ if(!img||!img.naturalWidth) return false; const c=document.createElement("canvas"); c.width=c.height=16;
     const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0,16,16); const d=g.getImageData(0,0,16,16).data;
