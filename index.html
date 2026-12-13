@@ -1018,7 +1018,10 @@ try{ (function(){
     <div class="ltab" id="ltab_prop">
     <details class="lgroup" id="lgroupProp" open data-open><summary>🏠 Property</summary>
       <div class="lgroup-body">
-        <div class="map-field"><label>Property shown on the map (picking one zooms to it)</label><select id="propActiveSel" onchange="propPickActive_(this.value)"></select></div>
+        <!-- v565 (Chris: "Do all" — the review): the same start as the 🏠 Property panel on the map: Set up first, then the chooser, then Unselect -->
+        <button type="button" id="lpNew" onclick="closeLayersMenu();pwOpen_()" style="display:block;width:100%;margin:2px 0 8px;padding:13px 10px;border-radius:10px;border:2px solid #6fd08a;background:#1f6b35;color:#fff;font:700 17px system-ui,-apple-system,sans-serif">＋ Set up a new property</button>
+        <div class="map-field"><label style="font-size:14px;text-transform:none;letter-spacing:0;font-family:system-ui,-apple-system,sans-serif">Or choose a property you already have (the map zooms to it):</label><select id="propActiveSel" onchange="propPickActive_(this.value)"></select></div>
+        <div id="lpActive"></div>
         <div id="mmMenuBox"></div>
         <!-- v470: the property-name and town-name switches are in the Layers tab → On the map -->
         <!-- v560: the everyday two first; the office ones only after ☰ Menu → Show all tools (data-adv) -->
@@ -1240,7 +1243,7 @@ try{ (function(){
         <button type="button" onclick="closeMore();openSummary()">📊 Results for each compartment<span class="msub">Trees, basal area and volume, compartment by compartment</span></button>
         <button type="button" onclick="closeMore();openInventoryDesc()">📖 Written description of a property<span class="msub">A page in plain words for each property</span></button>
         <button type="button" onclick="closeMore();openProgress_()">🗺 How much of the inventory is done<span class="msub">Plots, compartments and area done for each property</span></button>
-        <button type="button" onclick="closeMore();openFullAnalysis('main')">📈 Look at the summary tables<span class="msub">All the analysis tables from the Sheet, on the screen</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();openFullAnalysis('main')">📈 Look at the summary tables<span class="msub">All the analysis tables from the Sheet, on the screen</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openDataTable()">▦ Every plot, in a table<span class="msub">Every field of every plot</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openPlotFinder()">👥 Who did which plots<span class="msub">Each crew member's plots, and when</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openNoteGen()">✎ Write the compartment summaries<span class="msub">Writes a summary for every compartment that doesn't have one yet — they appear in the reports</span></button>
@@ -1248,7 +1251,7 @@ try{ (function(){
 
       <details class="mgroup" id="mgReports"><summary>📗 Reports for the client</summary>
         <div class="ls-muted mnote">The analysed results, as files to print or send to the client. Each one can be downloaded or emailed to you. <b>Not sure which? Send the 📦 Client package.</b></div>
-        <button type="button" onclick="closeMore();cpOpen_()">📦 Client package — maps, tables, photos in one PDF<span class="msub">One PDF with any of: maps, a compartment table, a plot table and a book of the plot photos</span><span class="muse">For: the landowner or client. The one to send — anyone can open a PDF.</span></button>
+        <button type="button" onclick="closeMore();cpOpen_()">📦 Client package — maps, tables, photos in one PDF<span class="msub">One PDF with any of: maps (or MFTIP Maps 4, 6 and 7), a compartment table, a plot table and a book of the plot photos</span><span class="muse">For: the landowner or client. The one to send — anyone can open a PDF.</span></button>
         <button type="button" onclick="closeMore();openCompRpt()">📄 Compartment reports — one page per stand<span class="msub">A PDF page for each compartment, with its map and a photo — one compartment, a property, or all</span><span class="muse">For: walking a stand with the owner, or the forester's file — one printed page per stand.</span></button>
         <button type="button" onclick="closeMore();openReportModal()">📊 Inventory report — tables, Excel or PDF<span class="msub">Compartment and plot summaries, species, regeneration and more, for one property or all. You choose the worksheets.</span><span class="muse">For: a client who wants the numbers, and your own analysis. Opens in Excel.</span></button>
         <button type="button" data-adv="1" onclick="closeMore();csetOpen_()">💼 Saved client setups — make an export again<span class="msub">A client project's properties and its exports kept under a name — one tap to make them again</span><span class="muse">For: repeat clients — the same set of files again.</span></button>
@@ -1271,14 +1274,14 @@ try{ (function(){
 
       <details class="mgroup" id="mgBackup"><summary>💾 Back up &amp; restore</summary>
         <div class="ls-muted mnote">Every way to keep a copy, or to get plots back, is here.</div>
-        <button type="button" onclick="closeMore();exportBackup()">⬆ Back up everything to a file<span class="msub">Plots, photos and layers on this phone, in one file you keep</span><span class="muse">For: safe keeping, or moving to a new phone. Keep the file somewhere safe.</span></button>
+        <button type="button" onclick="closeMore();exportBackup()">⬆ Back up plots to a file<span class="msub">The plots, your lists and the loaded map files on this phone, in one file you keep. <b>Photos are not in it</b> — they are kept in Google Drive once sent.</span><span class="muse">For: safe keeping, or moving to a new phone. Keep the file somewhere safe. Send your plots first so the photos reach Drive.</span></button>
         <button type="button" onclick="closeMore();document.getElementById('restoreInput').click()">⬇ Restore from a backup file<span class="msub">Puts back what a backup file holds</span><span class="muse">For: a new or reset phone, from a backup file you made.</span></button>
         <button type="button" onclick="closeMore();restoreFromSheet()">☁ Get every plot back from the Sheet<span class="msub">All properties — for a new or wiped phone</span><span class="muse">For: a new or wiped phone when you have no backup file.</span></button>
         <button type="button" onclick="closeMore();openDeletedPlots()">↩ Bring back deleted plots<span class="msub">Plots deleted by mistake are kept on the Sheet</span><span class="muse">For: undoing a delete.</span></button>
       </details>
 
       <details class="mgroup" id="mgSpace"><summary>📱 Phone space &amp; offline maps</summary>
-        <button type="button" onclick="closeMore();clearSyncedPanel_()">🧹 Free up space<span class="msub">Clear plots and photos already safe in the Sheet</span></button>
+        <button type="button" onclick="closeMore();clearSyncedPanel_()">🧹 Make room on this phone<span class="msub">Removes only plots and photos already safe in the Sheet and Drive — nothing is lost</span></button>
         <button type="button" onclick="closeMore();tilesPanel_()">🛰 Offline imagery<span class="msub">Download an area for no-signal days, or clear it</span></button>
         <button type="button" data-adv="1" onclick="closeMore();storagePanel_()">🧮 What's using space on this phone</button>
         <button type="button" data-adv="1" onclick="closeMore();bigStorePanel_()">📦 Saved for each property<span class="msub">Photos, layers and imagery kept on this phone</span></button>
@@ -1287,7 +1290,7 @@ try{ (function(){
       <details class="mgroup" id="mgSettings"><summary>⚙️ Settings &amp; help</summary>
         <button type="button" onclick="closeMore();mapToolHelp_()">❓ How to use the map<span class="msub">What each button on the map does, in plain words</span></button>
         <button type="button" onclick="closeMore();openCruiser()">👤 Your name &amp; email<span class="msub">Set this first — it goes on every plot, and reports are emailed to it</span></button>
-        <button type="button" onclick="closeMore();accountPanel_()">🔐 Sign in or sign out</button>
+        <button type="button" id="signInBtn" onclick="closeMore();accountPanel_()">🔐 Sign in or sign out<span class="msub">Only needed once the office switches sign-in on</span></button>
         <button type="button" id="sunBtn" onclick="sunToggle_()">☀ Sunlight mode<span class="msub">Black and white, bigger text — for bright days or easier reading</span></button>
         <button type="button" onclick="closeMore();appStatus_()">ℹ️ App status<span class="msub">Version, storage and connection</span></button>
         <button type="button" onclick="closeMore();reportPanel_()">✉ Report a problem to the administrator</button>
@@ -1536,7 +1539,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-12 · v565";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-12 · v566";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -4380,7 +4383,7 @@ function backupFailed_(){
     `<div style="font-size:13px;line-height:1.55;color:#e8f0e6">`+(_plotsInIdb?`This phone has more plots than its ordinary storage holds, so they are kept in its larger store — and that could not be written just now`:`Your plots are normally kept twice on this phone. The second copy could not be written just now`)+
     (both?(_plotsInIdb?`, so <b>new plots and changes are held in memory only and will be lost if the app closes</b>. Keep the app open and get to signal.`:` — and the ordinary storage is full as well, so <b>new plots are held in memory only and will be lost if the app closes</b>. Keep the app open and get to signal.`)
               :`. They are still saved in the ordinary storage, and nothing is lost — but get them into the Sheet when you next have signal.`)+
-    `</div><div style="font-size:12px;line-height:1.5;color:#8fae95;margin-top:10px">This usually means the phone is very low on space, or the browser is in private mode. ☰ Menu &rsaquo; Phone space &amp; offline maps &rsaquo; Free up space clears it safely.</div>`); }catch(e){}
+    `</div><div style="font-size:12px;line-height:1.5;color:#8fae95;margin-top:10px">This usually means the phone is very low on space, or the browser is in private mode. ☰ Menu &rsaquo; Phone space &amp; offline maps &rsaquo; Make room on this phone clears it safely.</div>`); }catch(e){}
 }
 function plotBackupSave_(arr, json){
   if(!window.indexedDB) return;
@@ -4566,7 +4569,7 @@ function handlePhoto(input){
       /* v371: a photo the phone's storage would not take is held in memory only. That used to read
          "saved on phone" all the same. */
       if(memOnly){ $("photoHint").textContent=`Photo ${num} could NOT be stored on this phone — it is held in memory until it uploads. Keep the app open.`;
-        if(HAS_IDB && !_photoStoreWarned){ _photoStoreWarned=true; toast("This phone's photo storage is full or blocked — photos are held in memory only until they upload. Free space: ☰ Menu › Phone space & offline maps › Free up space.",true); } }
+        if(HAS_IDB && !_photoStoreWarned){ _photoStoreWarned=true; toast("This phone's photo storage is full or blocked — photos are held in memory only until they upload. Free space: ☰ Menu › Phone space & offline maps › Make room on this phone.",true); } }
       else $("photoHint").textContent=`Photo ${num} saved on phone — ${filename}`;
       updateArchiveBadge(); flushPhotos(); });
   }).catch(()=>{ $("photoHint").textContent=`Photo # ${num} recorded (image couldn't be processed on this device).`; });
@@ -4869,6 +4872,7 @@ function openMore(){ const mm=$("moreMenu"); mm.style.display="flex";
   try{ const lim=isLimited_(); mm.querySelectorAll("[data-office]").forEach(b=>{ if(lim){ if(!b._offHid){ b._offHid=true; b._offWas=b.style.display; } b.style.display="none"; } else if(b._offHid){ b._offHid=false; b.style.display=b._offWas||""; } }); }catch(e){}
   try{ const pbm=$("pushAuditBtnMore"); if(pbm) pbm.style.display=auditPlots.length?"block":"none"; }catch(e){}
   try{ const ag=$("auditGroup"); if(ag) ag.style.display=(auditPlots&&auditPlots.length)?"":"none"; }catch(e){}      /* v489: only when there are imported plots */
+  try{ const sb=$("signInBtn"); if(sb) sb.style.display=(authNeeded||authToken)?"":"none"; }catch(e){}      /* v565: only when sign-in is on, or this phone is signed in */
   try{ menuFullApply_(); }catch(e){}      /* v560: the simple menu unless "Show all tools" was chosen on this phone */
   try{ const groups=mm.querySelectorAll("details.mgroup");
     groups.forEach(d=>{ d.open=false;
@@ -5156,7 +5160,7 @@ function autoPrune_(force){
 let _csState=null;
 function clearSyncedPanel_(){
   const lbl=p=>`Stand ${esc(p.STANDID||"—")} plot ${esc(p.PLOTNUM||"—")}`;
-  const frame=body=>showInfoSheet_("Free up space", `<div style="font-size:13px;line-height:1.55;color:#e8f0e6">${body}</div>`);
+  const frame=body=>showInfoSheet_("Make room on this phone", `<div style="font-size:13px;line-height:1.55;color:#e8f0e6">${body}</div>`);
   const toggle=`<label style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;color:#a9c9b0;font-size:12px;line-height:1.4"><input type="checkbox" ${photoPurgeOn?"checked":""} onchange="setPhotoPurge_(this.checked)" style="margin-top:2px"> <span>Clear uploaded photos from this phone automatically once they are a day old.</span></label>`+
     `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:#a9c9b0;font-size:12px;line-height:1.4"><input type="checkbox" ${autoPruneOn?"checked":""} onchange="setAutoPrune_(this.checked)" style="margin-top:2px"> <span>After each sync, remove older plots this phone no longer needs. It always keeps plots not yet in the Sheet, plots changed here, and plots collected in the last ${KEEP_DAYS} days. Removed plots stay in the Sheet and on the map.</span></label>`;
   if(!connected || isOffline()){ frame("This needs a connection: the phone checks each plot and photo against the Sheet before clearing anything."+toggle); return; }
@@ -5386,7 +5390,7 @@ async function bigStorePanel_(){
     `<div style="display:flex;padding:6px 0;border-bottom:1px solid #1d3320"><div style="flex:1;color:#eafae8;font-size:13px">Offline photo tiles</div><div style="color:#8fae95;font-size:12px">${tiles} tiles</div></div>`+
     `<div style="display:flex;padding:6px 0;border-bottom:1px solid #1d3320"><div style="flex:1;color:#eafae8;font-size:13px">Property records (all properties)</div><div style="color:#8fae95;font-size:12px">${mb(props)}</div></div>`+
     `<div style="color:#a9c9b0;font-size:12px;margin:12px 0 4px">Provincial layers and road names saved per property — ${mb(layerBytes-props)}. Clearing one only means it is fetched again when that property is next shown.</div>`+(rows||`<div style="color:#5a7a62;font-size:12px">None saved yet.</div>`)+
-    `<div style="color:#5a7a62;font-size:11px;margin-top:10px;line-height:1.4">Photos already uploaded can be cleared under Free up space; imagery under Offline imagery. iPhones can drop this store after a week unused unless the app is on the Home Screen.</div>`);
+    `<div style="color:#5a7a62;font-size:11px;margin-top:10px;line-height:1.4">Photos already uploaded can be cleared under Make room on this phone; imagery under Offline imagery. iPhones can drop this store after a week unused unless the app is on the Home Screen.</div>`);
 }
 async function bigStoreClear_(t){ let n=0; const keys=[]; await ldbEach_(k=>{ const m=k.match(/^(lio|rn):(.*)$/); if(m&&m[2]===t) keys.push(k); }); for(const k of keys){ if(await ldbDelete_(k)) n++; } toast(n?"Cleared the saved layers for "+t:"Nothing to clear"); try{ const tr=propGet_(t); if(tr){ const key=lioKey_(tr.tract); if(lioCache&&propK_(lioCacheTract)===propK_(t)) lioCache=null; } }catch(e){} bigStorePanel_(); }
 function storageClear_(k){
@@ -5449,11 +5453,12 @@ function closeCruiser(){ $("cruiserModal").style.display="none"; if(_fr===1) frS
 var _fr=0, _gpsPending=null;
 function frStart_(){ _fr=1; const t=document.querySelector("#cruiserModal .modal-title"); if(t) t.innerHTML=`<span style="display:block;color:#8fe6a0;font-size:12px;letter-spacing:.08em;margin-bottom:4px">WELCOME · STEP 1 OF 3</span>Who's entering data on this device?`; openCruiser(); }
 function frStep_(n){ _fr=n; const t=document.querySelector("#cruiserModal .modal-title"); if(t) t.textContent="Who's entering data on this device?";
-  const done=()=>{ _fr=0; try{ STORE&&STORE.setItem("fi_firstrun","1"); }catch(e){} frClose_(); gpsPendingShow_(); };
+  const done=()=>{ _fr=0; try{ STORE&&STORE.setItem("fi_firstrun","1"); STORE.setItem("fi_share_notice","1"); }catch(e){} frClose_(); gpsPendingShow_(); };
   const B=(fn,t,main)=>`<button type="button" class="btn ${main?"submit":"ghost"}" style="width:100%;margin-top:8px;min-height:48px;font-size:15px" onclick="${fn}">${t}</button>`;
   let h="";
   if(n===2) h=`<div style="color:#8fe6a0;font-size:12px;letter-spacing:.08em">WELCOME · STEP 2 OF 3</div><div class="modal-title" style="margin-top:4px">Allow your location</div>`+
       `<div class="hint" style="font-size:14px;line-height:1.5">The map shows where you are, and new plots take their position from your GPS. The phone will ask — choose <b>Allow</b>.</div>`+
+      `<div class="hint" style="font-size:13px;line-height:1.5;margin-top:6px">While the map is open, your crew can see your position and the plots you send — so anyone can find you. Nothing is shared when you leave the map.</div>`+
       B("frLocate_()","📍 Allow location",true)+B("frStep_(3)","Not now");
   else if(n===3) h=`<div style="color:#8fe6a0;font-size:12px;letter-spacing:.08em">WELCOME · STEP 3 OF 3</div><div class="modal-title" style="margin-top:4px">A property to work in</div>`+
       `<div class="hint" style="font-size:14px;line-height:1.5">Plots, maps and reports are kept by property.</div>`+
@@ -5463,9 +5468,13 @@ function frStep_(n){ _fr=n; const t=document.querySelector("#cruiserModal .modal
   if(!h) return done();
   let m=$("frModal"); if(!m){ m=document.createElement("div"); m.id="frModal"; m.className="modal"; document.body.appendChild(m); }
   m.innerHTML=`<div class="modal-card">${h}</div>`; m.style.display="flex"; }
-function frDone_(){ _fr=0; try{ STORE&&STORE.setItem("fi_firstrun","1"); }catch(e){} frClose_(); gpsPendingShow_(); }
+function frDone_(){ _fr=0; try{ STORE&&STORE.setItem("fi_firstrun","1"); STORE.setItem("fi_share_notice","1"); }catch(e){} frClose_(); gpsPendingShow_(); }
 function frClose_(){ const m=$("frModal"); if(m) m.style.display="none"; }
-function frLocate_(){ try{ navigator.geolocation.getCurrentPosition(()=>{ toast("Location on"); frStep_(3); }, err=>{ frStep_(3); if(err&&err.code===1) _gpsPending=err; }, {enableHighAccuracy:true,timeout:15000}); }catch(e){ frStep_(3); } }
+/* v566: the answer can come late (the phone's question, or a slow first fix) — it moves on only while step 2 is still showing, so the
+   welcome never comes back over what the person went on to do; and the button says it is working meanwhile */
+function frLocate_(){ const go=()=>{ if(_fr===2) frStep_(3); };
+  try{ const b=document.querySelector("#frModal button.submit"); if(b){ b.disabled=true; b.innerHTML="📍 Finding you… (if the phone asks, choose Allow)"; } }catch(e){}
+  try{ navigator.geolocation.getCurrentPosition(()=>{ if(_fr===2) toast("Location on"); go(); }, err=>{ if(err&&err.code===1) _gpsPending=err; go(); }, {enableHighAccuracy:false,timeout:10000,maximumAge:60000}); }catch(e){ go(); } }
 function gpsPendingShow_(){ if(!_gpsPending||_fr) return; const e=_gpsPending; _gpsPending=null; _gpsErrShown=false; gpsTrouble_(e); }
 /* v460: "Hs" went onto 298 plots as the person who entered them — initials that are also a species code.
    A short name or a species code is questioned once; Save again keeps it. */
@@ -5697,15 +5706,19 @@ function openMapExport(){      /* v489: the one chooser for every shapefile / CS
   showInfoSheet_("📍 For QGIS and other GIS — shapefile or CSV",
     `<div style="color:#a9c9b0;font-size:12px;margin-bottom:4px">Shapefiles are in UTM Zone 17N. For a geodatabase with the photos, use Menu → Export data → 🗂 For ArcGIS Pro.</div>`+deliverPick_("then you can still email it")+
     H("The property's layers")+pb+
-    H("All plots, from the Sheet")+
-    B("exportPlotsRawShp()","Plots — every column","Exactly what the Sheet holds; you pick the properties")+
-    B("exportPlotsFullSummaryShp()","Plots + the full summary","Every column plus forest type, BA, QMD, stems, age, %AGS, volume, Plonski, stocking")+
+    /* v565 (review, Chris: "Do all"): two plain plot choices and the compartments; the rest folded under "More ways" */
+    H("Plots, from the Sheet")+
+    B("exportPlotsRawShp()","Plots as recorded","Every field, exactly as in the Sheet — you pick the properties")+
+    B("exportPlotsFullSummaryShp()","Plots with their results","Every field plus forest type, BA, QMD, stems, age, %AGS, volume, Plonski, stocking")+
+    H("Compartments")+
+    B("exportCompartmentsAnalysisShp('main')","Compartments with their results","One polygon per compartment with its stand numbers")+
+    `<details id="expMore" style="margin-top:12px;border:1px solid #2a4030;border-radius:8px;padding:6px 8px"><summary style="cursor:pointer;font-size:14px;color:#cfe6d4">More ways — a short analysis, only this phone's plots, imported plots</summary>`+
     B("exportPlotsAnalysisShp('main')","Plots + a short analysis","The main numbers for each plot")+
-    B("exportCompartmentsAnalysisShp('main')","Compartments + their analysis","One polygon per compartment with its stand numbers")+
     H("Only the plots on this phone")+
     B("exportShapefile()","Plots on this phone → shapefile","Including ones not yet synced")+
     B("exportCSV()","Plots on this phone → CSV","A spreadsheet file")+
     (auditPlots.length? H("Imported plots")+B("exportPlotsAnalysisShp('audit')","Imported plots + analysis","",1)+B("exportCompartmentsAnalysisShp('audit')","Imported compartments + analysis","",1) : "")+
+    `</details>`+
     `<div style="color:#8fae95;font-size:11px;margin-top:8px">Rebuild the Sheet's summary tabs first for current numbers. Each file downloads; with ✉ Email it to me chosen, it is also emailed to you once it is in Drive.</div>`);
 }
 function setPlotLabel(field){ plotLabelField=field||"none"; try{ STORE&&STORE.setItem("fi_plotlabel",plotLabelField); }catch(e){}
@@ -5840,7 +5853,7 @@ function openMyLabelPicker(){
       <span style="width:18px;height:18px;border-radius:4px;border:1.5px solid ${on?"#37c26b":"#5a7a5f"};background:${on?"#37c26b":"transparent"};color:#04220f;font:700 12px/18px system-ui;text-align:center">${on?"✓":""}</span>${lbl}</button>`; }).join("");
   _labelPickerOpen=true;
   showInfoSheet_("Label my plots by",
-    `<div style="color:#a9c9b0;font-size:12px;margin-bottom:8px">Tick one or more values to show inside your yellow plot dots (joined with “·”), then tap <b>Done</b>. Analyzed values come from the Sheet.</div>${rows}`+
+    `<div style="color:#a9c9b0;font-size:12px;margin-bottom:8px">Tick one or more values to show inside your yellow plot dots (joined with “·”), then tap <b>Close</b>. Analyzed values come from the Sheet.</div>${rows}`+
     `<button class="btn" type="button" onclick="closeInfoSheet_()" style="margin-top:10px">Apply labels</button>`,
     ()=>{ if(_labelPickerOpen){ _labelPickerOpen=false; applyMyLabels_(); } });   // apply when the sheet closes (Done / outside / Apply)
 }
@@ -6481,6 +6494,7 @@ function setLiveBtn(){
 /* Sharing can't be turned off, so the crew are told once, plainly, what is being shared and when. */
 function sharingNotice_(){
   try{ if(STORE && STORE.getItem("fi_share_notice")==="1") return; }catch(e){ return; }
+  if(_fr || ($("frModal")&&$("frModal").style.display!=="none") || ($("cruiserModal")&&$("cruiserModal").style.display==="flex")) return;      /* v566: the welcome says it (step 2); never a second pop-up over the welcome */
   showInfoSheet_("Your crew can see this map",
     `<div style="color:#a9c9b0;font-size:13px;line-height:1.55">`+
     `<p style="margin:0 0 8px">Plots submitted by everyone on the project appear on this map, so you can see what's already been done before walking to a plot. It refreshes about once a minute.</p>`+
@@ -7335,7 +7349,7 @@ function exportBackup(){
   const blob=new Blob([JSON.stringify(backup)],{type:"application/json"}), url=URL.createObjectURL(blob), a=document.createElement("a");
   a.href=url; a.download=`FRI-backup_${nowStr().replace(/[: ]/g,"-")}.json`; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1500);
-  toast(`Backed up ${saved.length} plot${saved.length===1?"":"s"} + your lists`);
+  toast(`Backed up ${saved.length} plot${saved.length===1?"":"s"} + your lists — photos are not in the file (they are in Google Drive once sent)`);
 }
 function importBackup(file){
   file.text().then(txt=>{
@@ -8492,7 +8506,7 @@ function boundAskDone_(cancel){ const then=window._bndAskThen; window._bndAskThe
    the source; on the map its compartments give way to the pieces (renderBoundaries). */
 function csAutoFromFile_(bf){
   if(typeof csFromFile_!=="function") return 0;
-  if(!standField){ toast("Pick the Stand name field under Layers — then the compartments can go to the Sheet (Property details → Start from the loaded file)",true); return 0; }
+  if(!standField){ standFieldAsk_("Then the compartments can go to the Sheet (Property details → Start from the loaded file)"); return 0; }
   /* v436 — a property name in the file written differently from the property's ("Udora" / "Udora Tract", "Bendor & Graves" /
      "Bendor and Graves") is asked about once and, if it is the same property, the file's compartments are filed under it.
      Before, they went to a new property of the file's spelling and the real one kept its gaps (Chris, 2026-10-15). */
@@ -8884,6 +8898,10 @@ function shareFieldsSoon_(){
     const w=fieldsToSend[fkey_(name)]; if(!w || !connected || isOffline() || !authToken || authBlocked) return;     // stays waiting
     fieldsPost_(w.file, w.fields).catch(()=>{}); }, 1500);
 }
+/* v565 (review: "Pick the stand-name field first (Layers → Stand name field)" sent people to a place that is not on the Layers tab):
+   open ◫ Layers → Files → 🗂 Compartment file, where the choice is, and say what to pick */
+function standFieldAsk_(why){ try{ const m=$("layersMenu"); if(m&&m.style.display==="none") toggleLayersMenu(); layersTab_("files"); const g=$("lgroupFields"); if(g){ g.open=true; setTimeout(()=>{ try{ g.scrollIntoView({block:"start"}); }catch(e){} },60); } }catch(e){}
+  toast((why?why+" — ":"")+"choose which column of the compartment file holds the compartment names (Stand name field), here under 🗂 Compartment file",true); }
 function setStandField(k){ standField=k; cacheBoundaries(); renderBoundaries(); updateInStand(); scheduleAreaPush_(); shareFieldsSoon_(); }
 function setAgeField(k){ ageField=k||null; cacheBoundaries(); shareFieldsSoon_(); toast(ageField?`New plots will auto-fill AGE from “${ageField}”`:"Age auto-fill turned off"); }
 function setTractField(k){ tractField=k||null; cacheBoundaries(); shareFieldsSoon_(); toast(tractField?`Auto-assign will fill TRACT from “${tractField}”`:"Tract auto-fill turned off"); scheduleAreaPush_(); }
@@ -10598,7 +10616,7 @@ function updateLayerStatus(){
    .concat(routePts.length?[`${dot("#3fb7ff")}<span>Cruise route: <b>${routePts.length}</b> ${routePts.length==1?"point":"points"}${routePts.length>1?` <span class="ls-muted">· ${fmtDist_(routeLen())}</span>`:""}</span>`]:[])
    .concat(nArea?[`${dot("#b56cff")}<span>Area polygons: <b>${nArea}</b> <span class="ls-muted">· ${fmtArea_(polys.reduce((a,pg)=>a+polyAreaOf_(pg.pts),0)+(polyPts.length>=3?polyAreaOf_(polyPts):0))} total</span></span>`]:[]);
   el.innerHTML=`<div class="ls-hd">Loaded layers</div>`+rows.map(r=>`<div class="ls-row">${r}</div>`).join("")
-    +`<div class="ls-row ls-muted" style="margin-top:2px"><span>Saved offline ~${usedK} KB${near}</span><span style="flex:1"></span><span>${pct}%</span></div>`
+    +`<div class="ls-row ls-muted" style="margin-top:2px"><span>Space the app uses on this phone${near}</span><span style="flex:1"></span><span>${pct}%</span></div>`
     +`<div class="ls-bar"><i style="width:${pct}%;background:${barCol}"></i></div>`;
   const cb=$("clearRefBtn"); if(cb) cb.style.display = refFeatCount>0 ? "block" : "none";
   try{ refPolyFields_(); }catch(e){}
@@ -10729,7 +10747,8 @@ function startCapture(){
   captureMode=true; openMap();
   const show=()=>{ if(!fmap){ setTimeout(show,120); return; }
     $("mapCrosshair").style.display="block";
-    $("mapDrop").innerHTML =
+    $("mapDrop").innerHTML =      /* v566: the instruction stays on screen (a toast goes), and a way out */
+      '<div id="capHint" style="width:100%;font:600 14px system-ui;color:#fff;background:rgba(10,30,14,.92);border:1px solid #2f7a44;border-radius:9px;padding:8px 10px;margin-bottom:6px;line-height:1.35;display:flex;gap:8px;align-items:center"><span style="flex:1">Move the map until the <b style="color:#ff6b6b">red cross</b> is on the plot, then tap <b>Use crosshair here</b>. Or stand on the plot and tap <b>Use my GPS</b>.</span><button type="button" onclick="endCapture_()" style="flex:none;width:auto;margin:0;padding:8px 10px;border-radius:8px;border:1px solid #7a5a2f;background:#2a1f12;color:#f3e2c8;font:600 14px system-ui">✕ Cancel</button></div>'+
       '<div style="display:flex;gap:8px;width:100%">'+
         '<button class="dropbtn" type="button" style="flex:1" onclick="captureAtCrosshair()">✓ Use crosshair here</button>'+
         '<button class="dropbtn" type="button" style="flex:1;background:#2f6b3a" onclick="captureAtGPS()">📍 Use my GPS</button>'+
@@ -10767,12 +10786,21 @@ try{ if(STORE&&STORE.getItem("fi_treeextra")==="1") treeTxToggle_(true); }catch(
 function captureAtCrosshair(){
   // same correction as the move: the crosshair is not the map centre
   const c=crosshairLatLng_() || fmap.getCenter(); fillPlace(c.lat,c.lng);
+  if(!capInStand_()) return;
   endCapture_(); closeMap(); secAfterPlace_();   // v470: straight to the tree tally (the header shows stand · plot)
   toast("Location set — tally the trees");
 }
+/* v566 — a spot in no compartment left the stand blank, and the crew only found out at Submit ("Stand ID is required") */
+function capInStand_(gps){ if(String(($("STANDID")||{}).value||"").trim()) return true;
+  showInfoSheet_("This spot is not inside a compartment",
+    `<div style="font-size:14px;line-height:1.5;color:#e8f0e6">So the property and compartment are not filled in for this plot.</div>`+
+    `<button type="button" class="btn submit" style="width:100%;margin-top:10px;min-height:48px;font-size:15px" onclick="closeInfoSheet_()">${gps?"◂ Go back to the map":"◂ Move the cross"}</button>`+
+    `<button type="button" class="btn ghost" style="width:100%;margin-top:8px;min-height:48px;font-size:15px;white-space:normal;line-height:1.3" onclick="closeInfoSheet_();endCapture_();closeMap();secAfterPlace_();toast('Location set — choose the compartment in 01 Plot header',true)">Use this spot — I'll choose the compartment on the form</button>`);
+  return false; }
 function captureAtGPS(){
   if(!mePos){ toast("No GPS fix yet — pan to the spot and use the crosshair instead",true); return; }
   const a=avgPos_()||mePos; setLocation(a.lat,a.lon,(a.n&&a.n>1)?`your location · avg ${a.n} fixes`:"your location",a.alt);
+  if(!capInStand_(true)) return;
   endCapture_(); closeMap(); secAfterPlace_(); toast("Location set from GPS — tally the trees");
 }
 
@@ -10990,7 +11018,7 @@ function scheduleAreaPush_(){ if(_areaPushT) clearTimeout(_areaPushT); _areaPush
 function pushCompartmentAreas_(silent){
   if(!connected||isOffline()){ if(!silent) toast("Connect to a Sheet first",true); return; }
   if(!BOUND||!BOUND.features){ if(!silent) toast("No compartments on this phone yet — add a property with 🏠 Property → ＋ Set up a new property on the map, or load a compartment file under ◫ Layers → Files",true); return; }
-  if(!standField){ if(!silent) toast("Pick the Stand name field first (Layers)",true); return; }
+  if(!standField){ if(!silent) standFieldAsk_("The areas need the compartment names"); return; }
   const {areas,srcs}=compartmentAreas_(); const names=Object.keys(areas);
   if(!names.length){ if(!silent) toast("No named compartments in the layer — check the Stand name field",true); return; }
   const rounded={}; names.forEach(k=>{ const v=+areas[k].toFixed(4); if(v>0) rounded[k]=v; });
@@ -11689,7 +11717,7 @@ function showInfoSheet_(title, html, onClose){
     m.innerHTML=`<div style="background:#0f1e0d;border:1px solid #33623a;border-radius:14px;max-width:440px;width:100%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.6)">`+
       `<div id="infoSheetTitle" style="font:700 15px system-ui;color:#eafae8;padding:14px 16px 8px"></div>`+
       `<div id="infoSheetBody" style="overflow:auto;padding:0 16px 4px;flex:1;-webkit-overflow-scrolling:touch;color:#e8f0e6;font-size:13px"></div>`+
-      `<div style="padding:12px 16px;text-align:right"><button class="btn submit" type="button" onclick="closeInfoSheet_()">Done</button></div>`+
+      `<div style="padding:12px 16px;text-align:right"><button class="btn ghost" id="infoSheetClose" type="button" onclick="closeInfoSheet_()">Close</button></div>`+
     `</div>`;
     m.addEventListener("click",e=>{ if(e.target===m) closeInfoSheet_(); });   // tap outside the card to close
     document.body.appendChild(m); }
@@ -11700,7 +11728,7 @@ function closeInfoSheet_(){ const m=$("infoSheet"); if(m) m.style.display="none"
 function showFormHelp(){
   const row=(ic,t)=>`<div style="display:flex;gap:10px;align-items:flex-start;margin:7px 0"><div style="flex:none;width:30px;text-align:center;font-size:14px;color:#8fe6a0;font-weight:700">${ic}</div><div style="flex:1;color:#dcefe0;font-size:12.5px;line-height:1.35">${t}</div></div>`;
   const hd=t=>`<div style="font:700 12px system-ui;color:#8fe6a0;letter-spacing:.04em;text-transform:uppercase;margin:14px 0 4px">${t}</div>`;
-  let h=`<div style="color:#cdebcf;font-size:12.5px;line-height:1.4">Fill the sections top to bottom, then <b>Submit</b>. Tap <b>Done</b> or outside to close.</div>`;
+  let h=`<div style="color:#cdebcf;font-size:12.5px;line-height:1.4">Fill the sections top to bottom, then <b>Submit</b>. Tap <b>Close</b> or outside to close.</div>`;
   h+=hd("Top bar");
   h+=row("⋯","<b>More</b> — data-entry person, backups, restore, build/email summaries, assign tract, re-attribute plots, start a new project.");
   h+=row("?","<b>This help.</b>");
@@ -11728,7 +11756,7 @@ function showMapHelp(){
   const row=(ic,t)=>`<div style="display:flex;gap:10px;align-items:flex-start;margin:7px 0"><div style="flex:none;width:26px;text-align:center;font-size:16px">${ic}</div><div style="flex:1;color:#dcefe0;font-size:12.5px;line-height:1.35">${t}</div></div>`;
   const hd=t=>`<div style="font:700 12px system-ui;color:#8fe6a0;letter-spacing:.04em;text-transform:uppercase;margin:14px 0 4px">${t}</div>`;
   let h="";
-  h+=`<div style="color:#cdebcf;font-size:12.5px;line-height:1.4;margin-bottom:2px">Quick guide to the map. Tap <b>Done</b> or outside this box to close.</div>`;
+  h+=`<div style="color:#cdebcf;font-size:12.5px;line-height:1.4;margin-bottom:2px">Quick guide to the map. Tap <b>Close</b> or outside this box to close.</div>`;
   h+=hd("Legend (bottom-left)");
   h+=row(`<span style="display:inline-block;width:12px;height:12px;background:#4caf50;border-radius:2px"></span>`,"<b>You</b> — your live GPS position. A soft <b>yellow halo</b> makes it easy to find; a <b>green arrow</b> points the way you're moving.");
   h+=row(`<span style="display:inline-block;width:12px;height:12px;background:#e8b84b;border-radius:50%"></span>`,"<b>Plot</b> — a plot you've saved, coloured orange/yellow. Tap one to see its stand & number or edit it.");
@@ -12570,7 +12598,7 @@ async function exportTractMapsPdf(){
   if (!BOUND || !BOUND.features || !BOUND.features.length){
     toast("No compartments on this phone yet — add a property with 🏠 Property → ＋ Set up a new property on the map, or load a compartment file under ◫ Layers → Files", true); return;
   }
-  if (!standField){ toast("Pick the stand-name field first (Layers → Stand name field)", true); return; }
+  if (!standField){ standFieldAsk_("Quick maps need the compartment names"); return; }
   if (isOffline()){ toast("The satellite imagery needs a connection", true); return; }
   const byTract = tmapGroupByTract_();
   const names = Object.keys(byTract).filter(t => byTract[t].comps.length).sort();
@@ -14037,7 +14065,7 @@ function propRender_(keep){
   // compartments
   _ppComps=propCompsGeo_(t);
   h+=`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;font:700 13px system-ui;color:#eafae8">Compartments</div>`;
-  if(!_ppComps.length) h+=`<div style="font-size:12px;color:#e8a33a;line-height:1.5">No compartments found for ${esc(t)}. Load the boundary file and pick its Stand name field (and Tract field) under Layers, or draw them with the map's Draw tool.</div>`;
+  if(!_ppComps.length) h+=`<div style="font-size:12px;color:#e8a33a;line-height:1.5">No compartments found for ${esc(t)}. Load the boundary file and pick its Stand name field (and Tract field) under ◫ Layers → Files → 🗂 Compartment file, or draw them with the map's Draw tool.</div>`;
   else {
     if(_ppComps[0].unassigned) h+=`<div style="font-size:11px;color:#e8a33a;margin-bottom:6px">These compartments have no tract in the file. They are shown here because none carry ${esc(t)}.</div>`;
     const S=propSummary_(t,_ppComps), SRC_={layer:"from the layer",calculated:"calculated","from layer ha":"from the layer's ha"};
@@ -14085,7 +14113,7 @@ function propRender_(keep){
      `<div style="display:flex;gap:8px;margin-bottom:6px"><button type="button" class="btn ghost" style="flex:1" onclick="mmOpen_(4)">🗺 Map 4 — surrounding area</button><button type="button" class="btn ghost" style="flex:1" onclick="mmOpen_(6)">🛰 Map 6 — detailed, aerial</button></div>`+
      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="mmOpen_(7)">📅 Map 7 — planned activities</button>`+
      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="mmOpen_(8)">🖌 Custom map — your title, the layers you choose</button>`+
-     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="pkOpen_()">📦 Map package — maps + appendices in one PDF</button>`+
+     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="cpOpenMftip_(_ppTract)">📦 All MFTIP maps in one PDF (Client package)</button>`+
      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="closeDataSheet_();openMap();setTimeout(function(){ propZoomTo_(_ppTract); },80)">🔍 Show this property on the map</button>`+
      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="mvOpen_()">💾 Saved map versions</button>`+
      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="exOpen_()">⤓ Export all layers (one zip, shapefiles + GeoJSON)</button>`;
@@ -15085,7 +15113,10 @@ function propActiveOptions_(){ const t=propActiveTract_(); return [["","— choo
    location rather than hidden in the property details and Mfip areas … user-friendly for people who don't know anything
    about the app"). Layers → Property, right under the property chooser: one plainly-named block, each button saying what
    the map is. The same maps as before; only the way in is new. */
-function mmMenuFill_(){ const box=$("mmMenuBox"); if(!box) return; box.innerHTML=mmMenuHtml_(propActiveTract_()); }
+function mmMenuFill_(){ const box=$("mmMenuBox"); const t=propActiveTract_();
+  /* v565: one "Make a map" button here (the kinds of map are listed once, in its own sheet), and ✕ Unselect beside the property */
+  if(box) box.innerHTML=`<button type="button" onclick="closeLayersMenu();mmMenuSheet_()" style="display:block;width:100%;text-align:left;padding:11px 12px;margin:4px 0 8px;border-radius:9px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:600 15px system-ui,-apple-system,sans-serif">🖨 Make a map${t?" of "+esc(t):""}…<span style="display:block;font-weight:400;font-size:13px;color:#a9c9b0;margin-top:2px">Your own map, or MFTIP Maps 4, 6 and 7 — one at a time or all in one PDF</span></button>`;
+  const a=$("lpActive"); if(a) a.innerHTML=t?`<div style="display:flex;align-items:center;gap:8px;margin:2px 0 6px"><span style="flex:1;min-width:0;font-size:14px;color:#eafae8">Showing <b>${esc(t)}</b></span><button type="button" onclick="propUnselect_();try{propMenuOpen_();}catch(e){}" style="flex:none;width:auto;margin:0;padding:8px 12px;border-radius:8px;border:1px solid #7a5a2f;background:#2a1f12;color:#f3e2c8;font:600 14px system-ui">✕ Unselect</button></div>`:""; }
 function mmMenuHtml_(t){      /* v560: the block's HTML, shared by Layers → Property and ☰ Menu → 🖨 Make a map */
   const B=(k,ic,name,what)=>`<button type="button" onclick="mmFromMenu_(${typeof k==="string"?"'"+k+"'":k})" ${t?"":"disabled"} style="display:block;width:100%;text-align:left;padding:10px 12px;margin:5px 0;border-radius:9px;border:1px solid ${t?"#2f7a44":"#2a4030"};background:${t?"#123a1c":"#14201a"};color:${t?"#e8f0e6":"#6f8a76"};font:inherit">`+
     `<div style="font-size:14px;font-weight:600">${ic} ${name}</div><div style="font-size:11px;color:${t?"#a9c9b0":"#5d7563"};margin-top:2px;line-height:1.35">${what}</div></button>`;
@@ -15096,10 +15127,10 @@ function mmMenuHtml_(t){      /* v560: the block's HTML, shared by Layers → Pr
     B(6,"🛰","Detailed map on the aerial photo","MFTIP Map 6 — compartments, plots, points and lines on the photo")+
     B(4,"🗺","Property and surrounding area","MFTIP Map 4 — woodland, roads, water and lots around the property, with a locator map")+
     B(7,"📅","Planned activities","MFTIP Map 7 — compartments coloured by the work planned in the plan period")+
-    B("pk","📦","All MFTIP maps in one PDF","Title page, Maps 4, 6 and 7, compartment and photo appendices")+msMenuHtml_(t)+`</div>`; }
+    B("pk","📦","All MFTIP maps in one PDF","Opens the 📦 Client package with Maps 4, 6 and 7 ticked — add tables and photos if you like")+msMenuHtml_(t)+`</div>`; }
 function mmMenuShow_(){ try{ const m=$("layersMenu"); if(m && m.style.display==="none") toggleLayersMenu(); layersTab_("prop"); }catch(e){} }      // the block is near the top of the tab, under the property chooser
 function mmFromMenu_(k){ const t=propActiveTract_(); if(!t){ toast("Choose the property first (the box at the top of Layers → Property)",true); return; }
-  try{ closeLayersMenu(); }catch(e){} _ppTract=t; if(k==="pk") pkOpen_(); else mmOpen_(k); }
+  try{ closeLayersMenu(); }catch(e){} _ppTract=t; if(k==="pk") cpOpenMftip_(t); else mmOpen_(k); }
 function propMenuOpen_(){ try{ mmMenuFill_(); }catch(e){} const s=$("propActiveSel"); if(s) s.innerHTML=propActiveOptions_(); const c=$("ovLblChk"); if(c) c.checked=labelVis.ov!==false; const c2=$("twLblChk"); if(c2) c2.checked=labelVis.tw!==false; lioRender_(); }
 /* ============ v381 — find an address ============
    Esri's World Geocoding Service (the same company as the aerial photo), used as a SEARCH — the
@@ -15230,7 +15261,7 @@ function findClearPin_(quiet){ if(findPin){ try{ fmap.removeLayer(findPin); }cat
    Esri and says so — without forgetting the choice. */
 const IMAGERY=[
   {id:"esri", name:"Esri world imagery", zOff:0, maxNative:19, credit:"Esri, Maxar, Earthstar Geographics",
-   url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", note:"Everywhere. The fallback.", cors:true},
+   url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", note:"Covers everywhere. Choose it if another photo will not load.", cors:true},
   {id:"york2025", name:"York Region 2025", type:"export", layer:1, maxNative:22, credit:"York Region", cover:[43.76,-79.82,44.45,-79.10],
    url:"https://ww3.yorkmaps.ca/arcgis/rest/services/WMS/YorkRegion_OrthoImages_WMS/MapServer", note:"10 cm, flown spring 2025. The sharpest over York Region.", cors:true},
   {id:"york2022", name:"York Region 2022", zOff:-10, maxNative:21, credit:"York Region", cover:[43.76,-79.82,44.45,-79.10],
@@ -15390,9 +15421,9 @@ function imgRender_(){
   try{ ["photo","fill"].forEach(k=>{ const el=$("alpha_"+k), lab=$("alpha_"+k+"_v"); if(el) el.value=MAP_ALPHA[k]; if(lab) lab.textContent=MAP_ALPHA[k]+"%"; }); }catch(e){}
   const nm=$("imgName"); if(nm) nm.textContent=imgSource_().name;
   const box=$("imgList"); if(!box) return;
-  box.innerHTML=IMAGERY.map(s=>`<button type="button" onclick="${s.id==="custom"&&!s.url?"imgCustom_()":`setImagery_('${s.id}')`}">${s.id===imageryId?"✓ ":""}${esc(s.name)}`+
+  box.innerHTML=IMAGERY.map(s=>`<button type="button"${s.id==="custom"?' data-adv="1"':""} onclick="${s.id==="custom"&&!s.url?"imgCustom_()":`setImagery_('${s.id}')`}">${s.id===imageryId?"✓ ":""}${esc(s.name)}`+
       `<div style="color:#8fae95;font-size:11px;margin-top:2px">${esc(s.note)}</div></button>`).join("")+
-    `<button type="button" onclick="imgCustom_()">✎ Set up another service</button>`+
+    `<button type="button" data-adv="1" onclick="imgCustom_()">✎ Set up another service</button>`+
     `<button type="button" id="imgTestBtn" onclick="imgTest_()">🔎 Test these over this view</button>`+
     `<div id="imgTestLine" class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px">Pan to the property first, then test — it asks each service for one real tile there and keeps the setting that works. Outside York Region or Simcoe County their photos are blank, and the map shows Esri.</div>`;
 }
@@ -18479,7 +18510,7 @@ function csetSaveFromGx_(){ let tv=(($("gxTract")||{}).value)||"*"; const tr=tv=
   try{ gxFldRead_(); }catch(e){} const ph=((document.querySelector('input[name="gxPh"]:checked')||{}).value==="link")?"link":"in";
   csetEdit_(null, {tracts:tr, opts:{outs:{gx:true}, gxPhotos:ph, gxCols:gxCfChosen_()}}); }
 function csetSaveFromPkg_(){ const o=cpOpts_(), v=id=>$(id);
-  ["title","maps","comps","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
+  ["title","maps","mftip","comps","compPages","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
   o.mapMode=(v("cpMapMode")||{}).value||o.mapMode; o.per=+((v("cpPer")||{}).value||o.per); o.intro=String((v("cpIntro")||{}).value||o.intro||"").slice(0,600);
   const cs={}, ps={}; const csOn=cpColsRead_("cpC_",REP_CS_), psOn=cpColsRead_("cpP_",REP_PS_); REP_CS_.forEach(c=>{ if(csOn.indexOf(c[0])<0) cs[c[0]]=false; }); REP_PS_.forEach(c=>{ if(psOn.indexOf(c[0])<0) ps[c[0]]=false; });
   const t=((v("cpTract")||{}).value)||"";
@@ -18491,7 +18522,7 @@ function csetSaveFromPkg_(){ const o=cpOpts_(), v=id=>$(id);
    on how spread out the compartments are, an inventory table of the compartments, and the plots with the user being able to select which
    fields are shown and the photo book. The user would be able to select any of these to include as a package."
    Pages are canvases at MM_DPI (200): maps as Make a map draws them (custom-map options), tables in landscape, the rest portrait. */
-const CP_DEF_={title:true, maps:true, mapMode:"auto", comps:true, plots:true, photos:true, per:4, cs:null, ps:null, intro:""};
+const CP_DEF_={title:true, maps:true, mapMode:"auto", mftip:false, comps:true, compPages:false, plots:true, photos:true, per:4, cs:null, ps:null, intro:""};      /* v565: mftip, compPages — the MFTIP map package is part of this one now */
 const CP_PER_={1:[1,1],2:[1,2],4:[2,2],6:[2,3],9:[3,3]};
 const CP_GAP_M_=400, CP_ONE_MAP_M_=2000;      /* compartments over 400 m apart are separate groups; a property within 2 km fits one map */
 function cpOpts_(){ let s={}; try{ s=JSON.parse((STORE&&STORE.getItem("fi_cpkg"))||"null")||{}; }catch(e){} return Object.assign({},CP_DEF_,s); }
@@ -18501,6 +18532,8 @@ function cpCols_(list, chosen, pfx, keyList){ const on=new Set(Array.isArray(cho
     list.map((c,i)=>`<label ${lbl}><input type="checkbox" id="${pfx}${i}" data-c="${esc(c[0])}" ${on.has(c[0])?"checked":""} style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`).join(""); }
 function cpColsSet_(pfx,n,keys){ for(let i=0;i<n;i++){ const x=$(pfx+i); if(x) x.checked=keys===null?true:keys.indexOf(x.getAttribute("data-c"))>=0; } }
 function cpColsRead_(pfx,list){ const on=[]; list.forEach((c,i)=>{ const x=$(pfx+i); if(x?x.checked:true) on.push(c[0]); }); return on; }
+/* v565: the MFTIP maps in one PDF = the Client package with Maps 4, 6 and 7 and the page per compartment ticked, for that property */
+function cpOpenMftip_(t){ const o=cpOpts_(); o.mftip=true; o.compPages=true; o.maps=false; cpSaveOpts_(o); try{ if(t) propSetActive_(t); }catch(e){} try{ closeDataSheet_(); }catch(e){} cpOpen_(); }
 function cpOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="function"&&propActiveTract_())||_ppTract||ts[0]||"", o=cpOpts_();
   if(!ts.length){ toast("No property on this device yet",true); return; }
   const chk=(id,on,label,sub)=>`<label style="display:flex;align-items:flex-start;gap:9px;padding:8px 0 4px;font-size:15px;color:#e8f0e6;font-weight:600;text-transform:none;letter-spacing:normal"><input type="checkbox" id="${id}" ${on?"checked":""} style="width:22px;height:22px;flex:none;margin-top:1px"><span>${label}${sub?`<span style="display:block;font-size:12px;font-weight:400;color:#8fae95;margin-top:2px">${sub}</span>`:""}</span></label>`;
@@ -18510,6 +18543,8 @@ function cpOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="cpTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:6px">${ts.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("")}</select>`+
     chk("cpTitle",o.title,"Title page and contents")+box(`<textarea id="cpIntro" rows="2" placeholder="A few lines for the title page (optional)" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${esc(o.intro||"")}</textarea>`)+
     chk("cpMaps",o.maps,"Maps","Drawn with your 🖨 Make a map settings (title, layers, plot dots)")+box(sel("cpMapMode",[["auto","One map, or one for each group of compartments when they are far apart"],["one","One map of the whole property"],["groups","One map for each group of compartments"]],o.mapMode))+
+    chk("cpMftip",o.mftip,"MFTIP Maps 4, 6 and 7","Surrounding area, detailed aerial map, planned activities — with the schedule of planned activities")+
+    chk("cpCompPages",o.compPages,"A page for each compartment","Its MFTIP class and area, the stand figures, species and the written summary")+
     chk("cpComps",o.comps,"Compartment inventory table","One row per compartment — choose the columns")+box(`<details><summary style="cursor:pointer;font-size:13px;color:#a9c9b0">Columns</summary>${cpCols_(REP_CS_,o.cs,"cpC_",REP_CS_KEY_)}</details>`)+
     chk("cpPlots",o.plots,"Plot table","One row per plot — choose the columns")+box(`<details><summary style="cursor:pointer;font-size:13px;color:#a9c9b0">Columns</summary>${cpCols_(REP_PS_,o.ps,"cpP_",REP_PS_KEY_)}</details>`)+
     chk("cpPhotos",o.photos,"Photo book — the plot photos","Each photo labelled with its compartment and plot number")+box(sel("cpPer",[[1,"1 photo a page"],[2,"2 photos a page"],[4,"4 photos a page"],[6,"6 photos a page"],[9,"9 photos a page"]],o.per))+
@@ -18519,7 +18554,7 @@ function cpOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="csetSaveFromPkg_()">💾 Save as a client setup</button>`); }
 function cpSay_(h){ const e=$("cpProg"); if(e) e.innerHTML=h; else toast(String(h).replace(/<[^>]+>/g,"")); }
 function cpGo_(){ const o=cpOpts_(), v=id=>$(id);
-  ["title","maps","comps","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
+  ["title","maps","mftip","comps","compPages","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
   o.mapMode=(v("cpMapMode")||{}).value||"auto"; o.per=+((v("cpPer")||{}).value||4); o.intro=String((v("cpIntro")||{}).value||"").slice(0,600);
   o.cs=cpColsRead_("cpC_",REP_CS_); o.ps=cpColsRead_("cpP_",REP_PS_); cpSaveOpts_(o);
   cpMake_(((v("cpTract")||{}).value)||"", o, deliverHow_()); }
@@ -18611,7 +18646,7 @@ function cpFooter_(cv, left, n, N){ const c=cv.getContext("2d"), framed=cv.heigh
 async function cpMake_(tract, o, how){
   if(_cpBusy){ toast("A package is already being made",true); return; }
   if(!tract){ toast("Choose a property",true); return; }
-  if(!o.maps&&!o.comps&&!o.plots&&!o.photos){ toast("Tick at least one part",true); return; }
+  if(!o.maps&&!o.mftip&&!o.comps&&!o.compPages&&!o.plots&&!o.photos){ toast("Tick at least one part",true); return; }
   if((o.comps||o.plots||o.photos)&&(!connected||isOffline())){ toast("The tables and photos come from the Sheet — needs a connection",true); return; }
   _cpBusy=true; const btn=$("cpGo"); if(btn) btn.disabled=true; const notes=[], parts=[];      /* parts: {name, pages:[canvas], map:bool} */
   try{
@@ -18622,6 +18657,13 @@ async function cpMake_(tract, o, how){
         try{ const r=await mmRender_(tract,mo,pct=>cpSay_(`Map ${i+1} of ${plan.length} — aerial photo ${pct}%`)); (r.notes||[]).forEach(n=>notes.push("Map "+(i+1)+": "+n));
           parts.push({name:plan.length>1?`Map ${i+1} of ${plan.length} — compartments ${p.names.join(", ")}`:"Map of the property", pages:[r.canvas], map:true}); }
         catch(e){ notes.push("Map "+(i+1)+" could not be made: "+String(e.message||e)); } } }
+    /* v565 (Chris: "Do all" — one package, not two): the MFTIP maps and the page per compartment, as the old map package made them */
+    if(o.mftip){ for(const k of [4,6,7]){ const mo=Object.assign({},mmOpts_(k),{firm}); cpSay_(`MFTIP Map ${k}…`); if(k===6&&isOffline()) notes.push("Map 6: no signal — the photo is from the tiles saved on this phone");
+        try{ const r=await mmRender_(tract,mo,pct=>cpSay_(`MFTIP Map ${k} — aerial photo ${pct}%`)); (r.notes||[]).forEach(n=>notes.push("Map "+k+": "+n));
+          parts.push({name:k===4?"Map 4 — Property map and surrounding area":k===6?"Map 6 — Detailed property map":"Map 7 — Planned activities", pages:[r.canvas], map:true});
+          if(k===7){ const win=acWindow_(mmOpts_(7)); parts.push({name:"Schedule of planned activities "+win[0]+"–"+win[1], pages:[pkSchedulePage_(tract,acOf_(tract),win)]}); } }
+        catch(e){ notes.push("Map "+k+" could not be made: "+String(e.message||e)); } } }
+    if(o.compPages){ cpSay_("A page for each compartment…"); try{ const c=await pkCompPages_(tract,notes); if(c.n) parts.push({name:"Compartment summaries ("+c.n+")", pages:c.pages}); else notes.push("No compartments for "+tract); }catch(e){ notes.push("Compartment pages: "+String(e.message||e)); } }
     let T=null; if(o.comps||o.plots){ cpSay_("Building the summary tables on the Sheet…");
       T=await new Promise(res=>jsonp_("action=pkgtables&tract="+encodeURIComponent(tract)+"&email="+encodeURIComponent(cruiserEmail||""),r=>res(r),180000));
       if(!T||!T.ok){ notes.push("Tables: "+((T&&T.error)||"the Sheet did not answer")); T=null; } }
@@ -20224,7 +20266,7 @@ function cfFromFile_(bf, opt){ opt=opt||{}; const res={}; if(!bf||!standField) r
   return res; }
 /* Layers → Property: copy from every loaded file now */
 function cfFromLoaded_(){ if(!(boundFiles||[]).length){ toast("Load the compartment file first (Layers → Files)",true); return; }
-  if(!standField){ toast("Pick the Stand name field under Layers first",true); return; }
+  if(!standField){ standFieldAsk_(""); return; }
   /* every loaded file at once, the latest loaded first (its value wins where two files have the same compartment) */
   const all={name:(boundFiles[boundFiles.length-1]||{}).name||"", features:[]}; boundFiles.slice().reverse().forEach(bf=>{ all.features=all.features.concat(bf.features||[]); });
   let saved=0, same=0, props=0; Object.values(cfFromFile_(all)).forEach(x=>{ saved+=x.saved; same+=x.same; if(x.saved||x.same) props++; });
@@ -20803,7 +20845,7 @@ function pwBar_(){
       `<div style="display:flex;gap:6px">`+(has&&has.length?B("pwGo_('divide')","Keep the outline it has ▸",true):"")+B(_pw.isNew?"pwGo_('start')":"pwGo_('hub')","◂ Back")+`</div>`; }
   else if(st==="draw"){ const n=_pw.pts.length;
     h=head(esc(t)+" — draw the outline")+dots+`<div style="color:#cfe3d2;margin-bottom:8px;line-height:1.45">${n?n+" corner"+(n===1?"":"s")+" — keep tapping round the property; the outline closes itself back to the first corner.":"Tap the first corner of the property on the map, then each corner in order round it."}</div>`+
-      `<div style="display:flex;gap:6px">`+B("pwFinishDraw_()","✓ Finish outline",n>=3,n<3)+B("pwUndoPt_()","↶ Corner",false,!n)+B("pwGo_('outline')","Cancel")+`</div>`; }
+      `<div style="display:flex;gap:6px">`+B("pwFinishDraw_()","✓ Finish outline",n>=3,n<3)+B("pwUndoPt_()","↶ Undo corner",false,!n)+B("pwGo_('outline')","Cancel")+`</div>`; }
   else if(st==="divide"){ const p=propGet_(t)||{}, ha=propOutlineHa_(p.boundary||[]), n=csOf_(t).length, chk=n?csCheck_(t):{ok:true};
     h=head(esc(t)+" — compartments")+dots+`<div style="color:#cfe3d2;margin-bottom:8px;line-height:1.45">Outline saved: <b>${(ha*HA_AC).toFixed(2)} ac</b> (${ha.toFixed(2)} ha).`+
       (n?` It has ${n} compartment piece${n===1?"":"s"} already${chk.ok?".":" — <span style='color:#ffd24a'>they no longer fit this outline.</span>"}`:"")+`<br>Divide it into compartments?</div>`+
@@ -20812,21 +20854,22 @@ function pwBar_(){
       (n&&chk.ok?big("pwGo_('names')","🏷","Keep the "+n+" pieces it has","Go on to their names and MFTIP classes."):"")+
       `<div style="display:flex;gap:6px">`+B("pwGo_('outline')","◂ Change the outline")+`</div>`; }
   else if(st==="names"){ const pcs=pwPieces_(t), opt=(v)=>MFTIP_CLASSES.map(o=>`<option value="${esc(o[0])}"${String(v||"")===o[0]?" selected":""}>${esc(o[1])}</option>`).join("");
-    const firstGuess=pcs.length&&!/^C-\d+$/.test(pcs[0].c.name)?pcs[0].c.name:"";
+    const firstGuess=pcs.length&&!/^C-\d+$/.test(pcs[0].c.name)?pcs[0].c.name:"", many=pcs.length>1;      /* v566: one compartment — no "for all" tools */
     h=head(esc(t)+" — names & MFTIP class")+dots+
-      `<div style="color:#cfe3d2;margin-bottom:6px;line-height:1.45">${pcs.length} compartment${pcs.length===1?"":"s"}, in order from the top left. Tap one on the map to find it here.</div>`+
-      `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input id="pwFirst" type="text" value="${esc(firstGuess)}" placeholder="First name: 113a, W-1, P-1…" style="flex:1;min-width:0;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
+      (many?`<div style="color:#cfe3d2;margin-bottom:6px;line-height:1.45">${pcs.length} compartments, in order from the top left. Tap one on the map to find it here.</div>`
+           :`<div style="color:#cfe3d2;margin-bottom:6px;line-height:1.45">Give the compartment a name (for example 1 or 113a) and choose its MFTIP class, then tap <b>✓ Save</b>.</div>`)+
+      (!many?"":`<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input id="pwFirst" type="text" value="${esc(firstGuess)}" placeholder="First name: 113a, W-1, P-1…" style="flex:1;min-width:0;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
       `<button type="button" class="btn ghost" style="padding:8px 10px;font-size:13px" onclick="pwFill_()">Name all in order</button></div>`+
       `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><select id="pwClsAll" style="flex:1;min-width:0;font-size:15px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="-">Class for all…</option>${opt("-")}</select>`+
-      `<button type="button" class="btn ghost" style="padding:8px 10px;font-size:13px" onclick="pwClassAll_()">Set all</button></div>`+
+      `<button type="button" class="btn ghost" style="padding:8px 10px;font-size:13px" onclick="pwClassAll_()">Set all</button></div>`)+
       `<div id="pwRows">`+pcs.map((p,i)=>{ const rec=propComp_(t,p.c.name)||{};
         return `<div data-pc="${esc(p.c.id)}" onclick="pwFocus_('${esc(p.c.id)}')" style="border:1px solid #2a4030;border-radius:8px;padding:6px;margin-bottom:5px">`+
           `<div style="display:flex;gap:6px;align-items:center"><span style="width:20px;color:#8fae95;font-size:11px;text-align:right">${i+1}</span>`+
           `<input type="text" value="${esc(/^C-\d+$/.test(p.c.name)?"":p.c.name)}" placeholder="${esc(p.c.name)}" maxlength="60" oninput="pwLabels_()" style="flex:1;min-width:0;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
           `<span style="color:#a9c9b0;font-size:11px;white-space:nowrap">${(p.ha*HA_AC).toFixed(2)} ac</span>`+
-          `<button type="button" title="Continue the series from here" onclick="event.stopPropagation();pwFill_(${i})" style="padding:6px 8px;border-radius:8px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font-size:13px">↓</button></div>`+
+          (many?`<button type="button" title="Continue the series from here" onclick="event.stopPropagation();pwFill_(${i})" style="padding:6px 8px;border-radius:8px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font-size:13px">↓</button>`:"")+`</div>`+
           `<select style="width:100%;margin-top:5px;font-size:15px;padding:6px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${opt(rec.cls)}</select></div>`; }).join("")+`</div>`+
-      `<div style="font-size:11px;color:#8fae95;margin:2px 0 8px;line-height:1.4">↓ continues the series from that compartment down — e.g. type W-1 on the first wetland and tap ↓. Two pieces with the same name count as one compartment.</div>`+
+      (!many?"":`<div style="font-size:11px;color:#8fae95;margin:2px 0 8px;line-height:1.4">↓ continues the series from that compartment down — e.g. type W-1 on the first wetland and tap ↓. Two pieces with the same name count as one compartment.</div>`)+
       `<div style="display:flex;gap:6px">`+B("pwSaveNames_()","✓ Save",true)+B("pwGo_('cut')","✂ Cut more")+B("pwGo_('hub')","Later")+`</div>`; }
   else if(st==="bldg"){ const fs=lioBldgs_(t), hid=lioHidden_(), nH=fs?fs.filter(f=>hid[String((f.properties||{}).OGF_ID||"")]).length:0;
     h=head(esc(t)+" — buildings")+
