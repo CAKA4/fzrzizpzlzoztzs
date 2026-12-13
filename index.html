@@ -1539,7 +1539,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-13 · v568";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-13 · v569";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -17165,7 +17165,9 @@ function miForest0_(comp, land){
     const lead=con.sort((a,b)=>o[b]-o[a])[0], nm={Pw:"White Pine",Pr:"Red Pine",Ps:"Scots Pine",Sw:"White Spruce",Sn:"Norway Spruce",Ce:"White Cedar",La:"Larch",He:"Hemlock",Pj:"Jack Pine"}[lead]||"";
     return {ft:"Plantation", elc:cf>=0.75?((nm?nm+" ":"")+"Coniferous Plantation Type"):cf<=0.25?"Deciduous Plantation":"Mixed Plantation"}; }
   const lead=sp.slice().sort((a,b)=>o[b]-o[a]||a.localeCompare(b))[0];
-  const oak=g(["Or","Ow","Ob","Oc","Ok","Osw","Op"]), map=g(["Mh","Ms","Mr","Mb"]), hic=g(["Hs","Hi","Hb","Hc"]), elw=g(["El","Wi","Ew","Er"]), wal=g(["Wn"]);
+  /* v569 (Chris, 2026-12-13): silver and Manitoba maple count with elm and willow as lowland species, not with sugar maple — a silver maple,
+     willow and Manitoba maple ravine read "Dry - Fresh Sugar Maple" */
+  const oak=g(["Or","Ow","Ob","Oc","Ok","Osw","Op"]), map=g(["Mh","Mr","Mb"]), hic=g(["Hs","Hi","Hb","Hc"]), elw=g(["El","Wi","Ew","Er","Ms","Mm"]), wal=g(["Wn"]);
   const most=Math.max(oak,map,hic,elw,wal);
   let ft;
   if(hic>0&&["Hs","Hi","Hb","Hc"].indexOf(lead)>=0&&hic>=2) ft="Hickory";
