@@ -1539,7 +1539,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-13 · v570";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-13 · v571";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7886,13 +7886,14 @@ function renderSummary(){
    "add the regeneration data/survival assessment results to the stand summary of the view analysis in the tools menu."
    Worked out on the device from the plots, by the Sheet's own rules (summarizeStand_ / plantStats_ in Code.gs):
    - the 10 m² sub-plot: stems × 1000 per ha; a plot with no regeneration counts as 0;
-   - buckthorn (Bt) is counted and shown but never toward stocking;
+   - buckthorn, other shrubs and Manitoba / Norway maple (RG_EXCL_) are counted and shown but never toward stocking;
    - saplings 6–8 cm from the prism tally (BAF / tree basal area);
    - stocking index = advance × 0.5 + early × 0.33 + saplings; ≥ 2000 Adequately, ≥ 1000 Moderately, else Understocked;
    - survival, only for a compartment with a prescribed density (the Sheet's Plantation Prescriptions, or the one typed in
      the report panel): the mean stems/ha of its plots — of the planted species when they are listed — with a 95 %
      confidence interval (t), as a percentage of the prescription. */
-const RG_EXCL_={Bt:1, bt:1};
+const RG_EXCL_={};      /* v571: the same species as Code.gs REGEN_EXCL — buckthorn, other shrubs, Manitoba and Norway maple */
+["Bt","Al","HBC","ROD","Li","Mm","Mn"].forEach(c=>{ RG_EXCL_[c]=1; RG_EXCL_[c.toLowerCase()]=1; RG_EXCL_[c.toUpperCase()]=1; });
 const RG_T975_=[0,12.706,4.303,3.182,2.776,2.571,2.447,2.365,2.306,2.262,2.228,2.201,2.179,2.160,2.145,2.131,2.120,2.110,2.101,2.093,2.086,2.080,2.074,2.069,2.064,2.060,2.056,2.052,2.048,2.045,2.042];
 function rgT975_(df){ return df<=0?NaN:df<=30?RG_T975_[df]:df<=40?2.021:df<=60?2.000:df<=120?1.980:1.960; }
 function rgMeanCi_(v){ const n=v.length; if(!n) return {n:0,mean:null,lo:null,hi:null}; const m=v.reduce((a,b)=>a+b,0)/n; if(n<2) return {n,mean:m,lo:null,hi:null};
@@ -7952,7 +7953,7 @@ function rgHtml_(plots, standSel){
       <span style="font-size:12px;color:#a9c9b0"> · regeneration in ${R.withRegen} of ${R.n} plots (${R.n?Math.round(R.withRegen/R.n*100):0}%)</span></div>
     <div class="comp">Advance: ${comp(R.adv)}</div><div class="comp">Early: ${comp(R.ear)}</div>`+
     (R.sapSph?`<div class="comp">Saplings 6–8 cm (from the tree tally): ${n0(R.sapSph)} /ha</div>`:"")+
-    (R.btSph?`<div class="comp" style="color:#e8c45b">Buckthorn ${n0(R.btSph)} /ha — counted, not toward stocking</div>`:"");
+    (R.btSph?`<div class="comp" style="color:#e8c45b">Buckthorn, shrubs, Manitoba/Norway maple ${n0(R.btSph)} /ha — counted, not toward stocking</div>`:"");
   if(standSel==="__all__" && groups.length>1){
     h+=`<div class="dtwrap" style="margin-top:8px;font-size:11px"><table class="dtable"><thead><tr>${multi?"<th>Property</th>":""}<th>Stand</th><th>Plots</th><th>Adv /ha</th><th>Early /ha</th><th>Index</th><th>Class</th></tr></thead><tbody>`+
       groups.map(g=>{ const r=rgStand_(g.plots); return `<tr>${multi?`<td>${esc(g.tract)}</td>`:""}<td>${esc(g.stand)}</td><td>${r.n}</td><td>${n0(r.advSph)}</td><td>${n0(r.earSph)}</td><td>${n0(r.si)}</td><td>${r.cls.replace(" Stocked","")}</td></tr>`; }).join("")+`</tbody></table></div>`; }
@@ -7964,7 +7965,7 @@ function rgHtml_(plots, standSel){
           `<div style="margin:2px 0"><span style="font:800 22px system-ui;color:${col}">${s.pct==null?"—":s.pct+"%"}</span> <span style="font-size:12px;color:#cfe3d2">of ${n0(s.presc)} /ha prescribed${s.lo!=null?` · 95% CI ${s.lo}–${s.hi}%`:""}</span></div>`+
           `<div style="font-size:12px;color:#cfe3d2">Observed ${s.tot.mean==null?"—":n0(s.tot.mean)} /ha${s.tot.lo!=null?` (${n0(s.tot.lo)}–${n0(s.tot.hi)})`:""}${s.n<2?" · one plot, no confidence interval":""}</div>`+
           (s.bySpecies?`<div style="font-size:11px;color:#8fae95;margin-top:2px">Counts the planted species ${esc(s.sp.join(", "))} · all regeneration incl. others: ${n0(s.all.mean||0)} /ha</div>`:"")+`</div>`; }).join(""); }
-  h+=`<div class="note">Stocking index = advance × 0.5 + early × 0.33 + saplings 6–8 cm (≥ 2000 adequately, ≥ 1000 moderately stocked) — the Sheet's rule. Survival = mean stems/ha of the compartment's plots${surv.some(s=>s.bySpecies)?" (of the planted species, where listed)":""} ÷ the prescribed density; prescriptions come from the Sheet's Plantation Prescriptions tab or the report panel's survival boxes.</div>`;
+  h+=`<div class="note">Stocking index = advance × 0.5 + early × 0.33 + saplings 6–8 cm (≥ 2000 adequately, ≥ 1000 moderately stocked); buckthorn, other shrubs and Manitoba and Norway maple are never counted — the Sheet's rule. Survival = mean stems/ha of the compartment's plots${surv.some(s=>s.bySpecies)?" (of the planted species, where listed)":""} ÷ the prescribed density; prescriptions come from the Sheet's Plantation Prescriptions tab or the report panel's survival boxes.</div>`;
   return h; }
 function closeSummary(){ $("standSummary").style.display="none"; }
 function exportSummaryCSV(){
@@ -11805,7 +11806,7 @@ function showFormHelp(){
   h+=hd("The sections");
   h+=row("01","<b>Plot header</b> — Stand/compartment, Tract/property, plot number, date, and GPS. Stand & tract carry forward to the next plot. Most-used species rise to the top of every species list.");
   h+=row("02","<b>Tree tally</b> — one row per prism (BAF 2) tree: species, DBH, quality (AGS/UGS), logs. Species & DBH start red on a new tree.");
-  h+=row("03","<b>Regeneration</b> — Advance (&gt; 1.3 m) and Early (&lt; 1.3 m) in the 10 m² sub-plot. Buckthorn is counted but never toward stocking.");
+  h+=row("03","<b>Regeneration</b> — Advance (&gt; 1.3 m) and Early (&lt; 1.3 m) in the 10 m² sub-plot. Buckthorn, other shrubs and Manitoba and Norway maple are counted but never toward stocking.");
   h+=row("04","<b>Ground vegetation</b> — recorded inside the 1.79 m regeneration sub-plot (10 m²). Tap plants present; add your own (they're remembered and synced).");
   h+=row("05","<b>SAR &amp; invasives</b> — species at risk and invasive species seen from plot centre, not from searching the stand.");
   h+=row("06","<b>Sample / site tree</b> — the height/age tree (species, DBH, height, cored age, CAI). Carries over with 'copy site fields'.");
