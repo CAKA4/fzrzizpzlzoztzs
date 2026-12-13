@@ -1539,7 +1539,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-13 · v567";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-13 · v568";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -5253,7 +5253,7 @@ function tileXY_(lat,lon,z){ lon=((lon+180)%360+360)%360-180;      // a map pann
 /* b = {s,w,n,e} in degrees */
 function tileCount_(b,zmin,zmax){ let n=0; for(let z=zmin;z<=zmax;z++){ const a=tileXY_(b.n,b.w,z), c=tileXY_(b.s,b.e,z); n+=(c[0]-a[0]+1)*(c[1]-a[1]+1); } return n; }
 function tileList_(b,zmin,zmax){ const out=[]; for(let z=zmin;z<=zmax;z++){ const a=tileXY_(b.n,b.w,z), c=tileXY_(b.s,b.e,z);
-  for(let x=a[0];x<=c[0];x++) for(let y=a[1];y<=c[1];y++) out.push(imgTileUrl_(imgSource_(),x,y,z)); } return out; }     // v382: the photo the map is showing
+  const src=imgSource_(); for(let x=a[0];x<=c[0];x++) for(let y=a[1];y<=c[1];y++){ if(src.type==="grid") imgGridParts_(src,x,y,z).forEach(p=>{ if(out.indexOf(p.u)<0) out.push(p.u); }); else out.push(imgTileUrl_(src,x,y,z)); } } return out; }     // v382: the photo the map is showing
 function boundsPad_(b,m){ const dLat=m/111320, dLon=m/(111320*Math.max(0.2,Math.cos((b.s+b.n)/2*Math.PI/180))); return {s:b.s-dLat,n:b.n+dLat,w:b.w-dLon,e:b.e+dLon}; }
 function geoBounds_(g){ let s=90,n=-90,w=180,e=-180,any=false;
   const walk=c=>{ if(!Array.isArray(c)) return; if(typeof c[0]==="number" && typeof c[1]==="number"){ if(isFinite(c[0])&&isFinite(c[1])){ any=true; w=Math.min(w,c[0]); e=Math.max(e,c[0]); s=Math.min(s,c[1]); n=Math.max(n,c[1]); } return; } c.forEach(walk); };
@@ -14973,6 +14973,41 @@ function lioTxt_(c, txt, css, ang){ const h=`<span style="display:inline-block;t
 const LIO_FLD={OFFICIAL_NAME_LABEL:"Name", WATERCOURSE_TYPE:"Type", WATERBODY_TYPE:"Type", PERMANENCY:"Permanency", WETLAND_TYPE:"Type", WETLAND_SIGNIFICANCE:"Significance",
   EVALUATED_WETLAND_NAME:"Name", LOT_IDENT:"Lot", CONCESSION_IDENT:"Concession", GEOGRAPHIC_TOWNSHIP_NAME:"Township", ROAD_ELEMENT_TYPE:"Road type", ELEVATION:"Elevation (m)",
   BUILDING_TYPE:"Type", WOODED_AREA_TYPE:"Type"};
+/* v568 (Chris, 2026-12-13: "Ensure other provincial layers info is also properly displayed in the popup"): every layer's tap details in
+   plain words — names first, codes spelled out ("VP" → Very poorly drained, "Evaluated-Provincial" → Provincially significant), the
+   province's bookkeeping (ids, units, areas, "ROAD ELEMENT") left out. Values checked against LIO and the MRD228 service, 2026-12-13. */
+function lioTc_(v){ return String(v).toLowerCase().replace(/(^|[\s\-'(\/])([a-z])/g,(m,a,c)=>a+c.toUpperCase()); }
+const LIO_DRAIN_={R:"Rapidly drained",W:"Well drained",MW:"Moderately well drained",I:"Imperfectly drained",P:"Poorly drained",VP:"Very poorly drained",VA:"Variable",WA:"Water"};
+function lioPlainRows_(k, pr){ const v=f=>{ const x=pr[f]; return (x==null||String(x).trim()==="")?"":String(x).trim(); }, rows=[], add=(a,b)=>{ if(b) rows.push([a,b]); };
+  switch(k){
+    case "lots": add("Lot",v("LOT_IDENT").replace(/^LOT\s*/i,"")); add("Concession",v("CONCESSION_IDENT").replace(/^CON\s*/i,"")); add("Geographic township",v("GEOGRAPHIC_TOWNSHIP_NAME")&&lioTc_(v("GEOGRAPHIC_TOWNSHIP_NAME"))); return rows;
+    case "roads": return rows;      /* the name is added from the road-name lookup; "ROAD ELEMENT" says nothing to a reader */
+    case "water": { add("Name",v("OFFICIAL_NAME_LABEL")); const t=v("WATERCOURSE_TYPE");
+      add("Type",/virtual flow/i.test(t)?"Flow path through a lake or wetland (mapped centre line)":/virtual connector/i.test(t)?"Mapped link between two waters":t);
+      add("Flow",/intermittent/i.test(v("PERMANENCY"))?"Intermittent — dry part of the year":v("PERMANENCY")); return rows; }
+    case "waterbody": add("Name",v("OFFICIAL_NAME_LABEL")); add("Type",v("WATERBODY_TYPE")); add("Water",/intermittent/i.test(v("PERMANENCY"))?"Intermittent — dry part of the year":v("PERMANENCY")); return rows;
+    case "wetland": { add("Name",v("EVALUATED_WETLAND_NAME")); const t=v("WETLAND_TYPE"); add("Type",/^unknown$/i.test(t)?"Not recorded":t);
+      const g=v("WETLAND_SIGNIFICANCE"); add("Status",/provincial/i.test(g)?"Provincially significant wetland (PSW)":/evaluated.*other|other/i.test(g)?"Evaluated — not provincially significant":/not|un/i.test(g)?"Not evaluated":g); return rows; }
+    case "contour": { const e=+v("ELEVATION"); add("Elevation",isFinite(e)&&v("ELEVATION")!==""?Math.round(e)+" m above sea level":""); return rows; }
+    case "building": add("Type",/^unknown$/i.test(v("BUILDING_TYPE"))?"":v("BUILDING_TYPE")); if(!rows.length) add("What","A building outline (mapped from air photos)"); return rows;
+    case "woodland": { const t=v("WOODED_AREA_TYPE"); add("Type",/^treed$/i.test(t)?"Woodland (treed)":t); return rows; }
+    case "soils": { for(const n of [1,2,3]){ const nm=v("SOIL_NAME"+n), pc=+v("PERCENT"+n); if(nm&&!(pc===0&&n>1)) add(n===1?"Soil":"…with",lioTc_(nm)+(pc>0&&pc<100?" ("+pc+" %)":"")); }
+      const d=v("DRAINAGE1").toUpperCase(); add("Drainage",LIO_DRAIN_[d]||d); return rows; }
+    case "physio": add("Region",v("REGION")||gxPickTxt_(pr,[/^REGION$/i,/REGION/i,/PHYSIO/i,/NAME/i])); return rows;
+    case "landform": add("Landform",v("DESCRIPTION")||gxPickTxt_(pr,[/^DESCRIPTION$/i,/DESC/i,/LANDFORM/i,/FORM/i,/TYPE/i,/NAME/i])); return rows;
+    case "ecodist": add("Ecodistrict",[v("ECODISTRICT_NAME"),v("ECODISTRICT_CODE")&&"("+v("ECODISTRICT_CODE")+")"].filter(Boolean).join(" ")); add("Ecoregion",[v("ECOREGION_NAME"),v("ECOREGION_CODE")&&"("+v("ECOREGION_CODE")+")"].filter(Boolean).join(" ")); return rows;
+    case "watershed": add("Watershed",v("WATERSHED_NAME")); add("Code",v("WATERSHED_CODE")); return rows;
+    case "ansi": add("Name",v("ANSI_NAME")); add("Type",v("CLASS_SUBTYPE")); add("Significance",v("ANSI_SIGNIFICANCE")); return rows;
+    case "nhs": add("Name",v("AREA_NAME")); add("Type",v("AREA_TYPE").replace(/\s*\(Undifferentiated\)/i,"").replace(/^NHS Area$/i,"Natural heritage system area")); add("Plan",v("ENABLING_PLAN")); return rows;
+    case "orm": add("Designation",v("LAND_USE_DESIGNATION")); return rows;
+    case "greenbelt": case "nep": add("Designation",v("DESIGNATION")); return rows;
+    case "ppark": add("Name",v("PROTECTED_AREA_NAME_ENG")&&lioTc_(v("PROTECTED_AREA_NAME_ENG")).replace(/\s*\([^)]*\)\s*$/,"")); add("Class",v("PROVINCIAL_PARK_CLASS_ENG")); return rows;
+    case "cres": add("Name",v("PROTECTED_AREA_NAME_ENG")&&lioTc_(v("PROTECTED_AREA_NAME_ENG"))); return rows;
+    case "ca": add("Name",v("COMMON_NAME")||v("LEGAL_NAME")); return rows;
+  }
+  /* any other layer: its fields in words, without the bookkeeping */
+  Object.keys(pr).filter(f=>!/^(OGF_ID|OBJECTID|FID|Shape.*|GlobalID|.*_ID|UNIT|REGIONS_|PHYSIO_POLY_|AREA|PERIMETER|SYSTEM_.*|.*_DATE)$/i.test(f)&&v(f)!=="").forEach(f=>add(LIO_FLD[f]||lioTc_(f.replace(/_/g," ")),v(f)));
+  return rows; }
 function lioHits_(ll){ const out=[]; const SRC=lioSrc_(); if(!SRC||!fmap) return out;
   const tp=fmap.latLngToContainerPoint(ll), TOL=14;
   const segD=(p,a,b)=>{ const dx=b.x-a.x, dy=b.y-a.y, L2=dx*dx+dy*dy; let t=L2?((p.x-a.x)*dx+(p.y-a.y)*dy)/L2:0; t=Math.max(0,Math.min(1,t)); const x=a.x+t*dx-p.x, y=a.y+t*dy-p.y; return Math.sqrt(x*x+y*y); };
@@ -14980,7 +15015,8 @@ function lioHits_(ll){ const out=[]; const SRC=lioSrc_(); if(!SRC||!fmap) return
     d.fc.features.forEach(f=>{ const g=f.geometry||{};
       if(/Polygon/.test(g.type||"")){ if(featPolys_(f).some(pg=>lioInPoly_(ll.lat,ll.lng,pg))&&!best) best={f, dist:0}; return; }
       lioLines_(f).forEach(l=>{ for(let i=1;i<l.length;i++){ const dd=segD(tp,fmap.latLngToContainerPoint(l[i-1]),fmap.latLngToContainerPoint(l[i])); if(dd<=TOL&&(!best||dd<best.dist)) best={f,dist:dd}; } }); });
-    if(best){ const pr=best.f.properties||{}, rows=Object.keys(pr).filter(k=>k!=="OGF_ID"&&pr[k]!==null&&pr[k]!==""&&String(pr[k]).trim()!=="").map(k=>[LIO_FLD[k]||k, String(pr[k])]);
+    if(best){ const pr=best.f.properties||{}, rows=lioPlainRows_(L_.k, pr);
+      if(L_.k==="roads"){ const nm=rnNameAt_(tp,TOL+8); if(nm) rows.unshift(["Name",nm]); else if(nm===null && !isOffline()) rows.unshift(["Name","looking it up — tap again in a moment"]); }      /* v568 */
       out.push({label:L_.label, rows}); } });
   return out; }
 function lioHereHtml_(ll, folded){ const hits=lioHits_(ll); if(!hits.length) return "";
@@ -15079,7 +15115,9 @@ function lioLabels0_(_it){
   /* v542 (Chris, 2026-12-07: "include the road names on the map"): the same names the printed maps use — Statistics Canada's
      Road Network File, else the Ontario Road Network's official street names — with this device's corrections and typed labels,
      laid along the road (white, dark halo, readable on the aerial). Asked once per property and kept, like the printed maps' names. */
-  if(!lioViewOn&&lioVis.roads&&lioLbl.roads!==false&&z>=14){ const rs=rnScreen_(); if(rs){ const A_=rnApply_(lioCacheTract, rs), wh="font:700 11px system-ui;color:#fff;letter-spacing:.03em;text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;";
+  /* v568 (Chris, 2026-12-13: "Road names are not appearing"): with 🌐 Show wherever I look on (no property chosen) the names were never
+     asked for — they now come for the area on screen too. */
+  if(lioVis.roads&&lioLbl.roads!==false&&z>=14){ const rs=rnScreenAny_(); if(rs){ const A_=rnApply_(lioViewOn?"~view":lioCacheTract, rs), wh="font:700 11px system-ui;color:#fff;letter-spacing:.03em;text-shadow:0 0 3px #000,0 0 2px #000,0 0 1px #000;";
     A_.typed.forEach(t=>{ const a=fmap.latLngToContainerPoint(t.a), b=fmap.latLngToContainerPoint(t.b); let ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI; if(ang>90) ang-=180; if(ang<-90) ang+=180;
       const c=[(t.a[0]+t.b[0])/2,(t.a[1]+t.b[1])/2]; if(view.contains(c)) lioPut_(_it,c,[String(t.text).toUpperCase()],11,wh,ang,String(t.text).toUpperCase(),3); });
     A_.auto.forEach(r=>{ for(const sp of lioLineSpots_(r.lines,view).slice(0,6)) if(lioPut_(_it,sp.ll,[r.text],11,wh,sp.ang,r.text,3)) break; }); } }
@@ -15289,16 +15327,22 @@ const IMAGERY=[
      photos (checked from Chrome 2026-12-13: real pictures, open to other sites). Their tile grid does not start at the standard corner
      (origin −20037700.44, 30241101.39), so a cached tile never lines up with the map's — each map tile is asked for by its box
      (export), which the server cuts from its cache. cached:true = no layer list to pick from. */
-  {id:"york2025", name:"York Region 2025", type:"export", cached:true, maxNative:22, credit:"York Region", cover:[43.76,-79.82,44.45,-79.10],
+  /* v568 (Chris's phone, 2026-12-13 13:17: "The 2025 York region photo shows two types of photos and the 2022 does not load", and the
+     roads did not line up): York's server answers export with a plain white picture for every other box (checked from Chrome: same
+     box, same answer, every time), and the boxes it did draw sat a few metres off. Its cache tiles themselves are fine. So York's
+     2025 and 2026 caches are now read tile by tile on their own grid (type "grid": origin and level-0 resolution from the service) and
+     each map tile is pieced together from the 1–4 cache tiles under it — checked against Esri, roads line up. */
+  {id:"york2025", name:"York Region 2025", type:"grid", origin:[-20037700.44,30241101.39], res0:152.8740554356109, maxNative:21, credit:"York Region", cover:[43.76,-79.82,44.45,-79.10],
    url:"https://ags2.yorkmaps.ca/arcgis/rest/services/CacheMaps/YR_Imagery2025/MapServer", note:"10 cm, flown spring 2025, leaves off. The sharpest over York Region.", cors:true},
-  {id:"york2022", name:"York Region 2022", zOff:-10, maxNative:21, credit:"York Region", cover:[43.76,-79.82,44.45,-79.10],
-   url:"https://ww2.yorkmaps.ca/arcgis/rest/services/CacheMaps/YR_Imagery2022/MapServer/tile/{z}/{y}/{x}", note:"An earlier year, to compare against.", cors:true},
+  /* v568: York 2022 on ags2 is not cached — a drawn service whose layer 3 ("Image") is the photo (checked: real pictures every box) */
+  {id:"york2022", name:"York Region 2022", type:"export", drawLayer:3, maxNative:22, credit:"York Region", cover:[43.76,-79.82,44.45,-79.10],
+   url:"https://ags2.yorkmaps.ca/arcgis/rest/services/CacheMaps/YR_Imagery2022/MapServer", note:"An earlier year, to compare against.", cors:true},
   {id:"simcoe2022", name:"Simcoe County 2022", zOff:-9, maxNative:20, credit:"The Corporation of the County of Simcoe", cover:[44.15,-80.75,45.05,-79.10],
    url:"https://maps.simcoe.ca/arcgis/rest/services/Public/Ortho_2022_Cache/MapServer/tile/{z}/{y}/{x}", note:"An earlier year, to compare against.", cors:false},
   {id:"simcoe2018", name:"Simcoe County 2018", zOff:-9, maxNative:20, credit:"The Corporation of the County of Simcoe", cover:[44.15,-80.75,45.05,-79.10],
    url:"https://maps.simcoe.ca/arcgis/rest/services/Public/Ortho_2018_Cache/MapServer/tile/{z}/{y}/{x}", note:"An earlier year.", cors:false},
   /* v566: York's newest (2026, leaves on) and Durham Region's photo (standard tiles, to level 19) */
-  {id:"york2026", name:"York Region 2026", type:"export", cached:true, maxNative:22, credit:"York Region", cover:[43.76,-79.82,44.45,-79.10],
+  {id:"york2026", name:"York Region 2026", type:"grid", origin:[-8883920.25,5528397.0], res0:152.8740554356109, maxNative:21, credit:"York Region", cover:[43.76,-79.82,44.45,-79.10],
    url:"https://ags2.yorkmaps.ca/arcgis/rest/services/CacheMaps/YR_Imagery2026/MapServer", note:"York's newest, flown 2026 with the leaves on.", cors:true},
   /* v566: Simcoe's tiles stopped carrying the header that lets a page read them (checked from Chrome 2026-12-13: asked "with CORS"
      every tile failed, so Simcoe showed nothing; asked plainly they load). Simcoe is asked plainly (cors:false); it also has 2026 now. */
@@ -15321,7 +15365,7 @@ function imgEsriFill_(on){ if(!fmap||!window.L) return; const esri=IMAGERY[0];
   else if(!on && imgUnder && imgCover_){ try{ fmap.removeLayer(imgUnder); }catch(e){} imgUnder=null; } }
 function imgCoverMove_(){ if(!imgCover_||!fmap) return; const src=imgSource_(); let vb; try{ vb=fmap.getBounds(); }catch(e){ return; }
   const inside=imgCover_.contains(vb), touches=imgCover_.intersects(vb);
-  imgEsriFill_(!inside || (!!src.cached && _imgEdgeSeen===src.id));
+  imgEsriFill_(!inside || ((!!src.cached || src.type==="grid") && _imgEdgeSeen===src.id) || (src.type==="grid" && fmap.getZoom()< -imgGridZOff_(src)));
   if(!touches && _imgCoverSaid!==src.id){ _imgCoverSaid=src.id; toast(src.name+" covers only its own county — showing Esri here. Your choice is kept for when you are back there."); imgCredit_(IMAGERY[0]); }
   else if(touches){ if(_imgCoverSaid===src.id) _imgCoverSaid=""; imgCredit_(src); } }
 /* v401: how see-through the live map's layers are — the aerial photo, the compartment fills — set under Layers, remembered */
@@ -15349,7 +15393,7 @@ function imgLs_(k){ try{ return JSON.parse((STORE&&STORE.getItem(k))||"null"); }
 function imgLsSet_(k,v){ try{ STORE&&STORE.setItem(k,typeof v==="string"?v:JSON.stringify(v)); }catch(e){} }
 try{ imageryId=(STORE&&STORE.getItem("fi_imagery"))||"esri"; }catch(e){}
 (function(){ const c=imgLs_("fi_imgcustom"); if(c&&c.url){ const s=IMAGERY.find(x=>x.id==="custom"); s.url=c.url; s.zOff=(c.zOff!=null?c.zOff:(c.off||0)); s.credit="Custom source";
-    ["type","cached","kind","maxNative","cover","cors"].forEach(k=>{ if(c[k]!=null) s[k]=c[k]; }); if(c.name) s.name=c.name; }
+    ["type","cached","kind","maxNative","cover","cors","origin","res0"].forEach(k=>{ if(c[k]!=null) s[k]=c[k]; }); if(c.name) s.name=c.name; }
   const l=imgLs_("fi_imgoff"); if(l) IMAGERY.forEach(s=>{ if(l[s.id]!==undefined && s.id!=="esri") s.zOff=l[s.id]; });
   const d=imgLs_("fi_imglayer"); if(d) IMAGERY.forEach(s=>{ if(d[s.id]!=null) s.drawLayer=d[s.id]; }); })();
 function imgSource_(){ const s=IMAGERY.find(x=>x.id===imageryId); return (s && s.url) ? s : IMAGERY[0]; }
@@ -15357,10 +15401,29 @@ const MERC_HALF_=20037508.342789244;
 function imgBBox3857_(x,y,z){ const span=(MERC_HALF_*2)/Math.pow(2,z), xmin=-MERC_HALF_+x*span, ymax=MERC_HALF_-y*span; return [xmin,ymax-span,xmin+span,ymax].join(","); }
 /* One tile's address for any source: x, y, z are the MAP's tile numbers. */
 function imgTileUrl_(src,x,y,z){
+  if(src.type==="grid"){ const p=imgGridParts_(src,x,y,z); return p.length?p[0].u:src.url+"/tile/0/0/0"; }      /* v568: one piece (a probe); drawing pieces them together */
   if(src.type==="export" && src.kind==="image") return src.url+"/exportImage?bbox="+imgBBox3857_(x,y,z)+"&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&f=image";      /* v566: an ImageServer */
   if(src.type==="export") return src.url+"/export?bbox="+imgBBox3857_(x,y,z)+"&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&transparent=false"+(src.cached?"":"&layers=show:"+(src.drawLayer!=null?src.drawLayer:(src.layer!=null?src.layer:0)))+"&f=image";
   return src.url.replace("{z}",z+(src.zOff||0)).replace("{y}",y).replace("{x}",x);
 }
+/* v568: a cache on its own grid (York's). The cache tiles under map tile x,y,z: their addresses and where each sits in the 256 px tile.
+   Level = z + zOff (York: level 0 = zoom 10). */
+function imgGridZOff_(src){ return -Math.round(Math.log2(156543.03392804097/(src.res0||156543.03392804097))); }
+function imgGridParts_(src,x,y,z){ const L=z+imgGridZOff_(src); if(L<0) return [];
+  const res=src.res0/Math.pow(2,L), span=256*res, s=(MERC_HALF_*2)/Math.pow(2,z), xmin=-MERC_HALF_+x*s, ymax=MERC_HALF_-y*s, ox=src.origin[0], oy=src.origin[1];
+  const c0=Math.floor((xmin-ox)/span+1e-9), c1=Math.floor((xmin+s-ox)/span-1e-9), r0=Math.floor((oy-ymax)/span+1e-9), r1=Math.floor((oy-ymax+s)/span-1e-9), out=[];
+  for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++) out.push({u:src.url+"/tile/"+L+"/"+r+"/"+c, dx:(ox+c*span-xmin)/res, dy:(ymax-(oy-r*span))/res});
+  return out; }
+function imgLoadImg_(u,cors){ return new Promise(res=>{ const im=new Image(); if(cors) im.crossOrigin="anonymous"; let done=false; const end=v=>{ if(!done){ done=true; res(v); } };
+  im.onload=()=>end(im.naturalWidth?im:null); im.onerror=()=>end(null); setTimeout(()=>end(null),15000); im.src=u; }); }
+/* One map tile pieced together; null when no piece came (outside the photo, or the server is not answering).
+   ._friPart = some pieces missing (the photo's edge). White joined to the tile's border is made see-through (the region's margin). */
+function imgGridTile_(src,x,y,z,load){ const parts=imgGridParts_(src,x,y,z); if(!parts.length) return Promise.resolve(null);
+  load=load||(u=>imgLoadImg_(u,!!src.cors));
+  return Promise.all(parts.map(p=>Promise.resolve(load(p.u)).catch(()=>null))).then(ims=>{ const got=ims.filter(Boolean).length; if(!got) return null;
+    const c=document.createElement("canvas"); c.width=c.height=256; const g=c.getContext("2d");
+    ims.forEach((im,i)=>{ if(im) try{ g.drawImage(im,Math.round(parts[i].dx),Math.round(parts[i].dy),256,256); }catch(e){} });
+    c._friPart=got<parts.length; if(imgEdgeClearCanvas_(c)) c._friPart=true; return c; }); }
 /* The Image child of a dynamic mosaic, asked once and remembered (see above). */
 function imgResolveExport_(src){
   if(src.type!=="export"||src.drawLayer!=null||src.cached||src.kind==="image") return Promise.resolve();
@@ -15373,6 +15436,11 @@ let ImgExportLayer_=null;
 function imgExportClass_(){ if(!ImgExportLayer_) ImgExportLayer_=L.TileLayer.extend({
   initialize:function(src,o){ this._src=src; L.TileLayer.prototype.initialize.call(this,"",o); },
   getTileUrl:function(c){ return imgTileUrl_(this._src,c.x,c.y,c.z); } }); return ImgExportLayer_; }
+let ImgGridLayer_=null;
+function imgGridClass_(){ if(!ImgGridLayer_) ImgGridLayer_=L.GridLayer.extend({
+  initialize:function(src,o){ this._src=src; L.GridLayer.prototype.initialize.call(this,o); },
+  createTile:function(c,done){ const t=document.createElement("canvas"); t.width=t.height=256;
+    imgGridTile_(this._src,c.x,c.y,c.z).then(cv=>{ if(cv){ t.getContext("2d").drawImage(cv,0,0); t._friPart=cv._friPart; } else t._friMiss=true; done(null,t); }); return t; } }); return ImgGridLayer_; }
 function setImagery_(id, first){
   if(id==="custom" && !(IMAGERY.find(s=>s.id==="custom")||{}).url){ imgCustom_(); return; }
   imageryId=IMAGERY.some(s=>s.id===id)?id:"esri"; if(!first) imgLsSet_("fi_imagery",imageryId);
@@ -15399,7 +15467,9 @@ function imgDraw_(srcOverride){
   if(imgBase){ try{ fmap.removeLayer(imgBase); }catch(e){} imgBase=null; }
   if(imgUnder){ try{ fmap.removeLayer(imgUnder); }catch(e){} imgUnder=null; }
   const esri=IMAGERY[0], cov=imgCoverBounds_(src); imgCover_=cov;      /* v557: asked for only where it has photos */
-  if(src.type==="export"){
+  if(src.type==="grid"){
+    seamFixInit_(); imgBase=new (imgGridClass_())(src,Object.assign({seamFix:true,updateWhenIdle:false,keepBuffer:4,maxZoom:22,minZoom:-imgGridZOff_(src),maxNativeZoom:src.maxNative||21,attribution:src.credit},cov?{bounds:cov}:{}));
+  } else if(src.type==="export"){
     seamFixInit_(); imgBase=new (imgExportClass_())(src,Object.assign({seamFix:true,updateWhenIdle:false,keepBuffer:4,maxZoom:22,maxNativeZoom:src.maxNative||22,crossOrigin:!!src.cors,attribution:src.credit},cov?{bounds:cov}:{}));
   } else {
     /* A cache whose first level is standard zoom 10 has nothing below it: Esri fills in there. */
@@ -15427,6 +15497,9 @@ function imgDraw_(srcOverride){
        shows there — it counts as "not loading" only while no real photo tile has come at all. */
     let good=0;
     imgBase.on("tileload",e=>{ const t=e&&e.tile; if(t&&t._friEdge) return;
+      /* v568: a pieced-together tile. No piece at all: outside the photo once real tiles have come (Esri shows there), "not loading" before. */
+      if(src.type==="grid"){ if(t&&t._friMiss){ imgEdgeSeen_(); if(good) return; fail("error"); return; }
+        if(t&&t._friPart) imgEdgeSeen_(); good++; if(_imgFails) _imgFails=Math.max(0,_imgFails-1); return; }
       if(src.type==="export" && imgTileBlank_(t)){ if(src.cached){ try{ t.style.visibility="hidden"; }catch(x){} imgEdgeSeen_(); if(good) return; } fail("blank"); return; }
       if(src.cached) imgEdgeClear_(t);      /* a tile on the region's edge: its white margin made see-through too */
       good++; if(_imgFails) _imgFails=Math.max(0,_imgFails-1); });
@@ -15457,6 +15530,13 @@ function imgTileBlank_(img){ try{ if(!img||!img.naturalWidth) return false; cons
     for(let i=0;i<d.length;i+=4){ if(d[i+3]<250) return false; if(d[i]<240||d[i+1]<240||d[i+2]<240) return false; } return true; }catch(e){ return false; } }
 /* v566: the white that a cached regional photo puts round its region (York's), cleared where it touches the tile's edge — so the edge
    of the region shows Esri beyond it, not a white band. Only white joined to the tile's border goes (a white roof inside stays). */
+function imgEdgeClearCanvas_(c){ try{ const W=c.width, H=c.height, g=c.getContext("2d",{willReadFrequently:true});
+    const id=g.getImageData(0,0,W,H), d=id.data, wh=i=>d[i]>=250&&d[i+1]>=250&&d[i+2]>=250&&d[i+3]>0;
+    const st=[]; const push=(x,y)=>{ const i=(y*W+x)*4; if(wh(i)){ d[i+3]=0; st.push(x,y); } };
+    for(let x=0;x<W;x++){ push(x,0); push(x,H-1); } for(let y=1;y<H-1;y++){ push(0,y); push(W-1,y); }
+    if(!st.length) return false;
+    while(st.length){ const y=st.pop(), x=st.pop(); if(x>0) push(x-1,y); if(x<W-1) push(x+1,y); if(y>0) push(x,y-1); if(y<H-1) push(x,y+1); }
+    g.putImageData(id,0,0); return true; }catch(e){ return false; } }
 function imgEdgeClear_(img){ try{ if(!img||!img.naturalWidth||img._friEdge) return; const W=img.naturalWidth, H=img.naturalHeight;
     const c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0);
     const id=g.getImageData(0,0,W,H), d=id.data, wh=i=>d[i]>=250&&d[i+1]>=250&&d[i+2]>=250&&d[i+3]>0;
@@ -15516,7 +15596,11 @@ async function imgCustom_(){
   const ti=j.tileInfo, std=ti && merc(ti.spatialReference) && ti.origin && Math.abs(ti.origin.x+20037508.3428)<1 && Math.abs(ti.origin.y-20037508.3428)<1 && ti.rows===256 && ti.lods && ti.lods.length && /MapServer$/i.test(u);
   if(std){ const off=-Math.round(Math.log2(156543.03392804097/ti.lods[0].resolution))+0, last=ti.lods[ti.lods.length-1].level;
     setUse({url:u+"/tile/{z}/{y}/{x}", zOff:-off===0?0:off, type:undefined, cached:undefined, kind:undefined, cover, maxNative:Math.min(22,last-off), name}); }
-  else setUse({url:u, zOff:0, type:"export", cached:true, kind:/ImageServer$/i.test(u)?"image":undefined, cover, maxNative:22, name});
+  else if(ti && merc(ti.spatialReference) && ti.origin && ti.rows===256 && ti.cols===256 && ti.lods && ti.lods.length && /MapServer$/i.test(u) && Math.abs(Math.log2(156543.03392804097/ti.lods[0].resolution)%1)<1e-6){
+    /* v568: a cache on its own grid (as York's): read its tiles and piece them together — export can't be trusted there */
+    const off=Math.round(Math.log2(156543.03392804097/ti.lods[0].resolution)), last=ti.lods[ti.lods.length-1].level;
+    setUse({url:u, zOff:0, type:"grid", origin:[ti.origin.x,ti.origin.y], res0:ti.lods[0].resolution, cached:undefined, kind:undefined, cover, maxNative:Math.min(22,last+off), name}); }
+  else setUse({url:u, zOff:0, type:"export", cached:!(j.singleFusedMapCache===false), drawLayer:undefined, kind:/ImageServer$/i.test(u)?"image":undefined, cover, maxNative:22, name});
   imgCustomSay_(`Now showing <b>${esc(name)}</b>${cover?" — pan to where it has photos (outside its area the map shows Esri)":""}. It is kept on this device as “${esc(name)}” in ◫ Layers → 🛰 Aerial photo.`);
 }
 function imgTryTile_(url){ return new Promise(res=>{ const im=new Image(); let done=false; const end=ok=>{ if(!done){ done=true; res(ok); } };
@@ -15524,6 +15608,7 @@ function imgTryTile_(url){ return new Promise(res=>{ const im=new Image(); let d
 async function imgProbe_(src){
   const z=Math.min(18,Math.max(14,fmap.getZoom())), c=fmap.getCenter(), t=tileXY_(c.lat,c.lng,z);
   if(src.type==="export"){ await imgResolveExport_(src); return (await imgTryTile_(imgTileUrl_(src,t[0],t[1],z))) ? 0 : null; }
+  if(src.type==="grid") return (await imgTryTile_(imgTileUrl_(src,t[0],t[1],z))) ? 0 : null;      /* v568: its own grid — nothing to work out */
   for(const off of [src.zOff||0,0,-9,-10,-11,-8]){ const lvl=z+off; if(lvl<0||lvl>23) continue;
     if(await imgTryTile_(imgTileUrl_(Object.assign({},src,{zOff:off}),t[0],t[1],z))) return off; }
   return null;
@@ -15823,9 +15908,10 @@ async function mmTiles_(ctx, V, src, notes, onPct){
   /* v395: with no signal the tiles come from the device's saved photo (the service worker's tile cache). A level
      the field download did not save is filled from the next coarser saved level — soft, but a photo. */
   const worker=async()=>{ while(k<jobs.length){ const j=jobs[k++];
-      let im=await load(imgTileUrl_(src,j.x,j.y,zt));
+      const tile=(x,y,z)=>src.type==="grid"?imgGridTile_(src,x,y,z,load):load(imgTileUrl_(src,x,y,z));      /* v568 */
+      let im=await tile(j.x,j.y,zt);
       if(im) put(im,j.x,j.y);
-      else { let got=false; for(let d=1;d<=4&&!got;d++){ const z=zt-d; if(z<1) break; const f=Math.pow(2,d), pim=await load(imgTileUrl_(src,Math.floor(j.x/f),Math.floor(j.y/f),z)); if(!pim) continue;
+      else { let got=false; for(let d=1;d<=4&&!got;d++){ const z=zt-d; if(z<1) break; const f=Math.pow(2,d), pim=await tile(Math.floor(j.x/f),Math.floor(j.y/f),z); if(!pim) continue;
           const sw=256/f, sx=(j.x%f)*sw, sy=(j.y%f)*sw; try{ put(pim,j.x,j.y,sx,sy,sw); got=true; coarse++; }catch(e){} }
         if(!got) miss++; }
       done++; if(onPct && done%12===0) onPct(Math.round(done/jobs.length*100)); } };
@@ -17846,6 +17932,26 @@ function rnScreen_(){ const t=lioCacheTract; if(!t||!lioCache) return null; cons
     if(!roads&&bb&&!isOffline()){ try{ roads=await rnRoads_(t, bb, []); }catch(e){} }
     if(_rnScr.busy!==k) return; _rnScr={t:k, roads:roads||[], busy:"", at:Date.now()}; try{ lioLabels_(); }catch(e){} })();
   return null; }
+/* v568: road names for the area on screen (🌐 Show wherever I look): asked in 0.02° squares, kept on this device like a property's */
+let _rnView={cells:{}, busy:{}, at:{}};
+function rnViewScreen_(){ if(typeof fmap==="undefined"||!fmap) return null; let b; try{ b=fmap.getBounds(); }catch(e){ return null; }
+  const S=0.02, i0=Math.floor(b.getWest()/S), i1=Math.floor(b.getEast()/S), j0=Math.floor(b.getSouth()/S), j1=Math.floor(b.getNorth()/S);
+  if((i1-i0+1)*(j1-j0+1)>9) return null;
+  const by={}; let any=false;
+  for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const k=i+","+j, have=_rnView.cells[k];
+    if(have){ any=true; have.forEach(r=>{ const o=by[r.name]||(by[r.name]={name:r.name,lines:[],src:r.src}); r.lines.forEach(l=>o.lines.push(l)); }); if(have.length||Date.now()-(_rnView.at[k]||0)<600000) continue; }
+    if(_rnView.busy[k]) continue; _rnView.busy[k]=1;
+    rnRoads_("~view "+k, [+(i*S).toFixed(4),+(j*S).toFixed(4),+((i+1)*S).toFixed(4),+((j+1)*S).toFixed(4)], []).then(r=>{ _rnView.cells[k]=r||[]; }).catch(()=>{ _rnView.cells[k]=[]; })
+      .then(()=>{ _rnView.at[k]=Date.now(); delete _rnView.busy[k]; try{ lioLabels_(); }catch(e){} }); }
+  return any?Object.values(by):null; }
+function rnScreenAny_(){ return lioViewOn?rnViewScreen_():rnScreen_(); }
+/* v568 (Chris: "When I click a road the popup does not show road name, just road element"): the name of the road at a tap, from the
+   same names the map labels use (the provincial road lines carry no name). Title case for reading. */
+function rnNameAt_(tp, tol){ let rs=null; try{ rs=rnScreenAny_(); }catch(e){} if(!rs) return null; if(!rs.length) return "";
+  const A_=rnApply_(lioViewOn?"~view":lioCacheTract, rs); let best=null;
+  const segD=(p,a,b)=>{ const dx=b.x-a.x, dy=b.y-a.y, L2=dx*dx+dy*dy; let t=L2?((p.x-a.x)*dx+(p.y-a.y)*dy)/L2:0; t=Math.max(0,Math.min(1,t)); const x=a.x+t*dx-p.x, y=a.y+t*dy-p.y; return Math.sqrt(x*x+y*y); };
+  A_.auto.forEach(r=>r.lines.forEach(l=>{ for(let i=1;i<l.length;i++){ const d=segD(tp,fmap.latLngToContainerPoint(l[i-1]),fmap.latLngToContainerPoint(l[i])); if(d<=tol&&(!best||d<best.d)) best={d,t:r.text}; } }));
+  return best?String(best.t).toLowerCase().replace(/(^|[\s\-'])([a-z])/g,(m,a,c)=>a+c.toUpperCase()):""; }
 /* Lay a name along a road: on the longest visible stretch, at the point in its middle, turned to the
    road's direction there (measured over the length of the text), kept upright; skipped where it would
    sit on another label. */
