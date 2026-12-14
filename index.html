@@ -1278,6 +1278,7 @@ try{ (function(){
         <button type="button" onclick="closeMore();document.getElementById('restoreInput').click()">⬇ Restore from a backup file<span class="msub">Puts back what a backup file holds</span><span class="muse">For: a new or reset device, from a backup file you made.</span></button>
         <button type="button" onclick="closeMore();restoreFromSheet()">☁ Get every plot back from the Sheet<span class="msub">All properties — for a new or wiped device</span><span class="muse">For: a new or wiped device when you have no backup file.</span></button>
         <button type="button" onclick="closeMore();openDeletedPlots()">↩ Bring back deleted plots<span class="msub">Plots deleted by mistake are kept on the Sheet</span><span class="muse">For: undoing a delete.</span></button>
+        <button type="button" onclick="closeMore();archOpen_()">🗄 Past inventories — archive old plots<span class="msub">When new plots replace an old inventory: keep the old plots, out of the current results — for a whole property or chosen compartments. Bring them back at any time.</span><span class="muse">For: re-inventorying a property or a compartment. Compare the two in the Inventory report's Excel file.</span></button>
       </details>
 
       <details class="mgroup" id="mgSpace"><summary>📱 Device space &amp; offline maps</summary>
@@ -1540,7 +1541,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-13 · v575";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-14 · v576";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3221,7 +3222,10 @@ function plotrowsGet_(ids, cb){
   sc.src=SCRIPT_URL+sep+tokQ_()+"action=plotrows&ids="+encodeURIComponent(ids.join(","))+"&callback="+name;
   document.body.appendChild(sc);
 }
+/* v576: the Sheet answers "archived" for a plot moved to the Archived Plots tab: it is settled (the Sheet keeps it there), not re-sent */
+function plotArchived_(p, r){ if(!(r && r.ok && r.archived)) return false; p._sent=true; p._archived=true; delete p._mismatch; delete p._mmN; delete p._mmSig; delete p._batchRetry; return true; }
 function plotJudge_(p, r){
+  if(plotArchived_(p, r)) return true;
   if(!(r && r.ok && r.plot)) return false;
   const mm=plotMismatch_(p, r.plot, r.hasDateText ? String(r.dateText||"") : undefined);
   if(!mm.length){ p._sent=true; p._base=baseOf_(p); delete p._mismatch; delete p._mmN; delete p._mmSig; delete p._batchRetry; return true; }
@@ -3258,6 +3262,7 @@ function plotConfirm1_(list, then){
      150-plot renumbering to be re-sent before it had ever been checked. */
   const pump=()=>{ if(next>=want.length) return; const p=want[next++];
     const judge=r=>{
+      if(plotArchived_(p, r)){ okN++; return; }
       if(!(r && r.ok && r.plot)) return;
       const mm=plotMismatch_(p, r.plot, r.hasDateText ? String(r.dateText||"") : undefined);
       if(!mm.length){ p._sent=true; p._base=baseOf_(p); delete p._mismatch; delete p._mmN; delete p._mmSig; delete p._batchRetry; okN++; }
@@ -6836,7 +6841,7 @@ function restoreFromSheet(quiet, opts){
           showInfoSheet_("Plots removed in the Sheet",
             `<div style="color:#a9c9b0;font-size:13px;line-height:1.55">`+
             `<p style="margin:0 0 8px"><b>${n}</b> plot${n>1?"s":""} on this device ${n>1?"are":"is"} no longer in the Sheet`+
-            `${goneImp.length?` (${goneImp.length} imported)`:""} — ${n>1?"they were":"it was"} deleted there.</p>`+
+            `${goneImp.length?` (${goneImp.length} imported)`:""} — ${n>1?"they were":"it was"} deleted or archived there.</p>`+
             `<p style="margin:0 0 10px">Remove ${n>1?"them":"it"} from this device too? Nothing you have collected and not yet sent is affected.</p></div>`+
             `<button type="button" onclick="restoreDropGone_()" style="display:block;width:100%;text-align:left;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #7a3a3a;background:#2a1212;color:#e8f0e6;font:inherit;font-size:13px">🗑 Remove ${n} from this device</button>`+
             `<button type="button" onclick="closeInfoSheet_()" style="display:block;width:100%;text-align:left;padding:12px;margin:0;border-radius:8px;border:1px solid #33623a;background:#10240f;color:#a9c9b0;font:inherit;font-size:13px">Keep them for now</button>`);
@@ -6962,6 +6967,181 @@ function restoreDeletedPlot(btn){
     else { toast("Restore failed: "+esc((r&&r.error)||err||"error"),true); btn.disabled=false; btn.textContent="↩ Restore"; }
   });
 }
+/* v576 — 🗄 Past inventories (Chris, 2026-12-14: "Sometimes the plots become outdated and new plots are installed … retaining the
+   historic inventory plots as a backup knowledge"; "Sometimes it's just for a compartment"; "Would the historic inventory be
+   available for comparison?"). Archiving moves the chosen plots out of FRIPLOTS into the Sheet's ARCHIVED_PLOTS tab, stamped
+   with the inventory year: every result, report and export then uses the current plots only. They are kept: a faded map layer
+   (◫ Layers → 🗄 Past inventory plots), the "Past Inventory Comparison" worksheet in the Inventory report (its own worksheet, off
+   until ticked), and ↩ Bring back here. Plots already sent are moved; plots still waiting on a phone are not touched. */
+let _arch={t:"",info:null,seq:0};
+var archLayer=null, _archMap={t:"",at:0,plots:[]};
+function archOpen_(t){
+  if(!connected){ toast("Connect to a Sheet first",true); return; }
+  if(isOffline()){ toast("Needs a connection — the plots are moved on the Sheet",true); return; }
+  const ts=propTracts_(); t=t||propActiveTract_()||"";
+  if(!ts.length && !t){ toast("Set up a property first",true); return; }
+  if(t && !ts.some(x=>propK_(x)===propK_(t))) ts.unshift(t);
+  showInfoSheet_("🗄 Past inventories",
+    `<div style="font-size:13px;line-height:1.5;color:#cfe6d4;margin-bottom:8px">When new plots replace an old inventory, <b>archive</b> the old plots. They are kept on the Sheet (the Archived Plots tab), but the results, reports and exports use the current plots only. You can still see them on the map, compare them in Excel, and bring them back.</div>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="archT" onchange="archLoad_(this.value)" style="width:100%;padding:8px;border-radius:8px;margin-bottom:10px">${ts.map(x=>`<option value="${esc(x)}"${propK_(x)===propK_(t)?" selected":""}>${esc(x)}</option>`).join("")}</select>`+
+    `<div id="archBody"><div class="hint">Reading the Sheet…</div></div>`);
+  archLoad_(($("archT")||{}).value||t);
+}
+function archLoad_(t){
+  const seq=++_arch.seq; _arch.t=t; _arch.info=null; const box=$("archBody"); if(box) box.innerHTML=`<div class="hint">Reading ${esc(t)}’s plots on the Sheet…</div>`;
+  jsonp_("action=archived&plots=1&tract="+encodeURIComponent(t), (r,why)=>{ if(seq!==_arch.seq) return;
+    if(!(r&&r.ok)){ if(box) box.innerHTML=`<div class="hint">The Sheet did not answer (${esc((r&&r.error)||why||"error")}). Try again in a moment.</div>`; return; }
+    _arch.info=r; archRender_(); });
+}
+function archYears_(info, stands){ const y={}; Object.keys(info.current||{}).forEach(s=>{ if(stands && !stands.has(s)) return; const m=info.current[s]; Object.keys(m).forEach(k=>{ y[k]=(y[k]||0)+m[k]; }); }); return y; }
+function archRender_(){
+  const box=$("archBody"), I=_arch.info; if(!box||!I) return; const t=_arch.t;
+  const lbl='style="display:flex;align-items:flex-start;gap:8px;padding:5px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"', cb='style="width:20px;height:20px;flex:none;margin-top:1px"';
+  const st=Object.keys(I.current||{}).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const yTxt=m=>Object.keys(m).sort().map(y=>`${esc(y)}: ${m[y]}`).join(" · ");
+  const waiting=saved.concat(auditPlots||[]).filter(p=>p&&!p._sent&&propK_(p.TRACT)===propK_(t)).length;
+  let h=`<div style="font:700 14px system-ui;color:#eafae8;margin:4px 0 6px">1 · Archive old plots</div>`;
+  if(!st.length) h+=`<div class="hint" style="margin-bottom:10px">${esc(t)} has no plots on the Sheet to archive.</div>`;
+  else {
+    h+=`<div class="hint" style="margin-bottom:4px">Tick the compartments whose old plots are being replaced — or all of them.</div>`+
+      `<label ${lbl}><input type="checkbox" id="archAll" ${cb} onchange="archAllTick_(this.checked)"> <b>All compartments</b></label>`+
+      `<div id="archStands" style="max-height:30vh;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid #2a4030;border-radius:8px;padding:2px 8px;margin-bottom:8px">`+
+      st.map((s,i)=>`<label ${lbl}><input type="checkbox" class="archS" data-s="${esc(s)}" ${cb} onchange="archYearsRender_()"> <span>${esc(s)} <small style="color:#8fae95">— ${yTxt(I.current[s])}</small></span></label>`).join("")+`</div>`+
+      `<div id="archMap" style="margin:4px 0 8px"></div>`+
+      `<div id="archYears"></div>`+
+      (waiting?`<div style="background:#2a2410;border:1px solid #7a6a2a;border-radius:8px;padding:8px;margin:6px 0;font-size:12.5px;color:#f0e2b0">${waiting} plot${waiting===1?"":"s"} of ${esc(t)} on this device ${waiting===1?"is":"are"} not sent yet and will not be archived. Send ${waiting===1?"it":"them"} first if ${waiting===1?"it belongs":"they belong"} to the old inventory.</div>`:"")+
+      `<button type="button" id="archGo" class="btn submit" style="width:100%;margin:6px 0 4px" onclick="archGo_()" disabled>🗄 Archive the plots ticked</button>`;
+  }
+  const G=I.groups||[];
+  h+=`<div style="font:700 14px system-ui;color:#eafae8;margin:14px 0 6px">2 · Archived inventories</div>`;
+  if(!G.length) h+=`<div class="hint">None yet for ${esc(t)}.</div>`;
+  else h+=G.map((g,gi)=>{ const ss=Object.keys(g.stands).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    return `<div style="border:1px solid #2a4030;border-radius:10px;padding:8px 10px;margin:0 0 8px">`+
+      `<div style="font-weight:700;color:#eafae8">Inventory ${esc(g.year)} — ${g.n} plot${g.n===1?"":"s"}</div>`+
+      `<div class="hint" style="margin:2px 0 6px">${ss.map(s=>`${esc(s)} (${g.stands[s]})`).join(", ")}${g.at?` · archived ${esc(g.at)}`:""}</div>`+
+      `<button type="button" class="btn ghost" style="width:100%;padding:8px" onclick="archBack_(${gi},null)">↩ Bring back all ${g.n} as current plots</button>`+
+      (ss.length>1?`<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12.5px;color:#a9c9b0">Bring back one compartment only</summary>`+ss.map((s,si)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(s)} <small>(${g.stands[s]})</small></span><button type="button" class="btn ghost" style="flex:none;padding:5px 10px" onclick="archBack_(${gi},${si})">↩ Bring back</button></div>`).join("")+`</details>`:"")+
+    `</div>`; }).join("");
+  h+=`<div class="hint" style="margin-top:10px;line-height:1.5">To <b>compare</b>: 📗 Reports → 📊 Inventory report → Worksheets → tick <b>Past inventory comparison</b>. To <b>see them on the map</b>: ◫ Layers → <b>🗄 Past inventory plots</b>.</div>`;
+  box.innerHTML=h; archYearsRender_();
+}
+function archAllTick_(on){ document.querySelectorAll("#archStands .archS").forEach(x=>{ x.checked=on; }); archYearsRender_(); }
+function archPicked_(){ const out=[]; document.querySelectorAll("#archStands .archS").forEach(x=>{ if(x.checked) out.push(x.getAttribute("data-s")); }); return out; }
+function archYearsRender_(){
+  const box=$("archYears"), I=_arch.info; if(!box||!I) return;
+  const picked=archPicked_(), all=$("archAll"), n=Object.keys(I.current||{}).length; if(all) all.checked=picked.length===n&&n>0;
+  const go=$("archGo");
+  if(!picked.length){ box.innerHTML=""; if(go){ go.disabled=true; go.textContent="🗄 Archive the plots ticked"; } archMapPrev_(); return; }
+  const Y=archYears_(I,new Set(picked)), ys=Object.keys(Y).sort(), dated=ys.filter(y=>/^\d{4}$/.test(y)), latest=dated[dated.length-1];
+  /* the old inventory is every year but the latest — unless there is only one year, which is then the one being retired */
+  const on=y=>ys.length===1||y!==latest;
+  const lbl='style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
+  box.innerHTML=`<div class="hint" style="margin:2px 0">Which years’ plots are the old inventory? (A year with new plots stays current — leave it unticked.)</div>`+
+    `<div>${ys.map(y=>`<label ${lbl}><input type="checkbox" class="archY" data-y="${esc(y)}" style="width:20px;height:20px" ${on(y)?"checked":""} onchange="archCount_()"> ${esc(y)} <small style="color:#8fae95">(${Y[y]})</small></label>`).join("")}</div>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin:8px 0 4px">Archive them as the inventory of (year)</label><input id="archYear" inputmode="numeric" maxlength="4" style="width:110px;padding:8px;border-radius:8px" value="">`;
+  archCount_();
+}
+function archYearsPicked_(){ const out=[]; document.querySelectorAll("#archYears .archY").forEach(x=>{ if(x.checked) out.push(x.getAttribute("data-y")); }); return out; }
+function archCount_(){
+  const I=_arch.info, go=$("archGo"); if(!I||!go) return; const st=archPicked_(), ys=archYearsPicked_(); let n=0;
+  st.forEach(s=>ys.forEach(y=>{ n+=((I.current[s]||{})[y]||0); }));
+  /* the year to stamp: the most common of the years ticked (kept if the user typed one) */
+  const yi=$("archYear"); if(yi && !yi.dataset.typed){ let best="",bn=0; const Y=archYears_(I,new Set(st)); ys.forEach(y=>{ if(/^\d{4}$/.test(y)&&Y[y]>bn){ bn=Y[y]; best=y; } }); yi.value=best; yi.oninput=()=>{ yi.dataset.typed="1"; }; }
+  go.disabled=!n; go.textContent=n?`🗄 Archive ${n} plot${n===1?"":"s"}`:"🗄 Archive the plots ticked";
+  archMapPrev_();
+}
+/* v576 (Chris, 2026-12-14: "Will the user be able to see the map with plots when determining which to archive?"): a small map of the
+   property in the panel — its compartments, every current plot, and the plots that WILL be archived in orange, redrawn with every
+   tick. Already archived plots are faint grey rings. Tap a compartment to tick or untick it. */
+function archMapPrev_(){
+  const box=$("archMap"), I=_arch.info; if(!box||!I) return;
+  const st=new Set(archPicked_()), ys=new Set(archYearsPicked_()), cur=I.cur||[], old=I.plots||[];
+  let comps=[]; try{ comps=(propCompsGeo_(_arch.t)||[]).filter(c=>!c.unassigned); }catch(e){ comps=[]; }
+  const ll=p=>(Array.isArray(p)&&p.length>=2)?(p[0]<0?[+p[1],+p[0]]:[+p[0],+p[1]]):null;      // [lat,lon] whichever way round
+  const pts=[]; cur.forEach(p=>pts.push([p.lat,p.lon])); old.forEach(p=>pts.push([p.lat,p.lon]));
+  comps.forEach(c=>(c.polygons||[]).forEach(pg=>(pg||[]).forEach(r=>(r||[]).forEach(q=>{ const a=ll(q); if(a&&isFinite(a[0])&&isFinite(a[1])) pts.push(a); }))));
+  if(!pts.length){ box.innerHTML=`<div class="hint">No plot locations to show on a map.</div>`; return; }
+  let s0=90,n0=-90,w0=180,e0=-180; pts.forEach(([a,b])=>{ s0=Math.min(s0,a); n0=Math.max(n0,a); w0=Math.min(w0,b); e0=Math.max(e0,b); });
+  const kx=Math.cos((s0+n0)/2*Math.PI/180), W=340, Hh=230, pad=14, sx=(e0-w0)*kx||1e-4, sy=(n0-s0)||1e-4, k=Math.min((W-2*pad)/sx,(Hh-2*pad)/sy);
+  const X=b=>pad+((b-w0)*kx)*k+((W-2*pad)-sx*k)/2, Y=a=>pad+(n0-a)*k+((Hh-2*pad)-sy*k)/2;
+  const ring=r=>(r||[]).map(q=>{ const a=ll(q); return a?X(a[1]).toFixed(1)+","+Y(a[0]).toFixed(1):""; }).filter(Boolean).join(" ");
+  const has=new Set(Object.keys(I.current||{}));
+  let svg=comps.map(c=>{ const on=st.has(c.name), tap=has.has(c.name)?` onclick="archTapComp_('${esc(c.name).replace(/'/g,"\\'")}')" style="cursor:pointer"`:"";
+    return `<g${tap}>`+(c.polygons||[]).map(pg=>(pg||[]).map(r=>`<polygon points="${ring(r)}" fill="${on?"rgba(240,150,40,.18)":"rgba(120,180,130,.08)"}" stroke="${on?"#f0a040":"#5f8f68"}" stroke-width="${on?1.8:1}"/>`).join("")).join("")+`</g>`; }).join("");
+  /* compartment names at the middle of their plots or shapes */
+  comps.forEach(c=>{ const q=[]; (c.polygons||[]).forEach(pg=>((pg||[])[0]||[]).forEach(x=>{ const a=ll(x); if(a) q.push(a); })); if(!q.length) return;
+    const a=q.reduce((s,x)=>s+x[0],0)/q.length, b=q.reduce((s,x)=>s+x[1],0)/q.length;
+    svg+=`<text x="${X(b).toFixed(1)}" y="${Y(a).toFixed(1)}" font-size="10" fill="#cfe6d4" text-anchor="middle" style="pointer-events:none;paint-order:stroke" stroke="#0f1e0d" stroke-width="3">${esc(c.name)}</text>`; });
+  svg+=old.map(p=>`<circle cx="${X(p.lon).toFixed(1)}" cy="${Y(p.lat).toFixed(1)}" r="3.2" fill="none" stroke="#9aa39c" stroke-width="1" stroke-dasharray="2,2"/>`).join("");
+  let nGo=0; svg+=cur.map(p=>{ const go=st.has(p.stand)&&ys.has(p.year); if(go) nGo++;
+    return `<circle cx="${X(p.lon).toFixed(1)}" cy="${Y(p.lat).toFixed(1)}" r="${go?4.6:3.6}" fill="${go?"#f0962a":"#4fc36a"}" stroke="#0f1e0d" stroke-width="1"/>`; }).join("");
+  const key=(c,t,o)=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="${o?"none":c}" stroke="${o?c:"#0f1e0d"}" ${o?'stroke-dasharray="2,2"':""}/></svg>${t}</span>`;
+  box.innerHTML=`<svg id="archSvg" viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;background:#0b170a;border:1px solid #2a4030;border-radius:8px;display:block">${svg}</svg>`+
+    `<div style="font-size:12px;color:#a9c9b0;margin-top:4px">${key("#f0962a","To be archived ("+nGo+")")}${key("#4fc36a","Stays current")}${old.length?key("#9aa39c","Already archived",true):""}</div>`+
+    (comps.length?`<div class="hint" style="font-size:11.5px">Tap a compartment on the map to tick or untick it.</div>`:"");
+}
+function archTapComp_(name){ const x=[...document.querySelectorAll("#archStands .archS")].find(c=>c.getAttribute("data-s")===name); if(!x) return; x.checked=!x.checked; archYearsRender_(); }
+function archGo_(){
+  const I=_arch.info, t=_arch.t; if(!I||!t) return;
+  const st=archPicked_(), ys=archYearsPicked_(), yr=String(($("archYear")||{}).value||"").trim(), all=st.length===Object.keys(I.current||{}).length;
+  let n=0; st.forEach(s=>ys.forEach(y=>{ n+=((I.current[s]||{})[y]||0); }));
+  if(!n) return;
+  if(yr && !/^\d{4}$/.test(yr)){ toast("Type the inventory year as four digits, like 2016",true); return; }
+  const where=all?"every compartment of "+t:(st.length===1?"compartment "+st[0]:st.length+" compartments ("+st.slice(0,6).join(", ")+(st.length>6?" …":"")+")");
+  if(!confirm(`Archive ${n} plot${n===1?"":"s"} from ${where}${yr?" as the "+yr+" inventory":""}?\n\nThey move to the Sheet's Archived Plots tab and are no longer counted in the results, reports or exports. Nothing is deleted — you can bring them back here at any time.`)) return;
+  const go=$("archGo"); if(go){ go.disabled=true; go.textContent="Archiving…"; }
+  const q="action=archive&tract="+encodeURIComponent(t)+(all?"":"&stands="+encodeURIComponent(JSON.stringify(st)))+"&years="+encodeURIComponent(ys.join("~~"))+(yr?"&year="+encodeURIComponent(yr):"")+"&by="+encodeURIComponent(cruiser||"");
+  jsonp_(q, (r,why)=>{
+    if(!(r&&r.ok)){ toast("The plots were not archived: "+((r&&r.error)||why||"no answer")+". Nothing changed.",true); if(go){ go.disabled=false; archCount_(); } return; }
+    const k=archDropLocal_(r.ids||[]);
+    toast(r.archived?`🗄 ${r.archived} plot${r.archived===1?"":"s"} archived as the ${r.year} inventory`+(k?` · ${k} taken off this device`:""):"Nothing to archive — those plots have already moved");
+    _archMap.at=0; try{ archMapLoad_(true); }catch(e){}
+    archLoad_(t); });
+}
+function archBack_(gi, si){
+  const I=_arch.info, t=_arch.t, g=I&&(I.groups||[])[gi]; if(!g) return;
+  const ss=Object.keys(g.stands).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})), one=si!=null?ss[si]:null, n=one?g.stands[one]:g.n;
+  if(!confirm(`Bring back ${n} plot${n===1?"":"s"} of the ${g.year} inventory${one?" in "+one:""} as current plots?\n\nThey will be counted in the results and reports again${(I.current&&Object.keys(I.current).length)?", together with any newer plots in the same compartments":""}.`)) return;
+  toast("Bringing the plots back…");
+  jsonp_("action=archrestore&tract="+encodeURIComponent(t)+"&year="+encodeURIComponent(g.year)+(one?"&stands="+encodeURIComponent(JSON.stringify([one])):""), (r,why)=>{
+    if(!(r&&r.ok)){ toast("Not brought back: "+((r&&r.error)||why||"no answer"),true); return; }
+    toast(`↩ ${r.restored||0} plot${r.restored===1?"":"s"} back among the current plots`+(r.dup?` · ${r.dup} already there`:"")+(r.capLeft?` · ${r.capLeft} over the account's plot limit, still archived`:""));
+    try{ restoreFromSheet(true,{tract:t}); }catch(e){}
+    _archMap.at=0; try{ archMapLoad_(true); }catch(e){}
+    archLoad_(t); });
+}
+/* The archived plots leave this device's list too (they were sent, so the Sheet has them). A plot open for editing is remembered by
+   its position, so nothing is taken off while one is open: the next fetch from the Sheet does it then. */
+function archDropLocal_(ids){
+  const S=new Set((ids||[]).map(x=>String(x).trim()).filter(Boolean)); if(!S.size) return 0;
+  if(editingNow_()) return 0;
+  const gone=p=>p && p._sent && S.has(String(p._id||"").trim());
+  const before=saved.length+(auditPlots||[]).length;
+  saved=saved.filter(p=>!gone(p)); auditPlots=(auditPlots||[]).filter(p=>!gone(p));
+  const n=before-(saved.length+auditPlots.length);
+  if(n){ try{ _plotCardIdx=null; }catch(e){} persist(); persistAudit(); renderSaved(); netDot(); if(fmap) renderMapPins(); try{ updateLayerStatus(); renderLayerVis_(); }catch(e){} }
+  return n;
+}
+/* ◫ Layers → 🗄 Past inventory plots: the property's archived plots, faded grey rings, off until switched on */
+function archMapLoad_(force){
+  if(layerVis.archived!==true || typeof fmap==="undefined" || !fmap) return;
+  const t=String(propActiveTract_()||"").trim(); if(!t){ archMapDraw_([]); return; }
+  if(!force && propK_(_archMap.t)===propK_(t) && Date.now()-_archMap.at<10*60000){ archMapDraw_(_archMap.plots); return; }
+  let cached=null; try{ cached=JSON.parse((STORE&&STORE.getItem("fi_archmap_"+propK_(t)))||"null"); }catch(e){}
+  if(cached&&Array.isArray(cached)) archMapDraw_(cached);
+  if(!connected||isOffline()) return;
+  jsonp_("action=archived&plots=1&tract="+encodeURIComponent(t), r=>{ if(!(r&&r.ok)) return;
+    _archMap={t:t,at:Date.now(),plots:r.plots||[]}; try{ STORE&&STORE.setItem("fi_archmap_"+propK_(t),JSON.stringify(_archMap.plots)); }catch(e){}
+    if(propK_(propActiveTract_())===propK_(t)) archMapDraw_(_archMap.plots); try{ renderLayerVis_(); }catch(e){} });
+}
+function archMapDraw_(list){
+  _archMap.plots=list||[]; if(typeof L==="undefined"||!archLayer) return;
+  archLayer.clearLayers();
+  (list||[]).forEach(p=>{ if(!isFinite(p.lat)||!isFinite(p.lon)) return;
+    L.circleMarker([p.lat,p.lon],{radius:7,color:"#b9c2ba",weight:1.5,opacity:.75,dashArray:"3,3",fillColor:"#d8ddd9",fillOpacity:.18})
+      .bindPopup(`<b>Past inventory ${esc(p.year)}</b><br>${esc(p.stand)} · plot ${esc(p.plot||"—")}<br><small>Archived — not in the current results</small>`).addTo(archLayer); });
+}
+function archMapCount_(){ return propK_(_archMap.t)===propK_(propActiveTract_()||"")?(_archMap.plots||[]).length:0; }
 function openReportModal(){
   if(!connected){ toast("Connect to a Sheet first",true); return; }
   if(isOffline()){ toast("Need internet to build the report",true); return; }
@@ -7037,7 +7217,7 @@ const REP_TABS_=[["Property Description","Property description (written summary)
   ["Quality Breakdown","Quality Breakdown"],["DBH Range","DBH Range (what comes out, what stays)"],["Regeneration","Regeneration"],["Ground Vegetation","Ground Vegetation"],
   ["Site Conditions","Site Conditions"],["Wildlife Habitat","Wildlife Habitat"],["Species by Tract","Species by property"],["Species List","Species List"],
   ["Plantation Survival","Plantation Survival (when a survival report is added)"],["Plot Data","Plot Data (every field recorded at each plot)"],
-  ["Data Dictionary","Data Dictionary (what each column means; its shapefile field names)"],["Sampling Error","Sampling error — for foresters: ± on basal area, volume and species shares, and how it is worked out (off unless ticked)"],["Plonski & Stocking","Plonski tables and the stocking method"],["Petawawa Volume","Petawawa volume equations (how each tree's volume is worked out)"]];
+  ["Data Dictionary","Data Dictionary (what each column means; its shapefile field names)"],["Sampling Error","Sampling error — for foresters: ± on basal area, volume and species shares, and how it is worked out (off unless ticked)"],["Past Inventory Comparison","Past inventory comparison — each compartment's archived (past) inventory beside the current one, with the change (off unless ticked; see Menu → 💾 → 🗄 Past inventories)"],["Plonski & Stocking","Plonski tables and the stocking method"],["Petawawa Volume","Petawawa volume equations (how each tree's volume is worked out)"]];
 /* v541 (Chris: "an additional drop down for user to select the fields shown in the compartment summary" and "a checkbox …
    so the app also produces the compartment summary as a table in word file in Calibri 10pt"). Keys are the Sheet's headings. */
 const REP_CS_=[["Forest Type","Forest type (York Region)"],["Forest Type MI","Forest type (Mississauga)"],["ELC","ELC vegetation type"],["Plots","Number of plots"],["Area ha","Area (ha)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
@@ -7095,7 +7275,7 @@ function repPsParam_(){ const on=[], g=repPsGet_(); let ms=false; REP_PS_.forEac
   return (on.length===REP_PS_.length-REP_CS_OFF0_.length?"":"&psCols="+encodeURIComponent(JSON.stringify(on.length?on:["Plot"])))+(ms?"&msftp=1":""); }
 function repTabsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repTabs"))||"{}")||{}; }catch(e){ o={}; } return o; }      // {name:false} = left out
 /* v545: the Sampling Error worksheet is for the foresters — left out unless ticked ({"Sampling Error":true}) */
-const REP_TABS_OPTIN_=new Set(["Sampling Error"]);
+const REP_TABS_OPTIN_=new Set(["Sampling Error","Past Inventory Comparison"]);      // v576: the comparison too
 function repTabOn_(off,name){ return REP_TABS_OPTIN_.has(name)?off[name]===true:off[name]!==false; }
 function repTabsHtml_(){ const off=repTabsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
   const n=REP_TABS_.filter(t=>repTabOn_(off,t[0])).length;
@@ -8279,7 +8459,9 @@ function initMap(){
       d.innerHTML=`<a href="#" role="button" id="mqMe" title="Centre on my position" onclick="event.preventDefault();zoomToMe_()">◎</a><a href="#" role="button" id="mqFit" title="Zoom to fit everything" onclick="event.preventDefault();fitAllLayers_()">⤢</a>`;
       L.DomEvent.disableClickPropagation(d); return d; } }); new Q().addTo(fmap); }catch(e){}      // v470: above the zoom buttons
   fpins=L.layerGroup().addTo(fmap); fauditpins=L.layerGroup().addTo(fmap); fboundLayer=L.layerGroup().addTo(fmap); flabelLayer=L.layerGroup().addTo(fmap); refLayer=L.layerGroup().addTo(fmap); freflabelLayer=L.layerGroup().addTo(fmap); crewLayer=L.layerGroup().addTo(fmap); liveLayer=L.layerGroup().addTo(fmap); crewRouteLayer=L.layerGroup().addTo(fmap); photoLayer=L.layerGroup().addTo(fmap);
+  archLayer=L.layerGroup();      // v576: 🗄 past inventory plots — on the map only while switched on
   applyLayerVis_();
+  try{ archMapLoad_(); }catch(e){}
   fmap.on("moveend zoomend",rememberMapView_);
   fmap.on("popupopen",()=>{ try{ document.body.classList.add("pop-open"); }catch(e){} }); fmap.on("popupclose",()=>{ try{ document.body.classList.remove("pop-open"); }catch(e){} });      // v558: the Live crew box steps aside
   fmap.on("zoomend",()=>{ try{ mapZoomDetail_(); }catch(e){} try{ crewZoom_(); }catch(e){} });      // v399; v549 the Sheet's plots
@@ -8667,9 +8849,9 @@ function renderLayerList(){
    `sheet` is the crew layer: every plot in the Sheet. It had no switch at all before v350 — the
    map chip said "always on" and toggleCrewPlots() only refreshed — so on a property with 400-odd
    submitted plots there was no way to see the boundaries underneath them. */
-var layerVis={ mine:true, imported:true, sheet:true, bound:true, ref:true, photo:true, track:true, sample:true };      // v469: sample = ⊞ sample points (own switch)
+var layerVis={ mine:true, imported:true, sheet:true, bound:true, ref:true, photo:true, track:true, sample:true, archived:false };      // v576: archived = 🗄 past inventory plots, off until switched on      // v469: sample = ⊞ sample points (own switch)
 try{ if(typeof STORE!=="undefined"&&STORE) Object.assign(layerVis, JSON.parse(STORE.getItem("fi_layervis"))||{}); }catch(e){}
-function layerGroupFor_(k){ return {mine:fpins, imported:fauditpins, sheet:crewLayer, bound:fboundLayer, ref:refLayer, photo:photoLayer}[k]; }
+function layerGroupFor_(k){ return {mine:fpins, imported:fauditpins, sheet:crewLayer, bound:fboundLayer, ref:refLayer, photo:photoLayer, archived:archLayer}[k]; }
 /* The three plot layers, for the master "All plots" switch. */
 const PLOT_LAYER_KEYS_=["mine","imported","sheet"];
 function plotsAllOn_(){ return PLOT_LAYER_KEYS_.every(k=>layerVis[k]!==false); }
@@ -8689,7 +8871,7 @@ function applyLayerVis_(){
      on a cold start is honoured too — otherwise the layer came back hidden but everything keyed on
      crewShown (the label chooser, tap-to-identify) still behaved as though it were visible. */
   crewShown = layerVis.sheet!==false;
-  [["mine",fpins,flabelLayer],["imported",fauditpins,null],["sheet",crewLayer,null],["bound",fboundLayer,flabelLayer],["ref",refLayer,freflabelLayer],["photo",photoLayer,null]].forEach(([k,lyr,lbl])=>{
+  [["mine",fpins,flabelLayer],["imported",fauditpins,null],["sheet",crewLayer,null],["bound",fboundLayer,flabelLayer],["ref",refLayer,freflabelLayer],["photo",photoLayer,null],["archived",archLayer,null]].forEach(([k,lyr,lbl])=>{
     if(!fmap||!lyr) return;
     if(layerVis[k]===false){ if(fmap.hasLayer(lyr)) fmap.removeLayer(lyr); if(k==="bound"&&lbl&&fmap.hasLayer(lbl)) fmap.removeLayer(lbl); if(k==="ref"&&lbl&&fmap.hasLayer(lbl)) fmap.removeLayer(lbl); }
     else { if(!fmap.hasLayer(lyr)) fmap.addLayer(lyr); if(k==="bound"&&lbl&&!fmap.hasLayer(lbl)) fmap.addLayer(lbl); if(k==="ref"&&lbl&&!fmap.hasLayer(lbl)) fmap.addLayer(lbl); }
@@ -8704,6 +8886,7 @@ function toggleLayerVis(k){ layerVis[k]=!(layerVis[k]!==false); try{ STORE&&STOR
   if(k==="track"){ trackShown=layerVis.track; setTrackBtn(); }
   if(k==="sample"){ try{ spRender_(); }catch(e){} }
   if(k==="nursery"){ try{ nurRender_(); }catch(e){} }      /* v498 */
+  if(k==="archived"){ try{ archMapLoad_(); }catch(e){} if(layerVis.archived) toast("🗄 Past inventory plots shown as faded rings — they are not in the current results"); }      /* v576 */
   if(k==="sheet"){ crewShown=layerVis.sheet!==false; setCrewBtn();
     const row=$("plotLabelRow"); if(row) row.style.display = crewShown ? "block" : "none"; }
   applyLayerVis_(); renderLayerVis_(); updateLayerStatus(); }
@@ -8731,6 +8914,7 @@ function zoomToLayer(k){
   else if(k==="ref") (refLabels||[]).forEach(r=>{ if(isFinite(r.lat)&&isFinite(r.lng)) b.push([r.lat,r.lng]); });
   else if(k==="sample"){ try{ spGrids_().forEach(G=>G.pts.forEach(p=>b.push([p[0],p[1]]))); }catch(e){} }
   else if(k==="nursery"){ try{ b=nurBounds_(); }catch(e){} }      /* v498 */
+  else if(k==="archived") (_archMap.plots||[]).forEach(p=>{ if(isFinite(p.lat)&&isFinite(p.lon)) b.push([p.lat,p.lon]); });      /* v576 */
   else if(k==="track") b=(trackLog||[]).slice();
   else if(k==="pdf"&&pdfBounds){ try{ fmap.fitBounds(pdfBounds,{padding:[30,30]}); closeLayersMenu(); return; }catch(e){} }
   if(!b.length){ toast("Nothing to zoom to in that layer",true); return; }
@@ -8758,9 +8942,10 @@ function renderLayerVis_(){
              ["ref","📍 Reference layers", refN, true],
              ["sample","⊞ Sample points", spN, true],
              ["nursery","🌱 Nursery plots", (typeof nurCount_==="function"?nurCount_():0), false],      /* v498 */
+             ["archived","🗄 Past inventory plots", archMapCount_(), false],      /* v576: listed whenever a property is chosen — its archive is fetched when switched on */
              ["track","〰 Track log", trkN, false],
              ["pdf","🗺 PDF map", hasPdf?1:0, false]]
-    .filter(r=>r[0]==="mine"||r[0]==="track"||r[2]>0);
+    .filter(r=>r[0]==="mine"||r[0]==="track"||r[2]>0||(r[0]==="archived"&&!!propActiveTract_()));
   /* One switch for every plot layer at once — the thing people actually reach for when they want
      to see what is under the dots. Only worth showing when there are plots to hide. */
   const plotTotal_=saved.length+impN+shtN;
@@ -13731,7 +13916,7 @@ function propActiveTract_(){
   if(!t){ const el=$("TRACT"); t=(el&&el.value&&el.value!==ADD_TRACT)?el.value:""; }
   return t||manualTract||"";
 }
-function propSetActive_(t){ try{ STORE&&STORE.setItem("fi_proptract",String(t||"")); }catch(e){} try{ setTimeout(()=>autoRestore_(),1500); }catch(e){} }      /* v484: a new property's plots come in by themselves */
+function propSetActive_(t){ try{ STORE&&STORE.setItem("fi_proptract",String(t||"")); }catch(e){} try{ setTimeout(()=>autoRestore_(),1500); }catch(e){} try{ if(layerVis.archived===true) setTimeout(()=>archMapLoad_(),1600); }catch(e){} }      /* v576: the past inventory layer follows the property */      /* v484: a new property's plots come in by themselves */
 /* v386 — a compartment's areas.
    · Hectares: the layer's hectares field where filled, else calculated from the shape.
    · Acres: the layer's acres field where filled, else the hectares in acres.
