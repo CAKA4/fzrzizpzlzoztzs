@@ -1541,7 +1541,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-14 · v576";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-14 · v577";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7218,17 +7218,28 @@ const REP_TABS_=[["Property Description","Property description (written summary)
   ["Site Conditions","Site Conditions"],["Wildlife Habitat","Wildlife Habitat"],["Species by Tract","Species by property"],["Species List","Species List"],
   ["Plantation Survival","Plantation Survival (when a survival report is added)"],["Plot Data","Plot Data (every field recorded at each plot)"],
   ["Data Dictionary","Data Dictionary (what each column means; its shapefile field names)"],["Sampling Error","Sampling error — for foresters: ± on basal area, volume and species shares, and how it is worked out (off unless ticked)"],["Past Inventory Comparison","Past inventory comparison — each compartment's archived (past) inventory beside the current one, with the change (off unless ticked; see Menu → 💾 → 🗄 Past inventories)"],["Plonski & Stocking","Plonski tables and the stocking method"],["Petawawa Volume","Petawawa volume equations (how each tree's volume is worked out)"]];
+/* v577 (Chris, 2026-12-14: "i like how the fields are categorized in the geodatabase fields to select … use the same categories for the
+   excel compartment and plot summaries pick list of fields"): the Compartment Summary and Plot Summary columns are listed under the
+   geodatabase list's headings (GX_CF_), in its order; Location is the Plot Summary's own. Display only — the worksheets keep their order. */
+const REP_GRPS_=["Location","Stand","Composition","Age","Structure","Size classes","Regeneration","Ground & shrubs","Volume & stocking","Wildlife","Notes"];
+function repGrpOf_(k){ if(k==="Lat"||k==="Long") return "Location"; if(/^(Forest Type|ELC|Plots|Area ha)/.test(k)) return "Stand"; if(/Comp \(>9cm\)|^Sap Comp$/.test(k)) return "Composition";
+  if(/^(Age|Year Est)/.test(k)) return "Age"; if(/^(BA|Stems) (Sapling|Pole|Small|Medium|Large|XLarge) /.test(k)) return "Size classes";
+  if(/^(BA m²\/ha|QMD cm|Stems\/ha|Ht m|Canopy Closure %|% AGS|Total Stems)$/.test(k)) return "Structure"; if(/^(Adv|Early|Desirable|Regen)/.test(k)) return "Regeneration";
+  if(/^(% Moss|% Herbs|% Grasses|Ground Species|Shrub)/.test(k)) return "Ground & shrubs"; if(/^(Vol|Cords|Plonski|Stocking|Yield|Total m³|Total Cords)/.test(k)) return "Volume & stocking";
+  if(/^(Cavity|CWD|Snags)/.test(k)) return "Wildlife"; return "Notes"; }
+function repGrpHtml_(list, row){ return REP_GRPS_.map(g=>{ const its=list.map((c,i)=>[c,i]).filter(([c])=>repGrpOf_(c[0])===g); if(!its.length) return "";
+  return `<div class="repGrp" style="font-size:12px;color:#a9c9b0;margin:8px 0 2px">${esc(g)}</div>`+its.map(([c,i])=>row(c,i)).join(""); }).join(""); }
 /* v541 (Chris: "an additional drop down for user to select the fields shown in the compartment summary" and "a checkbox …
    so the app also produces the compartment summary as a table in word file in Calibri 10pt"). Keys are the Sheet's headings. */
 const REP_CS_=[["Forest Type","Forest type (York Region)"],["Forest Type MI","Forest type (Mississauga)"],["ELC","ELC vegetation type"],["Plots","Number of plots"],["Area ha","Area (ha)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
-  ["BA m²/ha","Basal area (m²/ha)"],["QMD cm","Average diameter (cm)"],["Stems/ha","Stems per hectare"],["Age","Age (years)"],["Age Source","Age source"],["Age Class","Age class"],["Ht m","Average height (m)"],
+  ["BA m²/ha","Basal area (m²/ha)"],["QMD cm","Average diameter (cm)"],["Stems/ha","Stems per hectare"],["Age","Age (years)"],["Age Source","Age source"],["Age Class","Age class"],["Year Est","Year established"],["Ht m","Average height (m)"],
   ["Canopy Closure %","Canopy closure (%)"],["% AGS","Acceptable growing stock (%)"],
   ["BA Sapling 6-8 cm","Basal area, saplings 6–8 cm"],["BA Pole 10-24 cm","Basal area, poles 10–24 cm"],["BA Small 26-36 cm","Basal area, small 26–36 cm"],["BA Medium 38-48 cm","Basal area, medium 38–48 cm"],["BA Large 50-60 cm","Basal area, large 50–60 cm"],["BA XLarge 61+ cm","Basal area, extra-large 61+ cm"],
   ["Stems Sapling 6-8 cm","Stems/ha, saplings 6–8 cm"],["Stems Pole 10-24 cm","Stems/ha, poles 10–24 cm"],["Stems Small 26-36 cm","Stems/ha, small 26–36 cm"],["Stems Medium 38-48 cm","Stems/ha, medium 38–48 cm"],["Stems Large 50-60 cm","Stems/ha, large 50–60 cm"],["Stems XLarge 61+ cm","Stems/ha, extra-large 61+ cm"],
   ["Adv Comp","Advance regeneration composition"],["Adv sph","Advance regeneration (stems/ha)"],["Early Comp","Early regeneration composition"],["Early sph","Early regeneration (stems/ha)"],["Desirable Regen sph","Desirable regeneration, incl. saplings (stems/ha)"],["Regen Class","Regeneration stocking class"],
   ["% Moss","Moss cover (%)"],["% Herbs","Herb cover (%)"],["% Grasses/Sedges","Grass and sedge cover (%)"],["Ground Species Observed","Ground vegetation species"],["Shrub Comp","Shrub composition"],["Shrub sph","Shrubs (stems/ha)"],
-  ["Vol m³/ha","Total volume (m³/ha)"],["Cords/ha","Volume (cords/ha)"],["Plonski Vol","Plonski normal-yield volume"],["Stocking Ratio","Stocking (BA ÷ Plonski)"],["Vol Ratio","Volume ratio"],["Yield Gap","Yield gap"],
-  ["Cavity/ha","Cavity trees/ha"],["CWD/ha","Coarse woody debris/ha"],["Snags/ha","Snags/ha"],["Total Stems","Total stems"],["Total m³","Total volume (m³)"],["Total Cords","Total volume (cords)"],["Crew Notes","Crew notes summary"]];
+  ["Vol m³/ha","Total volume, Petawawa equations (m³/ha)"],["Cords/ha","Total volume, Petawawa equations (cords/ha)"],["Plonski Vol","Normal-yield volume, Plonski tables (m³/ha)"],["Stocking Ratio","Stocking, basal area ÷ Plonski tables"],["Vol Ratio","Volume ratio, Petawawa ÷ Plonski"],["Yield Gap","Yield gap, Plonski − Petawawa (m³/ha)"],
+  ["Cavity/ha","Cavity trees/ha"],["CWD/ha","Coarse woody debris/ha"],["Snags/ha","Snags/ha"],["Total Stems","Total stems, whole compartment"],["Total m³","Total volume, Petawawa equations, whole compartment (m³)"],["Total Cords","Total volume, Petawawa equations, whole compartment (cords)"],["Crew Notes","Crew notes summary"]];
 const REP_CS_KEY_=["Forest Type","Plots","Area ha","Comp (>9cm)","BA m²/ha","QMD cm","Stems/ha","Age","Age Source","Ht m","% AGS","Adv Comp","Early Comp","Regen Class","Shrub Comp","Vol m³/ha","Stocking Ratio","Crew Notes"];
 /* v573 (Chris: "Include both as options in the list to choose"): the Mississauga forest type is off until ticked, so it is kept as true or false */
 const REP_CS_OFF0_=["Forest Type MI"];
@@ -7239,7 +7250,7 @@ function repCsHtml_(){ const off=repCsGet_(), lbl='style="display:flex;align-ite
   return `<details id="repCsBox" style="margin:10px 0 4px;border:1px solid #33623a;border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:14px;font-weight:600;color:#eafae8">Compartment Summary columns <span id="repCsN" style="color:#8fae95;font-weight:400;font-size:12px">· ${n} of ${REP_CS_.length}</span></summary>`+
     `<div class="hint" style="margin:4px 0">Stand ID is always shown. Kept on this device.</div>`+
     `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repCsAll_(1)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repCsAll_(2)">Key figures</button></div>`+
-    REP_CS_.map((c,i)=>`<label ${lbl}><input type="checkbox" id="repC_${i}" data-c="${esc(c[0])}" ${repCsOn_(off,c[0])?"checked":""} onchange="repCsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`).join("")+`</details>`+
+    repGrpHtml_(REP_CS_,(c,i)=>`<label ${lbl}><input type="checkbox" id="repC_${i}" data-c="${esc(c[0])}" ${repCsOn_(off,c[0])?"checked":""} onchange="repCsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`)+`</details>`+
     `<label ${lbl} style="display:flex;align-items:center;gap:8px;padding:8px 0 2px;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" id="repWord" ${word?"checked":""} onchange="repCsSave_()" style="width:20px;height:20px;flex:none"> Also send the Compartment Summary as a Word table (Calibri 10 pt)</label>`; }
 function repCsSave_(){ const o={}; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(!x) return; if(REP_CS_OFF0_.indexOf(c[0])>=0) o[c[0]]=x.checked; else if(!x.checked) o[c[0]]=false; }); try{ if(STORE){ STORE.setItem("fi_repCs",JSON.stringify(o)); const w=$("repWord"); if(w) STORE.setItem("fi_repWord",w.checked?"1":"0"); } }catch(e){}
   const n=$("repCsN"); if(n) n.textContent=`· ${REP_CS_.length-Object.keys(o).length} of ${REP_CS_.length}`; }
@@ -7250,14 +7261,14 @@ function repCsParam_(){ const on=[], g=repCsGet_(); let ms=false; REP_CS_.forEac
 /* v545 (Chris, 2026-12-09: "in the plot summary worksheet, the app should include plot comments and also have an ability to select
    the fields included in this summary"). Keys are the Sheet's Plot Summary headings; Stand, Stand ID and Plot always stay. */
 const REP_PS_=[["Lat","Latitude"],["Long","Longitude"],["Forest Type","Forest type (York Region)"],["Forest Type MI","Forest type (Mississauga)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
-  ["BA m²/ha","Basal area (m²/ha)"],["QMD cm","Average diameter (cm)"],["Stems/ha","Stems per hectare"],["Age","Age (years)"],["Ht m","Average height (m)"],
+  ["BA m²/ha","Basal area (m²/ha)"],["QMD cm","Average diameter (cm)"],["Stems/ha","Stems per hectare"],["Age","Age (years)"],["Year Est","Year established"],["Ht m","Average height (m)"],
   ["Canopy Closure %","Canopy closure (%)"],["% AGS","Acceptable growing stock (%)"],
   ["BA Sapling 6-8 cm","Basal area, saplings 6–8 cm"],["BA Pole 10-24 cm","Basal area, poles 10–24 cm"],["BA Small 26-36 cm","Basal area, small 26–36 cm"],["BA Medium 38-48 cm","Basal area, medium 38–48 cm"],["BA Large 50-60 cm","Basal area, large 50–60 cm"],["BA XLarge 61+ cm","Basal area, extra-large 61+ cm"],
   ["Stems Sapling 6-8 cm","Stems/ha, saplings 6–8 cm"],["Stems Pole 10-24 cm","Stems/ha, poles 10–24 cm"],["Stems Small 26-36 cm","Stems/ha, small 26–36 cm"],["Stems Medium 38-48 cm","Stems/ha, medium 38–48 cm"],["Stems Large 50-60 cm","Stems/ha, large 50–60 cm"],["Stems XLarge 61+ cm","Stems/ha, extra-large 61+ cm"],
   ["Adv Comp","Advance regeneration composition"],["Adv sph","Advance regeneration (stems/ha)"],["Early Comp","Early regeneration composition"],["Early sph","Early regeneration (stems/ha)"],["Regen Class","Regeneration stocking class"],
   ["% Moss","Moss cover (%)"],["% Herbs","Herb cover (%)"],["% Grasses/Sedges","Grass and sedge cover (%)"],["Ground Species Observed","Ground vegetation species"],["Shrub Comp","Shrub composition"],["Shrub sph","Shrubs (stems/ha)"],
-  ["Vol m³/ha","Total volume (m³/ha)"],["Cords/ha","Volume (cords/ha)"],["Plonski Vol","Plonski normal-yield volume"],["Stocking Ratio","Stocking (BA ÷ Plonski)"],["Vol Ratio","Volume ratio"],["Yield Gap","Yield gap"],
-  ["Cavity/ha","Cavity trees/ha"],["CWD/ha","Coarse woody debris/ha"],["Snags/ha","Snags/ha"],["Area ha","Compartment area (ha)"],["Total Stems","Compartment total stems"],["Total m³","Compartment total volume (m³)"],["Total Cords","Compartment total volume (cords)"],
+  ["Vol m³/ha","Total volume, Petawawa equations (m³/ha)"],["Cords/ha","Total volume, Petawawa equations (cords/ha)"],["Plonski Vol","Normal-yield volume, Plonski tables (m³/ha)"],["Stocking Ratio","Stocking, basal area ÷ Plonski tables"],["Vol Ratio","Volume ratio, Petawawa ÷ Plonski"],["Yield Gap","Yield gap, Plonski − Petawawa (m³/ha)"],
+  ["Cavity/ha","Cavity trees/ha"],["CWD/ha","Coarse woody debris/ha"],["Snags/ha","Snags/ha"],["Area ha","Compartment area (ha)"],["Total Stems","Compartment total stems"],["Total m³","Compartment total volume, Petawawa equations (m³)"],["Total Cords","Compartment total volume, Petawawa equations (cords)"],
   ["Plot Comments","Plot comments"]];
 const REP_PS_KEY_=["Forest Type","Comp (>9cm)","BA m²/ha","QMD cm","Stems/ha","Age","Ht m","% AGS","Regen Class","Vol m³/ha","Plot Comments"];
 function repPsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repPs"))||"{}")||{}; }catch(e){ o={}; } return o; }
@@ -7266,13 +7277,13 @@ function repPsHtml_(){ const off=repPsGet_(), lbl='style="display:flex;align-ite
   return `<details id="repPsBox" style="margin:10px 0 4px;border:1px solid #33623a;border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:14px;font-weight:600;color:#eafae8">Plot Summary columns <span id="repPsN" style="color:#8fae95;font-weight:400;font-size:12px">· ${n} of ${REP_PS_.length}</span></summary>`+
     `<div class="hint" style="margin:4px 0">Stand, Stand ID and Plot are always shown. Kept on this device.</div>`+
     `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repPsAll_(1)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repPsAll_(2)">Key figures</button></div>`+
-    REP_PS_.map((c,i)=>`<label ${lbl}><input type="checkbox" id="repP_${i}" data-c="${esc(c[0])}" ${repCsOn_(off,c[0])?"checked":""} onchange="repPsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`).join("")+`</details>`; }
+    repGrpHtml_(REP_PS_,(c,i)=>`<label ${lbl}><input type="checkbox" id="repP_${i}" data-c="${esc(c[0])}" ${repCsOn_(off,c[0])?"checked":""} onchange="repPsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`)+`</details>`; }
 function repPsSave_(){ const o={}; let on=0; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(!x) return; if(x.checked) on++; if(REP_CS_OFF0_.indexOf(c[0])>=0) o[c[0]]=x.checked; else if(!x.checked) o[c[0]]=false; }); try{ if(STORE) STORE.setItem("fi_repPs",JSON.stringify(o)); }catch(e){}
   const n=$("repPsN"); if(n) n.textContent=`· ${on} of ${REP_PS_.length}`; }
 function repPsAll_(m){ const key=new Set(REP_PS_KEY_); REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repPsSave_(); }
 function repPsParam_(){ const on=[], g=repPsGet_(); let ms=false; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(REP_CS_OFF0_.indexOf(c[0])>=0){ ms=v; return; } if(v) on.push(c[0]); });
   /* v574: the Mississauga forest type is off until ticked, and sent on its own (msftp=1) so the usual columns stay the full set */
-  return (on.length===REP_PS_.length-REP_CS_OFF0_.length?"":"&psCols="+encodeURIComponent(JSON.stringify(on.length?on:["Plot"])))+(ms?"&msftp=1":""); }
+  return (on.length===REP_PS_.length-REP_CS_OFF0_.length?"":"&psCols="+encodeURIComponent(JSON.stringify(on.length?on:["Plot"])))+(ms?"&msftp=1":"")+(repNoQlOn_()?"&noql=1":""); }      /* v577: noql */
 function repTabsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repTabs"))||"{}")||{}; }catch(e){ o={}; } return o; }      // {name:false} = left out
 /* v545: the Sampling Error worksheet is for the foresters — left out unless ticked ({"Sampling Error":true}) */
 const REP_TABS_OPTIN_=new Set(["Sampling Error","Past Inventory Comparison"]);      // v576: the comparison too
@@ -7292,6 +7303,13 @@ function repPhOn_(){ try{ return !!(STORE&&STORE.getItem("fi_repPh")==="1"); }ca
 function repPhSave_(c){ try{ if(STORE) STORE.setItem("fi_repPh", c&&c.checked?"1":"0"); }catch(e){} }
 function repPhHtml_(){ return `<label style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;margin:8px 0 4px;border:1px solid #33623a;border-radius:10px;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400">`+
   `<input type="checkbox" id="repPh" ${repPhOn_()?"checked":""} onchange="repPhSave_(this)" style="width:20px;height:20px;flex:none;margin-top:1px"><span>📷 Include the photos<span style="display:block;font-size:12px;color:#8fae95;margin-top:2px">One zip: the Excel file, a photos folder and a short how-to. In Plot Data, click a photo link to open the photo. Download only (photos are too big to email); about 0.6 MB a photo.</span></span></label>`; }
+/* v577 (Chris, 2026-12-14: "have an option to exclude the fields quality class and merchantable logs as these are rarely populated"):
+   one tick, kept on this device, leaves the 28 trees' quality class (T#QL) and merchantable logs (T#LOGS) out of the Excel's Plot Data
+   (and its Data Dictionary) and out of the geodatabase's plots layer. Off = included, as before. */
+function repNoQlOn_(){ try{ return !!(STORE&&STORE.getItem("fi_noQl")==="1"); }catch(e){ return false; } }
+function repNoQlSave_(c){ try{ if(STORE) STORE.setItem("fi_noQl", c&&c.checked?"1":"0"); }catch(e){} document.querySelectorAll(".repNoQl").forEach(x=>{ if(x!==c) x.checked=!!(c&&c.checked); }); }
+function repNoQlHtml_(){ return `<label style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;margin:8px 0 4px;border:1px solid #33623a;border-radius:10px;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400">`+
+  `<input type="checkbox" class="repNoQl" ${repNoQlOn_()?"checked":""} onchange="repNoQlSave_(this)" style="width:20px;height:20px;flex:none;margin-top:1px"><span>Leave out tree quality class and merchantable logs<span style="display:block;font-size:12px;color:#8fae95;margin-top:2px">Rarely filled in. Leaves those columns of the 28 trees out of the Excel's Plot Data and the geodatabase's plots layer. Kept on this device.</span></span></label>`; }
 function repTabsSave_(){ const o={}; let on=0; REP_TABS_.forEach((t,i)=>{ const c=$("repT_"+i); if(!c) return; if(c.checked) on++; if(REP_TABS_OPTIN_.has(t[0])){ if(c.checked) o[t[0]]=true; } else if(!c.checked) o[t[0]]=false; }); try{ if(STORE) STORE.setItem("fi_repTabs",JSON.stringify(o)); }catch(e){}
   const n=$("repTabsN"); if(n) n.textContent=`· ${on} of ${REP_TABS_.length}`; }
 function repTabsAll_(all){ const keep=new Set(["Compartment Summary","Plot Summary","Species Summary","Regeneration","Ground Vegetation","Data Dictionary"]);
@@ -7318,7 +7336,7 @@ function repOptsRender_(){
           `<div id="repSB_${i}" style="display:none;padding:0 0 6px 28px"><div style="display:flex;gap:6px;align-items:center"><input id="repSph_${i}" inputmode="numeric" placeholder="stems/ha" value="${esc(p.sph||"")}" style="width:110px;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"> <span style="font-size:12px;color:#a9c9b0">prescribed stems/ha</span></div>`+
           `<input id="repBy_${i}" placeholder="planted species (optional) — e.g. Ce Ta Pw Sw, or Pw 800; Or 600" value="${esc(p.by||"")}" style="width:100%;box-sizing:border-box;margin-top:5px;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div></div>`; }).join("")+`</details>`;
   } else if(!t) h+=`<div class="hint" style="margin-top:6px">Choose one property to add a survival report.</div>`;
-  box.innerHTML=h+repTabsHtml_()+repPhHtml_()+repCsHtml_()+repPsHtml_();
+  box.innerHTML=h+repTabsHtml_()+repPhHtml_()+repNoQlHtml_()+repCsHtml_()+repPsHtml_();
 }
 function repSurvTick_(i){ const c=$("repS_"+i), b=$("repSB_"+i); if(b) b.style.display=(c&&c.checked)?"block":"none"; if(c&&c.checked){ const p=$("repSph_"+i); if(p&&!p.value) try{ p.focus(); }catch(e){} } }
 /* The panel's choices as request parameters; null (with a toast) if something ticked has no density. */
@@ -17502,7 +17520,7 @@ function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
 function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{ K[propK_(t)]=t; }); const inT=t=>!!K[propK_(t)];
   const L=[];
   /* plots */
-  const pc=plots.head.slice(); ["PHOTO_KEY"].forEach(c=>{ if(pc.indexOf(c)<0) pc.push(c); });
+  const pc=plots.head.filter(c=>!(repNoQlOn_()&&/^T\d+(QL|LOGS)$/.test(c))); ["PHOTO_KEY"].forEach(c=>{ if(pc.indexOf(c)<0) pc.push(c); });      /* v577: quality class and logs left out when ticked */
   const prow=plots.rows.map((p,i)=>{ p.PHOTO_KEY="P"+(i+1); const lat=parseFloat(p.Y), lon=parseFloat(p.X);
     return {g:(isFinite(lat)&&isFinite(lon)&&(lat||lon))?{t:"POINT",c:[lat,lon]}:null, v:p}; });
   L.push({name:"plots", title:"Plots", gtype:"POINT", cols:pc, rows:prow, desc:"FRI Plot Card plots — every column of the Sheet"});
@@ -17759,7 +17777,7 @@ const RAW_FULL_ = { PlotID: "Plot record ID", SubmittedAt: "Received in the Shee
 function rawFull_(c) { c = String(c); if (RAW_FULL_[c]) return RAW_FULL_[c]; let m;
   if ((m = /^T(\d+)SP$/.exec(c))) return "Tree " + m[1] + " species";
   if ((m = /^T(\d+)S$/.exec(c))) return "Tree " + m[1] + " diameter (cm)";
-  if ((m = /^T(\d+)Q$/.exec(c))) return "Tree " + m[1] + " quality (0 = AGS, -1 = UGS)";
+  if ((m = /^T(\d+)Q$/.exec(c))) return "Tree " + m[1] + " quality (AGS or UGS)";
   if ((m = /^T(\d+)QL$/.exec(c))) return "Tree " + m[1] + " quality class";
   if ((m = /^T(\d+)LOGS$/.exec(c))) return "Tree " + m[1] + " merchantable logs";
   if ((m = /^(ADRGN|EARGN|SHRUB)(SP|N)(\d+)$/.exec(c))) return ({ ADRGN: "Advance regeneration ", EARGN: "Early regeneration ", SHRUB: "Shrub " })[m[1]] + m[3] + (m[2] === "SP" ? " species" : " count");
@@ -17830,7 +17848,7 @@ function gxOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
     `<label style="display:block;margin:4px 0"><input type="radio" name="gxPh" value="in" checked> In the package — attached in the geodatabase <span style="color:#8fae95;font-size:12px">(one property: a minute or two on Wi-Fi; a whole season: use a laptop)</span></label>`+
     `<label style="display:block;margin:4px 0 12px"><input type="radio" name="gxPh" value="link"> As Drive links only — quick, opens for people who can see "FRI Photos"</label>`+
-    gxFieldsHtml_()+
+    gxFieldsHtml_()+repNoQlHtml_()+
     `<div id="gxProg" style="font-size:13px;min-height:1.4em;margin-bottom:8px"></div>`+
     deliverPick_()+`<div style="font-size:11px;color:#8fae95;margin:-4px 0 8px">To email it, "As Drive links only" keeps it small enough; with the photos in it, it is usually sent as a Drive link.</div>`+
     `<button type="button" id="gxGo" class="btn" style="width:100%" onclick="deliverChosen_();gxRun_()">Build the package</button>`+
@@ -18908,7 +18926,7 @@ function csetEdit_(id, preset){ const s=id?CSET_LIST.find(x=>x.id===id):null; if
     `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">Name — the client or project</div><input id="csetName" type="text" maxlength="80" value="${esc(s?s.name:((preset&&preset.name)||""))}" placeholder="e.g. City of Mississauga — woodlot inventory" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:10px">`+
     `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">Properties</div>`+csetTractsHtml_(tr,"csetT")+
     `<div style="font-size:12px;color:#a9c9b0;margin:12px 0 4px">What to make</div>`+
-    out("xlsx", repTabsHtml_()+repPhHtml_()+repCsHtml_()+repPsHtml_())+
+    out("xlsx", repTabsHtml_()+repPhHtml_()+repNoQlHtml_()+repCsHtml_()+repPsHtml_())+
     out("pdf")+
     out("gx", gxFieldsHtml_()+`<label ${lbl}><input type="radio" name="csetGxPh" value="in" ${o.gxPhotos!=="link"?"checked":""}> Photos in the package (attached in the geodatabase)</label><label ${lbl}><input type="radio" name="csetGxPh" value="link" ${o.gxPhotos==="link"?"checked":""}> Photos as Drive links only</label>`)+
     out("pkg", `<div style="margin:2px 0 4px 28px">`+[["title","Title page and contents"],["maps","Maps"],["comps","Compartment inventory table"],["plots","Plot table"],["photos","Photo book"]].map(x=>`<label ${lbl}><input type="checkbox" id="csetP_${x[0]}" ${pk[x[0]]?"checked":""} ${cb}> ${x[1]}</label>`).join("")+
@@ -18999,7 +19017,7 @@ const CP_PER_={1:[1,1],2:[1,2],4:[2,2],6:[2,3],9:[3,3]};
 const CP_GAP_M_=400, CP_ONE_MAP_M_=2000;      /* compartments over 400 m apart are separate groups; a property within 2 km fits one map */
 function cpOpts_(){ let s={}; try{ s=JSON.parse((STORE&&STORE.getItem("fi_cpkg"))||"null")||{}; }catch(e){} return Object.assign({},CP_DEF_,s); }
 function cpSaveOpts_(o){ try{ STORE&&STORE.setItem("fi_cpkg",JSON.stringify(o)); }catch(e){} }
-function cpCols_(list, chosen, pfx, keyList){ const on=new Set(Array.isArray(chosen)?chosen:list.map(c=>c[0])), lbl='style="display:flex;align-items:center;gap:8px;padding:3px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
+function cpCols_(list, chosen, pfx, keyList){ const on=new Set(Array.isArray(chosen)?chosen:list.map(c=>c[0]).filter(k=>REP_CS_OFF0_.indexOf(k)<0)),      /* v577: the Mississauga type off until ticked, as in the Excel */ lbl='style="display:flex;align-items:center;gap:8px;padding:3px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
   return `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="cpColsSet_('${pfx}',${list.length},null)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="cpColsSet_('${pfx}',${list.length},${esc(JSON.stringify(keyList))})">Key figures</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="cpColsSet_('${pfx}',${list.length},[])">None</button></div>`+
     list.map((c,i)=>`<label ${lbl}><input type="checkbox" id="${pfx}${i}" data-c="${esc(c[0])}" ${on.has(c[0])?"checked":""} style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`).join(""); }
 function cpColsSet_(pfx,n,keys){ for(let i=0;i<n;i++){ const x=$(pfx+i); if(x) x.checked=keys===null?true:keys.indexOf(x.getAttribute("data-c"))>=0; } }
@@ -19083,7 +19101,7 @@ function cpTablePages_(title, sub, head, rows, keep){
   return pages; }
 /* the Sheet's tab → the chosen columns, headings in full; the compartment (and plot) first */
 function cpTableFrom_(tab, list, chosen, lead){ if(!tab||!tab.head) return null; const H=tab.head, lab={}; list.forEach(c=>{ lab[c[0]]=c[1]; });
-  const iSt=H.indexOf("Stand"), iId=H.indexOf("Stand ID"), want=new Set(chosen||list.map(c=>c[0]));
+  const iSt=H.indexOf("Stand"), iId=H.indexOf("Stand ID"), want=new Set(chosen||list.map(c=>c[0]).filter(k=>REP_CS_OFF0_.indexOf(k)<0));      /* v577: pkgtables now carries ELC and Forest Type MI */
   const cols=[]; lead.forEach(l=>{ const i=H.indexOf(l[0]); if(i>=0) cols.push([i,l[1]]); });
   H.forEach((h,i)=>{ if(lead.some(l=>l[0]===h)||h==="Stand"||h==="Property"||h==="Tract") return; if(want.has(h)) cols.push([i,lab[h]||h]); });
   const rows=tab.rows.filter(r=>r.some(v=>String(v).trim()!=="")).map(r=>cols.map(([i])=>{ let v=r[i]; if(i===iId&&iSt>=0&&!String(v||"").trim()) v=r[iSt]; return v; }));
