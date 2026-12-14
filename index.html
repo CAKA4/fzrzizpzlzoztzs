@@ -1541,7 +1541,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-14 · v580";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-14 · v581";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -14788,14 +14788,42 @@ async function lioFetchLayer_(L_, bbox){
       if(seen[key]) return; seen[key]=1; fresh++; feats.push({type:"Feature",properties:pr,geometry:f.geometry}); });
     if(!fresh){ ended=true; break; }                    // a server that ignores the offset would loop forever
   }
-  return {type:"FeatureCollection",features:feats,cut:!ended};      // cut: stopped at the page limit with more to come
+  const out={type:"FeatureCollection",features:feats,cut:!ended};      // cut: stopped at the page limit with more to come
+  if(L_.k==="soils") try{ await soilsUrbLoad_(); soilsAug_({layers:{soils:{fc:out}}}, bbox); }catch(e){}      /* v581 */
+  return out;
 }
+/* v581 (Chris, 2026-12-14: Mississauga soils "says built up area … it should be Fox sand"; the soils layer on shows nothing): the province's
+   current Soil Survey Complex lumps the urban parts of several surveys (Peel, Durham, Essex, Wellington, Lambton, Ottawa-Carleton …) into a
+   few big "BUILT UP AREA" polygons (Peel: one of 47,000 ha over all of Mississauga). Its 2014 edition (Chris's SOILS.shp) still has the
+   surveyed soils there. Those polygons — only the ones under today's built-up areas, 779 of them — ship with the app (soils-urban.json)
+   and are used ahead of "Built up area" on the map, in the tap details, and in the compartments' Soil field. */
+const SOILS_URBAN_URL_="./soils-urban.json";
+let _soilsUrb=null, _soilsUrbP=null, _soilsUrbFail=0;
+function soilsIsBU_(pr){ return !!pr && (/^BUILT UP AREA/i.test(String(pr.SOIL_NAME1||"").trim()) || String(pr.SOILCODE1||"")==="ZBU"); }
+function soilsBUtxt_(v){ return /^BUILT UP AREA/i.test(String(v||"").trim()); }
+function soilsUrbLoad_(){ if(_soilsUrb) return Promise.resolve(_soilsUrb); if(_soilsUrbP) return _soilsUrbP;
+  _soilsUrbP=fetch(SOILS_URBAN_URL_).then(r=>{ if(!r||r.ok===false) throw new Error("HTTP "+(r&&r.status)); return r.json(); }).then(j=>{
+    const fs=((j&&j.features)||[]).filter(f=>f&&f.geometry);
+    fs.forEach(f=>{ const b=[180,90,-180,-90]; featPolys_(f).forEach(pg=>(pg[0]||[]).forEach(q=>{ if(q[1]<b[0])b[0]=q[1]; if(q[0]<b[1])b[1]=q[0]; if(q[1]>b[2])b[2]=q[1]; if(q[0]>b[3])b[3]=q[0]; }));
+      f._bb=b; f.properties=Object.assign({}, f.properties||{}, {SRC_ED:"2014"}); });
+    _soilsUrb=fs; return fs; }).catch(e=>{ _soilsUrbP=null; _soilsUrbFail++; throw e; });
+  return _soilsUrbP; }
+function soilsUrbIn_(bb){ return (_soilsUrb||[]).filter(f=>f._bb&&!(f._bb[2]<bb[0]||f._bb[0]>bb[2]||f._bb[3]<bb[1]||f._bb[1]>bb[3])); }
+function soilsUrbAt_(lat,lon){ return (_soilsUrb||[]).find(f=>f._bb&&lon>=f._bb[0]&&lon<=f._bb[2]&&lat>=f._bb[1]&&lat<=f._bb[3]&&featPolys_(f).some(pg=>lioInPoly_(lat,lon,pg)))||null; }
+/* put the 2014 soils ahead of the "Built up area" ones in a set of layers (S = a property's or the map view's copy) */
+function soilsAug_(S, bbox){ const d=S&&S.layers&&S.layers.soils; if(!d||!d.fc||!Array.isArray(d.fc.features)||d._urb) return false;
+  const fs=d.fc.features, bu=fs.filter(f=>soilsIsBU_(f.properties));
+  if(!bu.length||fs.some(f=>f.properties&&f.properties.SRC_ED)){ d._urb=1; return false; }
+  if(!_soilsUrb){ if(!_soilsUrbP&&_soilsUrbFail<3) soilsUrbLoad_().then(()=>{ try{ lioRender_(); }catch(e){} },()=>{}); return false; }
+  let bb=bbox||S.bbox; if(!bb){ bb=[180,90,-180,-90]; fs.forEach(f=>featPolys_(f).forEach(pg=>(pg[0]||[]).forEach(q=>{ if(q[1]<bb[0])bb[0]=q[1]; if(q[0]<bb[1])bb[1]=q[0]; if(q[1]>bb[2])bb[2]=q[1]; if(q[0]>bb[3])bb[3]=q[0]; }))); }
+  const add=soilsUrbIn_(bb); d._urb=1; if(!add.length) return false;
+  d.fc.features=add.concat(fs); if(d.n!=null) d.n=d.fc.features.length; return true; }
 function lioStatus_(msg){ const el=$("lioStatus"); if(el) el.innerHTML=msg; }
 /* Make sure the property's layers are on this device: from the device, else the account's Drive,
    else the province. `force` = Refresh: always the province. `quiet` = no "nothing to do" toasts. */
 async function lioEnsure_(tract, force, quiet){
   tract=String(tract||"").trim(); if(!tract){ if(!quiet) toast("Choose the property first (Layers → Property)",true); return; }
-  const k=propK_(tract); if(_lioBusy[k]) return; _lioBusy[k]=1;
+  const k=propK_(tract); if(_lioBusy[k]) return; _lioBusy[k]=1; try{ geoFillSoon_(tract); }catch(e){}      /* v581 */
   /* v536 (Chris, 2026-12-04: "Why does it say Mississauga, the layers were showing before"): another property's layers — fetched when
      its outline is remade in the background — are saved, but never replace the ones of the property being worked on */
   const mine=()=>{ const a=propActiveTract_(); return !!a && propK_(a)===k; }      /* v565: with no property chosen, a background fetch no longer claims the status line (it said "344 features" while every layer showed 0) */, useIf=c=>{ if(mine()) lioUse_(tract,c); }, stIf=m=>{ if(mine()) lioStatus_(m); };
@@ -14947,13 +14975,13 @@ async function lioFetchOne_(L_){ const t=propActiveTract_(); if(!t){ toast("Choo
    the property's copy. Exports and printed maps keep using the property's own layers. */
 let lioViewOn=false; try{ lioViewOn=(STORE&&STORE.getItem("fi_lioview"))==="1"; }catch(e){}
 let lioViewData=null, _lioViewT=null, _lioViewBusy=false, _lioViewAgain=false; const LV_TILE=0.02, LV_MINZ=14, LV_MAXT=16, _lioViewMem={};
-function lioSrc_(){ if(lioViewOn) return lioViewData; return (lioCache&&propK_(lioCacheTract)===propK_(propActiveTract_()))?lioCache:null; }
+function lioSrc_(){ const S=lioViewOn?lioViewData:((lioCache&&propK_(lioCacheTract)===propK_(propActiveTract_()))?lioCache:null); if(S&&lioVis.soils) try{ soilsAug_(S); }catch(e){} return S; }      /* v581: + the 2014 urban soils */
 function lioViewSet_(on){ lioViewOn=!!on; try{ STORE&&STORE.setItem("fi_lioview",on?"1":"0"); }catch(e){} lioViewData=null; lioRender_();
   if(on){ lioViewSoon_(0); toast("Provincial layers now follow the map — zoom in to an area to see them"); } else toast("Provincial layers: back to the chosen property"); }
 function lioViewSoon_(ms){ if(!lioViewOn) return; clearTimeout(_lioViewT); _lioViewT=setTimeout(()=>{ lioViewRun_(); }, ms==null?700:ms); }
 function lioViewTiles_(b){ const T=LV_TILE, out=[]; const x0=Math.floor(b[0]/T), x1=Math.floor(b[2]/T), y0=Math.floor(b[1]/T), y1=Math.floor(b[3]/T);
   for(let x=x0;x<=x1;x++) for(let y=y0;y<=y1;y++) out.push({x,y,key:"liov:"+x+"_"+y,bbox:[x*T,y*T,(x+1)*T,(y+1)*T]}); return out; }
-function lioViewMerge_(recs){ const out={v:1, view:true, layers:{}};
+function lioViewMerge_(recs){ const out={v:1, view:true, layers:{}}; recs.forEach(r=>{ const b=r&&r.bbox; if(!b) return; out.bbox=out.bbox?[Math.min(out.bbox[0],b[0]),Math.min(out.bbox[1],b[1]),Math.max(out.bbox[2],b[2]),Math.max(out.bbox[3],b[3])]:b.slice(); });      /* v581 */
   LIO_LAYERS.forEach(L_=>{ const seen=new Set(), feats=[]; let have=false;
     recs.forEach(r=>{ const d=r&&r.layers&&r.layers[L_.k]; if(!d||!d.fc) return; have=true; d.fc.features.forEach(f=>{ const p=f.properties||{}, id=p.OGF_ID!=null?"o"+p.OGF_ID:p.OBJECTID!=null?"b"+p.OBJECTID:p.FID!=null?"f"+p.FID:JSON.stringify(f.geometry&&f.geometry.coordinates).slice(0,80);
       if(seen.has(id)) return; seen.add(id); feats.push(f); }); });
@@ -16151,6 +16179,7 @@ function mmHatchClass_(d, choice){
 /* Provincial features for the map's extent: the saved copy if it covers it, else fetched now. */
 async function mmLayers_(tract, bbox, want, notes){
   let cache=null; try{ cache=await ldbGet(lioKey_(tract)); }catch(e){}
+  if(cache&&cache.layers&&cache.layers.soils) try{ await soilsUrbLoad_(); soilsAug_(cache); }catch(e){}      /* v581: printed maps get the 2014 urban soils too */
   const out={};
   /* A location map at 1:50,000 or more spans many kilometres: contours and buildings there would be
      tens of thousands of features and unreadable anyway. */
@@ -17890,7 +17919,8 @@ function gxPickTxt_(a, re){ if(!a) return ""; const ks=Object.keys(a).filter(k=>
 /* the soil and physiography at one point; want = the fields wanted */
 async function gxGeoAt_(p, want){ const o={}, q=(base,fields)=>base+"/query?"+["geometry="+p[1]+","+p[0],"geometryType=esriGeometryPoint","inSR=4326","spatialRel=esriSpatialRelIntersects","outFields="+fields,"returnGeometry=false","f=json"].join("&");
   if(want.indexOf("SOILS")>=0){ let soilId=9; try{ const ids=await lioResolve_("LIO_Open05"); if(ids&&ids["soil survey complex"]!=null) soilId=ids["soil survey complex"]; }catch(e){}
-    try{ const j=await lioFetchJson_(q(LIO_BASE+"LIO_Open05/MapServer/"+soilId,"SOIL_NAME1,DRAINAGE1,PERCENT1")); const f=(j.features||[]).map(x=>x.attributes||{}).sort((a,b)=>(+b.PERCENT1||0)-(+a.PERCENT1||0))[0]; const s2=gxSoilTxt_(f); if(s2) o.SOILS=s2; }catch(e){} }
+    try{ const j=await lioFetchJson_(q(LIO_BASE+"LIO_Open05/MapServer/"+soilId,"SOIL_NAME1,DRAINAGE1,PERCENT1")); const f=(j.features||[]).map(x=>x.attributes||{}).sort((a,b)=>(+b.PERCENT1||0)-(+a.PERCENT1||0))[0]; const s2=gxSoilTxt_(f); if(s2) o.SOILS=s2; }catch(e){}
+    if(!o.SOILS||soilsBUtxt_(o.SOILS)) try{ await soilsUrbLoad_(); const u=soilsUrbAt_(p[0],p[1]); if(u){ const s3=gxSoilTxt_(u.properties); if(s3) o.SOILS=s3; } }catch(e){} }      /* v581: the 2014 soils where today's says Built up area */
   if(want.indexOf("PHYSIO")>=0||want.indexOf("LANDFORM")>=0){ let A2=null, A3=null;      /* regions (2) and landforms (3): REGION and DESCRIPTION, from whichever layer has them */
     try{ A2=((await lioFetchJson_(q(GX_PHYSIO_URL_+"2","*"))).features||[])[0]; A2=A2&&A2.attributes; }catch(e){}
     try{ A3=((await lioFetchJson_(q(GX_PHYSIO_URL_+"3","*"))).features||[])[0]; A3=A3&&A3.attributes; }catch(e){}
@@ -17899,6 +17929,21 @@ async function gxGeoAt_(p, want){ const o={}, q=(base,fields)=>base+"/query?"+["
     if(want.indexOf("PHYSIO")>=0){ const v=gxPickTxt_(R,[/^REGION$/i,/REGION/i,/PHYSIO/i,/NAME/i]); if(v) o.PHYSIO=v; }
     if(want.indexOf("LANDFORM")>=0){ const v=gxPickTxt_(D,[/^DESCRIPTION$/i,/DESC/i,/LANDFORM/i,/FORM/i,/TYPE/i,/NAME/i]); if(v) o.LANDFORM=v; } }      /* Chris: "region … and description … spillways, sand plains, clay plains" */
   return o; }
+/* v581 (Chris: the soils field "is not fully populated"): it was filled only for compartments whose window had been opened. Now every
+   compartment of the property on the map gets its soil, physiographic region and landform (missing ones, and "Built up area" soils),
+   once a session, in the background; they go to the Sheet with the compartment's other fields, so the Excel and reports have them too. */
+const _geoFillDone={};
+function geoFillSoon_(tract){ const k=propK_(tract); if(!k||_geoFillDone[k]) return; _geoFillDone[k]=1; setTimeout(()=>{ geoFillProp_(tract).catch(()=>{ delete _geoFillDone[k]; }); }, 4000); }
+async function geoFillProp_(tract){ if(!connected||isOffline()) throw new Error("offline");
+  let cs=[]; try{ cs=propCompsGeo_(tract)||[]; }catch(e){} let ch=0;
+  for(const c of cs){ if(!c||!c.name) continue; const cur=cfGet_(tract,c.name), f=Object.assign({}, (cur&&cur.fields)||{});
+    if(f.SOILS&&!soilsBUtxt_(f.SOILS)&&f.PHYSIO&&f.LANDFORM) continue;
+    const p=gxInnerPt_(c.polygons); if(!p) continue;
+    let o={}; try{ o=await gxGeoAt_(p,["SOILS","PHYSIO","LANDFORM"]); }catch(e){ continue; } let any=false;
+    ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(o[k]&&(!f[k]||(k==="SOILS"&&soilsBUtxt_(f[k])&&!soilsBUtxt_(o[k])))){ f[k]=o[k]; any=true; } });
+    if(any&&cfSet_(tract, c.name, f, (cur&&cur.source)||"app")) ch++; }
+  if(ch){ try{ propPersist_(); }catch(e){} try{ if(propBackendOk) propPush_().then(()=>{},()=>{}); else propSync_(); }catch(e){} }
+  return ch; }
 async function gxGeoLookup_(tracts, say){ const want=gxCfChosen_(), out={}, jobs=[];
   tracts.forEach(t=>{ let cs=[]; try{ cs=propCompsGeo_(t)||[]; }catch(e){} cs.forEach(c=>{ const p=gxInnerPt_(c.polygons); if(p) jobs.push({key:propK_(t)+"\u0001"+propK_(c.name), p}); }); });
   let done=0, i=0; const lane=async()=>{ while(i<jobs.length){ const J=jobs[i++]; out[J.key]=await gxGeoAt_(J.p, want); done++; if(say) say(done,jobs.length); } };
@@ -17952,7 +17997,8 @@ async function gxRun_(opts){ if(_gx&&_gx.busy) return;
     if(tv==="*"){ const s={}; tracts.forEach(t=>{ s[propK_(t)]=t; }); plots.rows.forEach(p=>{ const t=String(p.TRACT||"").trim(); if(t&&!s[propK_(t)]) s[propK_(t)]=t; }); tracts=Object.values(s); }
     /* v510: the provincial layers this device has saved for these properties */
     const lio={}; try{ for(const t of tracts){ let c=null; try{ c=propK_(lioCacheTract)===propK_(t)&&lioCache?lioCache:await ldbGet(lioKey_(t)); }catch(e){ c=null; }
-      if(!c||!c.layers) continue; Object.keys(c.layers).forEach(k=>{ const fc=c.layers[k]&&c.layers[k].fc; if(!fc||!Array.isArray(fc.features)) return; const seen=new Set((lio[k]||[]).map(f=>(f.properties||{}).OGF_ID).filter(Boolean));
+      if(!c||!c.layers) continue; if(c.layers.soils) try{ await soilsUrbLoad_(); soilsAug_(c); }catch(e){}      /* v581: the geodatabase's soils too */
+      Object.keys(c.layers).forEach(k=>{ const fc=c.layers[k]&&c.layers[k].fc; if(!fc||!Array.isArray(fc.features)) return; const seen=new Set((lio[k]||[]).map(f=>(f.properties||{}).OGF_ID).filter(Boolean));
         lio[k]=(lio[k]||[]).concat(fc.features.filter(f=>{ const id=(f.properties||{}).OGF_ID; if(id&&seen.has(id)) return false; if(id) seen.add(id); return true; })); }); } }catch(e){}
     /* v545: the compartment summary for the compartment layer */
     let SA=null; if(connected&&!isOffline()){ gxSay_("Reading the compartment summaries from the Sheet…");
@@ -20848,7 +20894,7 @@ const CS_ELC_GROUPS_=[["FOC","Coniferous forest"],["FOM","Mixed forest"],["FOD",
 function csElcOpts_(cur){ cur=String(cur||"").trim(); const codes=Object.keys(ELC98_); let found=!cur;
   const h=`<option value="">— worked out from the species —</option>`+CS_ELC_GROUPS_.map(([p,lab])=>`<optgroup label="${esc(lab)}">`+codes.filter(c=>c.indexOf(p)===0).map(c=>{ const v=c+" "+ELC98_[c], sel=(cur===v||cur===ELC98_[c]); if(sel) found=true; return `<option value="${esc(v)}"${sel?" selected":""}>${esc(c+" · "+ELC98_[c])}</option>`; }).join("")+`</optgroup>`).join("");
   return h+(found?"":`<option value="${esc(cur)}" selected>${esc(cur)}</option>`); }
-function csAttrOpenGeo_(id){ try{ const c=(PROPS.shapes||{})[id], f0=((cfGet_(c.tract,c.name)||{}).fields||{}); if(!f0.SOILS&&!f0.PHYSIO) csGeoFill_(id); }catch(e){} }
+function csAttrOpenGeo_(id){ try{ const c=(PROPS.shapes||{})[id], f0=((cfGet_(c.tract,c.name)||{}).fields||{}); if(!f0.SOILS||soilsBUtxt_(f0.SOILS)||!f0.PHYSIO) csGeoFill_(id); }catch(e){} }
 function csAttrSave_(id){ const n=$("csName"), k=$("csCls"), tsel=$("csTract"); const c=(PROPS.shapes||{})[id]; if(!c) return;
   let to=tsel?String(tsel.value||""):""; if(to==="__new__"){ to=prompt("Name of the new property:",""); if(to===null) return; to=String(to).trim(); if(!to) return; }
   /* v541 (Chris: "add an age that can be edited on the compartment if it is created in the app" — "e.g. 35-100 … for W-1"):
@@ -20864,7 +20910,7 @@ function csAttrSave_(id){ const n=$("csName"), k=$("csCls"), tsel=$("csTract"); 
       const ov=$("csAgeOvr"); if(ov && ov.checked && agV) f.AGEOVR="1"; else delete f.AGEOVR;
       if(String(f.AGE||"")+"|"+String(f.AGEOVR||"")+"|"+String(f.AGEYR||"")!==was){ cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } }
     if(_csGeo&&_csGeo.id===id){ const o=_csGeo.o||{}, nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}); let ch=false;      /* v551: its soil and physiography kept with it */
-      ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(o[k]&&!f[k]){ f[k]=o[k]; ch=true; } }); if(ch){ cfSet_(c.tract, nm, f, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } _csGeo=null; }
+      ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(o[k]&&(!f[k]||(k==="SOILS"&&soilsBUtxt_(f[k])&&!soilsBUtxt_(o[k])))){ f[k]=o[k]; ch=true; } }); if(ch){ cfSet_(c.tract, nm, f, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } _csGeo=null; }
     { const el=$("csElc"); if(el){ const nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}), v2=String(el.value||"");      /* v561: the ELC type set by hand */
         if(String(f.ELC||"")!==v2){ if(v2) f.ELC=v2; else delete f.ELC; cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } } }
     { const ld=$("csLand"); if(ld){ const nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}), v2=String(ld.value||"");      /* v551: the land class */
