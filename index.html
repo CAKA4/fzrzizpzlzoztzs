@@ -1540,7 +1540,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-13 · v573";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-13 · v575";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7069,7 +7069,7 @@ function repCsParam_(){ const on=[], g=repCsGet_(); let ms=false; REP_CS_.forEac
   return (on.length===REP_CS_.length-REP_CS_OFF0_.length?"":"&csCols="+encodeURIComponent(JSON.stringify(on)))+(word?"&word=1":"")+(ms?"&msft=1":""); }
 /* v545 (Chris, 2026-12-09: "in the plot summary worksheet, the app should include plot comments and also have an ability to select
    the fields included in this summary"). Keys are the Sheet's Plot Summary headings; Stand, Stand ID and Plot always stay. */
-const REP_PS_=[["Lat","Latitude"],["Long","Longitude"],["Forest Type","Forest type"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
+const REP_PS_=[["Lat","Latitude"],["Long","Longitude"],["Forest Type","Forest type (York Region)"],["Forest Type MI","Forest type (Mississauga)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
   ["BA m²/ha","Basal area (m²/ha)"],["QMD cm","Average diameter (cm)"],["Stems/ha","Stems per hectare"],["Age","Age (years)"],["Ht m","Average height (m)"],
   ["Canopy Closure %","Canopy closure (%)"],["% AGS","Acceptable growing stock (%)"],
   ["BA Sapling 6-8 cm","Basal area, saplings 6–8 cm"],["BA Pole 10-24 cm","Basal area, poles 10–24 cm"],["BA Small 26-36 cm","Basal area, small 26–36 cm"],["BA Medium 38-48 cm","Basal area, medium 38–48 cm"],["BA Large 50-60 cm","Basal area, large 50–60 cm"],["BA XLarge 61+ cm","Basal area, extra-large 61+ cm"],
@@ -7082,16 +7082,17 @@ const REP_PS_=[["Lat","Latitude"],["Long","Longitude"],["Forest Type","Forest ty
 const REP_PS_KEY_=["Forest Type","Comp (>9cm)","BA m²/ha","QMD cm","Stems/ha","Age","Ht m","% AGS","Regen Class","Vol m³/ha","Plot Comments"];
 function repPsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repPs"))||"{}")||{}; }catch(e){ o={}; } return o; }
 function repPsHtml_(){ const off=repPsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
-  const n=REP_PS_.filter(c=>off[c[0]]!==false).length;
+  const n=REP_PS_.filter(c=>repCsOn_(off,c[0])).length;
   return `<details id="repPsBox" style="margin:10px 0 4px;border:1px solid #33623a;border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:14px;font-weight:600;color:#eafae8">Plot Summary columns <span id="repPsN" style="color:#8fae95;font-weight:400;font-size:12px">· ${n} of ${REP_PS_.length}</span></summary>`+
     `<div class="hint" style="margin:4px 0">Stand, Stand ID and Plot are always shown. Kept on this device.</div>`+
     `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repPsAll_(1)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repPsAll_(2)">Key figures</button></div>`+
-    REP_PS_.map((c,i)=>`<label ${lbl}><input type="checkbox" id="repP_${i}" data-c="${esc(c[0])}" ${off[c[0]]===false?"":"checked"} onchange="repPsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`).join("")+`</details>`; }
-function repPsSave_(){ const o={}; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(x&&!x.checked) o[c[0]]=false; }); try{ if(STORE) STORE.setItem("fi_repPs",JSON.stringify(o)); }catch(e){}
-  const n=$("repPsN"); if(n) n.textContent=`· ${REP_PS_.length-Object.keys(o).length} of ${REP_PS_.length}`; }
+    REP_PS_.map((c,i)=>`<label ${lbl}><input type="checkbox" id="repP_${i}" data-c="${esc(c[0])}" ${repCsOn_(off,c[0])?"checked":""} onchange="repPsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`).join("")+`</details>`; }
+function repPsSave_(){ const o={}; let on=0; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(!x) return; if(x.checked) on++; if(REP_CS_OFF0_.indexOf(c[0])>=0) o[c[0]]=x.checked; else if(!x.checked) o[c[0]]=false; }); try{ if(STORE) STORE.setItem("fi_repPs",JSON.stringify(o)); }catch(e){}
+  const n=$("repPsN"); if(n) n.textContent=`· ${on} of ${REP_PS_.length}`; }
 function repPsAll_(m){ const key=new Set(REP_PS_KEY_); REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repPsSave_(); }
-function repPsParam_(){ const on=[]; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(x?x.checked:repPsGet_()[c[0]]!==false) on.push(c[0]); });
-  return on.length===REP_PS_.length?"":"&psCols="+encodeURIComponent(JSON.stringify(on.length?on:["Plot"])); }
+function repPsParam_(){ const on=[], g=repPsGet_(); let ms=false; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(REP_CS_OFF0_.indexOf(c[0])>=0){ ms=v; return; } if(v) on.push(c[0]); });
+  /* v574: the Mississauga forest type is off until ticked, and sent on its own (msftp=1) so the usual columns stay the full set */
+  return (on.length===REP_PS_.length-REP_CS_OFF0_.length?"":"&psCols="+encodeURIComponent(JSON.stringify(on.length?on:["Plot"])))+(ms?"&msftp=1":""); }
 function repTabsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repTabs"))||"{}")||{}; }catch(e){ o={}; } return o; }      // {name:false} = left out
 /* v545: the Sampling Error worksheet is for the foresters — left out unless ticked ({"Sampling Error":true}) */
 const REP_TABS_OPTIN_=new Set(["Sampling Error"]);
@@ -11800,7 +11801,7 @@ function closeInfoSheet_(){ const m=$("infoSheet"); if(m) m.style.display="none"
    analysis/protocols/make.py from what Code.gs and this file do). The service worker keeps a copy, so they open with no signal once the
    app has been opened online. Open = the phone's PDF viewer (print or share from there); Save = a copy in Downloads. */
 const PROTOCOLS_ = [
-  ["all-protocols.pdf", "All the protocols in one PDF", "Everything below, with a contents page (19 pages)"],
+  ["all-protocols.pdf", "All the protocols in one PDF", "Everything below, with a contents page (23 pages)"],
   ["01-plot-measurement.pdf", "Plot measurement — field protocol", "Laying out and recording a plot, section by section"],
   ["02-regeneration-stocking.pdf", "Regeneration stocking", "Counting young trees, and how the stocking class is worked out"],
   ["03-stand-age.pdf", "Stand age", "Coring the sample tree, where the age comes from, and the estimate"],
@@ -18798,7 +18799,7 @@ function csetSaveFromGx_(){ let tv=(($("gxTract")||{}).value)||"*"; const tr=tv=
 function csetSaveFromPkg_(){ const o=cpOpts_(), v=id=>$(id);
   ["title","maps","mftip","comps","compPages","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
   o.mapMode=(v("cpMapMode")||{}).value||o.mapMode; o.per=+((v("cpPer")||{}).value||o.per); o.intro=String((v("cpIntro")||{}).value||o.intro||"").slice(0,600);
-  const cs={}, ps={}; const csOn=cpColsRead_("cpC_",REP_CS_), psOn=cpColsRead_("cpP_",REP_PS_); REP_CS_.forEach(c=>{ if(csOn.indexOf(c[0])<0) cs[c[0]]=false; else if(REP_CS_OFF0_.indexOf(c[0])>=0) cs[c[0]]=true; }); REP_PS_.forEach(c=>{ if(psOn.indexOf(c[0])<0) ps[c[0]]=false; });
+  const cs={}, ps={}; const csOn=cpColsRead_("cpC_",REP_CS_), psOn=cpColsRead_("cpP_",REP_PS_); REP_CS_.forEach(c=>{ if(csOn.indexOf(c[0])<0) cs[c[0]]=false; else if(REP_CS_OFF0_.indexOf(c[0])>=0) cs[c[0]]=true; }); REP_PS_.forEach(c=>{ if(psOn.indexOf(c[0])<0) ps[c[0]]=false; else if(REP_CS_OFF0_.indexOf(c[0])>=0) ps[c[0]]=true; });
   const t=((v("cpTract")||{}).value)||"";
   csetEdit_(null, {tracts:t?[t]:[], opts:{outs:{pkg:true}, cs, ps, pkg:{title:o.title, maps:o.maps, mapMode:o.mapMode, comps:o.comps, plots:o.plots, photos:o.photos, per:o.per, intro:o.intro}}}); }
 

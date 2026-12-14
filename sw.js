@@ -2,7 +2,7 @@
    © 2026 Silv-Econ Ltd. All rights reserved. Proprietary — no license granted.
    Caches the app shell + map libraries so the form (and map shell) open with no signal
    after the first online visit. Bump CACHE when you change index.html so devices update. */
-const CACHE = "fi-plotcard-v573";
+const CACHE = "fi-plotcard-v575";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 // v571: the written protocols (☰ Menu → Settings & help → Protocols), kept so they open with no signal. Fetched one by one so a
 // missing file can never stop the app itself from installing.
