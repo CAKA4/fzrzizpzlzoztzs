@@ -1541,7 +1541,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-14 · v578";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-14 · v579";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7413,7 +7413,7 @@ function xpDone_(job, resp){ if(!_xp||_xp.job!==job) return; clearInterval(_xp.t
   const n=resp&&resp.notes; _xp.dl=!!(resp&&resp.dl); _xp.msg=_xp.ok&&_xp.dl?("Saved to this device"+(resp.photosDone!=null?" with "+resp.photosDone+" photo"+(resp.photosDone===1?"":"s")+" (one zip)":"")):_xp.ok?("Sent to "+(resp.to||"you")+(n&&n.total?" · compartment notes "+n.written+" of "+n.total+(n.stopped?" (sent as is — export again to finish them)":""):"")):((resp&&resp.error)||"Couldn't email the report");
   if(_xp.hidden&&!_xp.ok) _xp.hidden=false; xpRender_(); if(_xp.ok) setTimeout(()=>{ if(_xp&&_xp.job===job) xpClose_(); }, 12000); }
 function xpClose_(quiet){ if(_xp){ clearInterval(_xp.timer); } _xp=null; const el=$("xpPanel"); if(el) el.style.display="none"; }
-function emailReport(tract, extra){
+function emailReport(tract, extra, onDone){      /* v579: onDone(ok, error) — the client setup's list says how it went */
   if(!connected){ toast("Connect to a Sheet first",true); return; }
   const dl=/&dl=1/.test(extra||"");      /* v547: ⬇ Download to this device */
   /* v570: the photos come with a download only */
@@ -7427,11 +7427,14 @@ function emailReport(tract, extra){
   const cb="__mail"+Date.now(), sep=SCRIPT_URL.includes("?")?"&":"?";
   const sc=document.createElement("script");
   const cleanup=()=>{ try{ delete window[cb]; }catch(e){ window[cb]=undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); };
-  window[cb]=resp=>{ if(resp&&resp.ok&&resp.dl&&resp.data&&Array.isArray(resp.photos)){ cleanup(); repPhotoZip_(job, resp); return; }      /* v570 */
+  const t0=Date.now(), told=(ok,err)=>{ try{ if(onDone) onDone(ok,err); }catch(e){} };
+  window[cb]=resp=>{ told(!!(resp&&resp.ok), resp&&resp.error); if(resp&&resp.ok&&resp.dl&&resp.data&&Array.isArray(resp.photos)){ cleanup(); repPhotoZip_(job, resp); return; }      /* v570 */
                      xpDone_(job, resp); if(resp&&resp.ok&&resp.dl&&resp.data){ try{ dl_(b64Blob_(resp.data,resp.mime),resp.name||"FRI workbook.xlsx"); if(resp.docx&&resp.docx.data) setTimeout(()=>dl_(b64Blob_(resp.docx.data,resp.docx.mime),resp.docx.name||"Compartment Summary.docx"),900); toast(`✓ Report downloaded${resp.tract?` — ${resp.tract}`:""}`); }catch(e){ toast("The workbook came back but couldn't be saved",true); } cleanup(); return; }
                      if(resp&&resp.ok) toast(`✓ Report emailed to ${resp.to}${resp.tract?` — ${resp.tract}`:""} — check your inbox`);
                      else toast("Couldn't email the report"+((resp&&resp.error)?": "+resp.error:""),true); cleanup(); };
-  sc.onerror=()=>{ cleanup(); xpDone_(job, {ok:false, error:"Couldn't reach the Sheet"}); toast("Couldn't reach the Sheet — check your connection",true); };
+  /* v579: a run past Google's 6-minute limit is cut off with no answer — say so, not "check your connection" */
+  sc.onerror=()=>{ cleanup(); const long=Date.now()-t0>300000, m=long?"The Sheet took longer than Google's 6-minute limit and was stopped — make the report again (the summaries written so far are kept, so it is quicker)":"Couldn't reach the Sheet";
+    told(false,m); xpDone_(job, {ok:false, error:m}); toast(long?m:"Couldn't reach the Sheet — check your connection",true); };
   sc.src=SCRIPT_URL+sep+tokQ_()+"action=emailreport&to="+encodeURIComponent(cruiserEmail||"")+(t?"&tract="+encodeURIComponent(t):"")+(extra||"")+"&job="+job+"&callback="+cb;
   document.body.appendChild(sc);
 }
@@ -18981,7 +18984,8 @@ async function csetGo_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s||_csetBu
   try{
     csetToDevice_(o);
     if(outs.xlsx){ if(o.tabs&&repTabsParam_()===null) csetSay_("⚠ Excel report: no worksheet ticked in the setup — left out");
-      else { csetSay_("📊 Excel report for "+esc(tracts.join(", "))+" — "+(how==="dl"?"downloads":"emailed")+" when the Sheet has made it"); emailReport(joined, csetXlsxQ_()+dl); } }
+      else { csetSay_("📊 Excel report for "+esc(tracts.join(", "))+" — "+(how==="dl"?"downloads":"emailed")+" when the Sheet has made it");
+        emailReport(joined, csetXlsxQ_()+dl, (ok,err)=>csetSay_(ok?"📊 Excel report — "+(how==="dl"?"downloaded":"emailed"):"⚠ 📊 Excel report: "+esc(String(err||"not made")))); } }
     if(outs.pdf){ csetSay_("📄 PDF summary — "+(how==="dl"?"downloads":"emailed")+" when ready"); emailSummaryPdf(joined, dl); }
     if(outs.areas){ for(const t of tracts){ if(!areaTracts_().some(x=>propK_(x)===propK_(t))){ csetSay_("📐 "+esc(t)+": no compartments on this device — left out"); continue; }
         try{ await areaXlsx_(t, how); csetSay_("📐 Compartment areas — "+esc(t)); }catch(e){ csetSay_("⚠ 📐 "+esc(t)+": "+esc(String(e&&e.message||e))); } } }
