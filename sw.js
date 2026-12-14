@@ -2,7 +2,7 @@
    © 2026 Silv-Econ Ltd. All rights reserved. Proprietary — no license granted.
    Caches the app shell + map libraries so the form (and map shell) open with no signal
    after the first online visit. Bump CACHE when you change index.html so devices update. */
-const CACHE = "fi-plotcard-v580";
+const CACHE = "fi-plotcard-v581";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 // v571: the written protocols (☰ Menu → Settings & help → Protocols), kept so they open with no signal. Fetched one by one so a
 // missing file can never stop the app itself from installing.
@@ -96,7 +96,7 @@ self.addEventListener("fetch", e => {
 
   // Cache-first for everything else we own (icons, manifest, the protocol PDFs). v571: a protocol fetched online is kept too.
   e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => {
-    if (res && res.ok && url.pathname.indexOf("/protocols/") >= 0) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+    if (res && res.ok && (url.pathname.indexOf("/protocols/") >= 0 || /\/soils-urban\.json$/.test(url.pathname))) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }   // v581: the 2014 urban soils too
     return res;
   })));
 });
