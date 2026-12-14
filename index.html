@@ -1541,7 +1541,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-14 · v579";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-14 · v580";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7221,8 +7221,8 @@ const REP_TABS_=[["Property Description","Property description (written summary)
 /* v577 (Chris, 2026-12-14: "i like how the fields are categorized in the geodatabase fields to select … use the same categories for the
    excel compartment and plot summaries pick list of fields"): the Compartment Summary and Plot Summary columns are listed under the
    geodatabase list's headings (GX_CF_), in its order; Location is the Plot Summary's own. Display only — the worksheets keep their order. */
-const REP_GRPS_=["Location","Stand","Composition","Age","Structure","Size classes","Regeneration","Ground & shrubs","Volume & stocking","Wildlife","Notes"];
-function repGrpOf_(k){ if(k==="Lat"||k==="Long") return "Location"; if(/^(Forest Type|ELC|Plots|Area ha)/.test(k)) return "Stand"; if(/Comp \(>9cm\)|^Sap Comp$/.test(k)) return "Composition";
+const REP_GRPS_=["Location","Stand","Composition","Age","Structure","Size classes","Regeneration","Ground & shrubs","Volume & stocking","Wildlife","Notes","Mississauga only — City of Mississauga fields"];
+function repGrpOf_(k){ if(k==="Water Features"||k==="Past Use") return "Mississauga only — City of Mississauga fields"; if(k==="Lat"||k==="Long") return "Location"; if(/^(Forest Type|ELC|Plots|Area ha)/.test(k)) return "Stand"; if(/Comp \(>9cm\)|^Sap Comp$/.test(k)) return "Composition";
   if(/^(Age|Year Est)/.test(k)) return "Age"; if(/^(BA|Stems) (Sapling|Pole|Small|Medium|Large|XLarge) /.test(k)) return "Size classes";
   if(/^(BA m²\/ha|QMD cm|Stems\/ha|Ht m|Canopy Closure %|% AGS|Total Stems)$/.test(k)) return "Structure"; if(/^(Adv|Early|Desirable|Regen)/.test(k)) return "Regeneration";
   if(/^(% Moss|% Herbs|% Grasses|Ground Species|Shrub)/.test(k)) return "Ground & shrubs"; if(/^(Vol|Cords|Plonski|Stocking|Yield|Total m³|Total Cords)/.test(k)) return "Volume & stocking";
@@ -7239,10 +7239,11 @@ const REP_CS_=[["Forest Type","Forest type (York Region)"],["Forest Type MI","Fo
   ["Adv Comp","Advance regeneration composition"],["Adv sph","Advance regeneration (stems/ha)"],["Early Comp","Early regeneration composition"],["Early sph","Early regeneration (stems/ha)"],["Desirable Regen sph","Desirable regeneration, incl. saplings (stems/ha)"],["Regen Class","Regeneration stocking class"],
   ["% Moss","Moss cover (%)"],["% Herbs","Herb cover (%)"],["% Grasses/Sedges","Grass and sedge cover (%)"],["Ground Species Observed","Ground vegetation species"],["Shrub Comp","Shrub composition"],["Shrub sph","Shrubs (stems/ha)"],
   ["Vol m³/ha","Total volume, Petawawa equations (m³/ha)"],["Cords/ha","Total volume, Petawawa equations (cords/ha)"],["Plonski Vol","Normal-yield volume, Plonski tables (m³/ha)"],["Stocking Ratio","Stocking, basal area ÷ Plonski tables"],["Vol Ratio","Volume ratio, Petawawa ÷ Plonski"],["Yield Gap","Yield gap, Plonski − Petawawa (m³/ha)"],
-  ["Cavity/ha","Cavity trees/ha"],["CWD/ha","Coarse woody debris/ha"],["Snags/ha","Snags/ha"],["Total Stems","Total stems, whole compartment"],["Total m³","Total volume, Petawawa equations, whole compartment (m³)"],["Total Cords","Total volume, Petawawa equations, whole compartment (cords)"],["Crew Notes","Crew notes summary"]];
+  ["Cavity/ha","Cavity trees/ha"],["CWD/ha","Coarse woody debris/ha"],["Snags/ha","Snags/ha"],["Total Stems","Total stems, whole compartment"],["Total m³","Total volume, Petawawa equations, whole compartment (m³)"],["Total Cords","Total volume, Petawawa equations, whole compartment (cords)"],["Crew Notes","Crew notes summary"],
+  ["Water Features","Water features, from the plot comments (HYDRO)"],["Past Use","Past use and disturbance, from the plot comments (HISTORY)"]];      /* v580 */
 const REP_CS_KEY_=["Forest Type","Plots","Area ha","Comp (>9cm)","BA m²/ha","QMD cm","Stems/ha","Age","Age Source","Ht m","% AGS","Adv Comp","Early Comp","Regen Class","Shrub Comp","Vol m³/ha","Stocking Ratio","Crew Notes"];
 /* v573 (Chris: "Include both as options in the list to choose"): the Mississauga forest type is off until ticked, so it is kept as true or false */
-const REP_CS_OFF0_=["Forest Type MI"];
+const REP_CS_OFF0_=["Forest Type MI","Water Features","Past Use"];      /* v580: Mississauga's HYDRO and HISTORY, off until ticked */
 function repCsOn_(o,k){ return REP_CS_OFF0_.indexOf(k)>=0?o[k]===true:o[k]!==false; }
 function repCsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repCs"))||"{}")||{}; }catch(e){ o={}; } return o; }
 function repCsHtml_(){ const off=repCsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
@@ -7255,9 +7256,9 @@ function repCsHtml_(){ const off=repCsGet_(), lbl='style="display:flex;align-ite
 function repCsSave_(){ const o={}; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(!x) return; if(REP_CS_OFF0_.indexOf(c[0])>=0) o[c[0]]=x.checked; else if(!x.checked) o[c[0]]=false; }); try{ if(STORE){ STORE.setItem("fi_repCs",JSON.stringify(o)); const w=$("repWord"); if(w) STORE.setItem("fi_repWord",w.checked?"1":"0"); } }catch(e){}
   const n=$("repCsN"); if(n) n.textContent=`· ${REP_CS_.length-Object.keys(o).length} of ${REP_CS_.length}`; }
 function repCsAll_(m){ const key=new Set(REP_CS_KEY_); REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repCsSave_(); }
-function repCsParam_(){ const on=[], g=repCsGet_(); let ms=false; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(REP_CS_OFF0_.indexOf(c[0])>=0){ ms=v; return; } if(v) on.push(c[0]); });
+function repCsParam_(){ const on=[], g=repCsGet_(); let ms=false; let extra=false; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(c[0]==="Forest Type MI"){ ms=v; return; } if(REP_CS_OFF0_.indexOf(c[0])>=0){ if(v){ on.push(c[0]); extra=true; } return; } if(v) on.push(c[0]); });
   const w=$("repWord"); let word=w?w.checked:false; if(!w){ try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){} }
-  return (on.length===REP_CS_.length-REP_CS_OFF0_.length?"":"&csCols="+encodeURIComponent(JSON.stringify(on)))+(word?"&word=1":"")+(ms?"&msft=1":""); }
+  return (!extra&&on.length===REP_CS_.length-REP_CS_OFF0_.length?"":"&csCols="+encodeURIComponent(JSON.stringify(on)))+(word?"&word=1":"")+(ms?"&msft=1":""); }
 /* v545 (Chris, 2026-12-09: "in the plot summary worksheet, the app should include plot comments and also have an ability to select
    the fields included in this summary"). Keys are the Sheet's Plot Summary headings; Stand, Stand ID and Plot always stay. */
 const REP_PS_=[["Lat","Latitude"],["Long","Longitude"],["Forest Type","Forest type (York Region)"],["Forest Type MI","Forest type (Mississauga)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
@@ -7283,7 +7284,7 @@ function repPsSave_(){ const o={}; let on=0; REP_PS_.forEach((c,i)=>{ const x=$(
 function repPsAll_(m){ const key=new Set(REP_PS_KEY_); REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repPsSave_(); }
 function repPsParam_(){ const on=[], g=repPsGet_(); let ms=false; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(REP_CS_OFF0_.indexOf(c[0])>=0){ ms=v; return; } if(v) on.push(c[0]); });
   /* v574: the Mississauga forest type is off until ticked, and sent on its own (msftp=1) so the usual columns stay the full set */
-  return (on.length===REP_PS_.length-REP_CS_OFF0_.length?"":"&psCols="+encodeURIComponent(JSON.stringify(on.length?on:["Plot"])))+(ms?"&msftp=1":"")+(repNoQlOn_()?"&noql=1":""); }      /* v577: noql */
+  return (on.length===REP_PS_.length-REP_PS_.filter(c=>REP_CS_OFF0_.indexOf(c[0])>=0).length?"":"&psCols="+encodeURIComponent(JSON.stringify(on.length?on:["Plot"])))+(ms?"&msftp=1":"")+(repNoQlOn_()?"&noql=1":""); }      /* v577: noql */
 function repTabsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repTabs"))||"{}")||{}; }catch(e){ o={}; } return o; }      // {name:false} = left out
 /* v545: the Sampling Error worksheet is for the foresters — left out unless ticked ({"Sampling Error":true}) */
 const REP_TABS_OPTIN_=new Set(["Sampling Error","Past Inventory Comparison"]);      // v576: the comparison too
@@ -17214,7 +17215,9 @@ const GX_CF_=[
   ["SOILTEXT","Soil / texture","Site","site:Soil / Texture"],["MOISTURE","Moisture regime","Site","site:Moisture"],["SOILDEPTH","Soil depth","Site","site:Depth"],
   ["TOPOGRAPH","Topography","Site","site:Topography"],["ROCKINESS","Rockiness","Site","site:Rockiness"],["ACCESS","Access","Site","site:Access"],
   ["SOILS","Soil (province's Soil Survey Complex, main soil under the compartment)","Site",null],["PHYSIO","Physiographic region (Chapman & Putnam)","Site",null],["LANDFORM","Physiographic landform (Chapman & Putnam)","Site",null],
-  ["COMMENT","Crew notes summary","Notes","Crew Notes"]];
+  ["COMMENT","Crew notes summary","Notes","Crew Notes"],
+  /* v580: the City of Mississauga's own fields, picked from the plot comments (msNotePick_), or as set on the compartment */
+  ["HYDRO","Water features, from the plot comments","Mississauga only — City of Mississauga fields",null],["HISTORY","Past use and disturbance, from the plot comments","Mississauga only — City of Mississauga fields",null]];
 /* v561 — ELC vegetation type, 1998 Southern Ontario ELC First Approximation (Lee et al. 1998) codes and names as TRCA's 2022
    vegetation-community list gives them, with TRCA's lettered local types marked "(local type)" (Chris, 2026-12-12: "the 1998
    version"; all treed types — forest, treed swamp, plantation; pick by species composition and moisture; flag weak fits; local
@@ -17492,6 +17495,22 @@ function gxCfChosen_(){ let a=null; try{ a=JSON.parse(STORE&&STORE.getItem("fi_g
   if(Array.isArray(a)){ let v=null; try{ v=STORE.getItem("fi_gxcolsV"); }catch(e){} if(v!==GX_CF_V_){ a=gxCfFix_(a); gxCfSave_(a); } }
   return Array.isArray(a)?a.filter(f=>GX_CF_.some(x=>x[0]===f)):GX_CF_USUAL_.slice(); }
 function gxCfSave_(list){ try{ STORE&&STORE.setItem("fi_gxcols",JSON.stringify(list)); STORE&&STORE.setItem("fi_gxcolsV",GX_CF_V_); }catch(e){} }
+/* v580 (Chris, 2026-12-14: "Those are good fields. Can we add them to the list of fields … And those are for Mississauga. You can note that
+   in the group headings."): the City of Mississauga's HYDRO (water features) and HISTORY (past use and disturbance) for a compartment,
+   picked from its plots' comments: each sentence that names water (creek, wetland, flooding, water table …) or a past use or
+   disturbance (encampment, homestead, fill, dumping, ash cut for emerald ash borer, planting …), without repeats. A value set by hand
+   on the compartment (its HYDRO or HISTORY field) is used instead. The same source runs in Code.gs (the Excel, the client package)
+   and index.html (the geodatabase). */
+const MS_HYDRO_RX_ = /\b(creek|stream|river|brook|watercourse|tributary|pond|pool|puddl\w*|wetland|swamp\w*|marsh\w*|bog|fen|flood\w*|standing water|water ?table|ground ?water|seep\w*|ditch\w*|culvert|riffle|drain\w*|bull?rush\w*|cattail\w*|phragmites|vernal|ephemeral pool|stream ?bank|wet\b|wetter|saturated|water)/i;
+const MS_HIST_RX_ = /\b(encampment\w*|homeless|shelter|homestead|foundation|former|old (house|barn|farm|field|fence|road|building|driveway|orchard)|fill\b|filled|dump\w*|garbage|trash|litter|rubble|concrete|stumps?|cut\b|cutting|logged|logging|harvest\w*|thinned|ash borer|eab\b|planted|plantation|plantings?|storm|blowdown|windthrow|fire\b|burn\w*|mowed|mowing|cleared|clearing|vehicle\w*|fence\w*|grazing|pasture|orchard|construction|boulders?|restor\w*)/i;
+function msNotePick_(comments, kind, hand) {
+  const h = String(hand == null ? "" : hand).trim(); if (h) return h;
+  const rx = kind === "history" ? MS_HIST_RX_ : MS_HYDRO_RX_, seen = {}, out = [];
+  (comments || []).forEach(c => String(c == null ? "" : c).split(/(?<=[.!?;])\s+|\n+/).forEach(s => {
+    s = s.trim().replace(/[.;,\s]+$/, ""); if (!s || !rx.test(s)) return;
+    const k = s.toLowerCase().replace(/\s+/g, " "); if (seen[k]) return; seen[k] = 1; out.push(s.charAt(0).toUpperCase() + s.slice(1)); }));
+  let t = out.join("; "); if (t.length > 600) { t = t.slice(0, 600); t = t.slice(0, Math.max(t.lastIndexOf(" "), 400)) + " …"; }
+  return t; }
 /* one compartment's values: the Excel's row (Compartment Summary + Site Conditions), else the standanalysis feed, then the worked-out ones */
 function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
   const o={}, cell=(T,h)=>{ if(!T||!T.row) return undefined; const i=typeof h==="string"?T.head.indexOf(h):T.head.findIndex(x=>h.test(x)); return i<0?undefined:T.row[i]; };
@@ -17518,6 +17537,7 @@ function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
     o.ELC_CODE=e.code; o.ELC=e.type; o.ELC_FIT=e.fit; }
   if(o.VTOTPETHA!==undefined) o.VHAFUEL=o.VTOTPETHA; if(o.VTOTPET!==undefined) o.VFUELTOT=o.VTOTPET;      /* Chris: "the fuel wood volumes are the total volumes" */
   ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(own[k]) o[k]=own[k]; });
+  o.HYDRO=msNotePick_(own.notes, "water", own.HYDRO); o.HISTORY=msNotePick_(own.notes, "history", own.HISTORY);      /* v580 */
   if(plotDates&&plotDates.length) o.INVEDATE=plotDates.slice().sort().pop();
   return o; }
 function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{ K[propK_(t)]=t; }); const inT=t=>!!K[propK_(t)];
@@ -17529,6 +17549,7 @@ function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{
   L.push({name:"plots", title:"Plots", gtype:"POINT", cols:pc, rows:prow, desc:"FRI Plot Card plots — every column of the Sheet"});
   /* compartments */
   const cRows=[], cCols=["TRACT","COMPARTMENT","CLASS","CALC_HA","AREA_AC","ADJ_AC","LABEL","SOURCE"];
+  const plotNotes={}; (plots.rows||[]).forEach(p=>{ const c=String(p.COMMENT||"").trim(); if(!c) return; const k=propK_(p.TRACT||"")+"\u0001"+propK_(p.STANDID||""); (plotNotes[k]=plotNotes[k]||[]).push(c); });      /* v580: for HYDRO and HISTORY */
   const plotDates={}; (plots.rows||[]).forEach(p=>{ const d=String(p.DATE||"").slice(0,10); if(!/^\d{4}-\d\d-\d\d$/.test(d)) return; if(String(p.INANALYSIS||"Y").trim().toUpperCase()==="N") return; const k=propK_(p.TRACT||"")+"\u0001"+propK_(p.STANDID||""); (plotDates[k]=plotDates[k]||[]).push(d); });
   tracts.forEach(t=>{ let cs=[]; try{ cs=propCompsGeo_(t)||[]; }catch(e){}
     /* v510: the class, the acres, the adjusted acres and the label the printed maps use (name + area as the property chooses) */
@@ -17544,7 +17565,7 @@ function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{
       if(SA){ a=SA[propK_(t)+"\u0001"+propK_(c.name)]||SA[propK_(c.name)]; if(a&&a.tract&&propK_(a.tract)!==propK_(t)) a=null; SA_hit=!!a; }
       /* v551: the chosen inventory fields, from the Excel's Compartment Summary / Site Conditions rows (CSX), else the feed */
       { const key=propK_(t)+"\u0001"+propK_(c.name), X=CSX||{}, csr=X.cs&&(X.cs.by[key]||X.cs.by["\u0001"+propK_(c.name)]), str=X.site&&(X.site.by[key]||X.site.by["\u0001"+propK_(c.name)]);
-        const pd=plotDates[key]||[], cfo=(cfGet_(t,c.name)||{}).fields||{}, geo=(X.geo||{})[key]||{}, ser=X.se&&(X.se.by[key]||X.se.by["\u0001"+propK_(c.name)]), F=gxCfValues_(csr?{head:X.cs.head,row:csr}:null, str?{head:X.site.head,row:str}:null, a, v.CALC_HA, pd, Object.assign({}, geo, {LANDCLASS:cfo.LANDCLASS, ELC:cfo.ELC, __se:ser?{head:X.se.head,row:ser}:null}));
+        const pd=plotDates[key]||[], cfo=(cfGet_(t,c.name)||{}).fields||{}, geo=(X.geo||{})[key]||{}, ser=X.se&&(X.se.by[key]||X.se.by["\u0001"+propK_(c.name)]), F=gxCfValues_(csr?{head:X.cs.head,row:csr}:null, str?{head:X.site.head,row:str}:null, a, v.CALC_HA, pd, Object.assign({}, geo, {LANDCLASS:cfo.LANDCLASS, ELC:cfo.ELC, HYDRO:cfo.HYDRO, HISTORY:cfo.HISTORY, notes:plotNotes[key]||[], __se:ser?{head:X.se.head,row:ser}:null}));
         if(csr||a||pd.length){ SA_hit=true; gxCfChosen_().forEach(k=>{ v[k]=F[k]==null?"":F[k]; if(cCols.indexOf(k)<0) cCols.push(k); }); } }
       try{ const cf=cfGet_(t,c.name); if(cf&&cf.fields) Object.keys(cf.fields).forEach(k=>{ const kk=String(k).toUpperCase(); if(v[kk]!==undefined) return; v[kk]=cf.fields[k]; if(cCols.indexOf(kk)<0) cCols.push(kk); }); }catch(e){}
       try{ const cf=cfGet_(t,c.name); if(cf&&cf.fields&&(!SA_hit||v.AGE==="")&&cf.fields.AGE!=null&&String(cf.fields.AGE).trim()!==""){ v.AGE=ageNowTxt_(cf.fields); if(cCols.indexOf("AGE")<0) cCols.push("AGE"); } }catch(e){}
@@ -17904,13 +17925,15 @@ function gxFldSet_(w){ const l=w==="all"?GX_CF_.map(x=>x[0]):w==="none"?[]:GX_CF
 function fileShareFirst_(){ try{ return !!(window.matchMedia&&window.matchMedia("(pointer: coarse)").matches); }catch(e){ return false; } }
 /* v562: the plot_summary layer — one point per plot, with its own analysis (forest type, BA, QMD, stems, age, %AGS, volume,
    Plonski, stocking …), from the Sheet's plotsummary feed; only the chosen properties' plots. null when the Sheet sent none. */
-function gxPlotSumLayer_(PS, tracts){ if(!PS||!Array.isArray(PS.head)||!Array.isArray(PS.plots)) return null;
+/* v580 (Chris, 2026-12-14: "Yes" — each plot's own comments in the plot_summary layer too): COMMENT from the raw plot, by its PlotID */
+function gxPlotSumLayer_(PS, tracts, raw){ if(!PS||!Array.isArray(PS.head)||!Array.isArray(PS.plots)) return null;
+  const cm={}, iId=PS.head.indexOf("PLOTID"); ((raw&&raw.rows)||[]).forEach(p=>{ if(p&&p.PlotID!=null) cm[String(p.PlotID)]=p.COMMENT==null?"":String(p.COMMENT); });
   const K=new Set((tracts||[]).map(propK_)), ti=PS.head.indexOf("TRACT"), la=PS.head.indexOf("LAT"), lo=PS.head.indexOf("LON");
   if(la<0||lo<0) return null;
   const rows=[]; PS.plots.forEach(a=>{ if(!Array.isArray(a)) return; if(ti>=0&&K.size&&!K.has(propK_(a[ti]||""))) return;
     const lat=parseFloat(a[la]), lon=parseFloat(a[lo]); if(!(isFinite(lat)&&isFinite(lon)&&(lat||lon))) return;
-    const v={}; PS.head.forEach((h,i)=>{ const x=a[i]; v[h]=x==null?"":x; }); rows.push({g:{t:"POINT",c:[lat,lon]}, v}); });
-  return {name:"plot_summary", title:"Plot summary", gtype:"POINT", cols:PS.head.slice(), rows, desc:"Each plot's own results (forest type, basal area, QMD, stems, age, %AGS, volume, stocking …) — the raw plot data is in the plots layer"}; }
+    const v={}; PS.head.forEach((h,i)=>{ const x=a[i]; v[h]=x==null?"":x; }); v.COMMENT=iId>=0?(cm[String(a[iId])]||""):""; rows.push({g:{t:"POINT",c:[lat,lon]}, v}); });
+  return {name:"plot_summary", title:"Plot summary", gtype:"POINT", cols:PS.head.concat(["COMMENT"]), rows, desc:"Each plot's own results (forest type, basal area, QMD, stems, age, %AGS, volume, stocking …) — the raw plot data is in the plots layer"}; }
 async function gxRun_(opts){ if(_gx&&_gx.busy) return;
   opts=opts||{}; let tv=opts.tract!==undefined?opts.tract:(($("gxTract")||{}).value||"*");
   /* v551 (Chris, 2026-12-10: "can I select multiple properties?") — several properties, one per line */
@@ -17949,7 +17972,7 @@ async function gxRun_(opts){ if(_gx&&_gx.busy) return;
       try{ const nm=await rnOrnNames_(lio.roads.map(f=>(f.properties||{}).OGF_ID));
         lio.roads=lio.roads.map(f=>{ const id=String(Math.round(+((f.properties||{}).OGF_ID))), n=nm[id]; return Object.assign({},f,{properties:Object.assign({STREET_NAME:n||""},f.properties||{})}); }); }catch(e){} }
     const layers=gxLayers_(plots, tracts, lio, SA, CSX);
-    { const L=gxPlotSumLayer_(PS, tracts); if(L) layers.splice(1,0,L); }      /* v562: after the raw plots, before the compartments */
+    { const L=gxPlotSumLayer_(PS, tracts, plots); if(L) layers.splice(1,0,L); }      /* v562: after the raw plots, before the compartments */
     const want=[]; if(withPh){ layers[0].rows.forEach(r=>gxPhotoNames_(r.v.PHOTOS).forEach(n=>want.push({name:n, key:r.v.PHOTO_KEY, layer:"plots"})));
       layers.find(l=>l.name==="map_points").rows.forEach(r=>gxPhotoNames_(r.v.PHOTOS).forEach(n=>want.push({name:n, key:r.v.PHOTO_KEY, layer:"map_points"}))); }
     if(want.length>GX_BIG_PHOTOS && !opts.yes && !confirm(want.length+" photos — roughly "+Math.round(want.length*0.25)+"–"+Math.round(want.length*0.6)+" MB to download and pack.\n\nOn a device this is slow and can run out of memory; a laptop on Wi-Fi is better. Go ahead?")){ gxSay_("Stopped — choose one property, or Drive links only."); return null; }
@@ -18891,7 +18914,7 @@ function csetFromDevice_(){ let word=false; try{ word=STORE&&STORE.getItem("fi_r
 function csetToDevice_(o){ o=o||{}; try{ if(!STORE) return;
   STORE.setItem("fi_repTabs",JSON.stringify(o.tabs||{})); STORE.setItem("fi_repCs",JSON.stringify(o.cs||{})); STORE.setItem("fi_repPs",JSON.stringify(o.ps||{})); STORE.setItem("fi_repWord",o.word?"1":"0");
   if(Array.isArray(o.gxCols)) gxCfSave_(o.gxV===GX_CF_V_?o.gxCols:gxCfFix_(o.gxCols));      /* v572: a setup saved earlier gets REGNINDX for SITEINDEX */
-  const cp=Object.assign({}, cpOpts_(), o.pkg||{}); cp.cs=REP_CS_.filter(c=>(o.cs||{})[c[0]]!==false).map(c=>c[0]); cp.ps=REP_PS_.filter(c=>(o.ps||{})[c[0]]!==false).map(c=>c[0]); cpSaveOpts_(cp);
+  const cp=Object.assign({}, cpOpts_(), o.pkg||{}); cp.cs=REP_CS_.filter(c=>repCsOn_(o.cs||{},c[0])).map(c=>c[0]); cp.ps=REP_PS_.filter(c=>repCsOn_(o.ps||{},c[0])).map(c=>c[0]);      /* v580: the off-until-ticked ones stay off */ cpSaveOpts_(cp);
   if(o.deliver) deliverSet_(o.deliver); }catch(e){} }
 function csetOutsTxt_(s){ const on=(s.opts&&s.opts.outs)||{}; return CSET_OUTS_.filter(x=>on[x[0]]).map(x=>x[1].replace(/ —.*$/,"").replace(/^\S+\s/,"")).join(" · ")||"nothing ticked"; }
 function csetAllTracts_(extra){ const s={}; propTracts_().forEach(t=>{ s[propK_(t)]=t; }); (extra||[]).forEach(t=>{ if(t&&!s[propK_(t)]) s[propK_(t)]=t; });
