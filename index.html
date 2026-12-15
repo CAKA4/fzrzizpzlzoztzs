@@ -6985,7 +6985,7 @@ function archOpen_(t){
   if(t && !ts.some(x=>propK_(x)===propK_(t))) ts.unshift(t);
   showInfoSheet_("🗄 Past inventories",
     `<div style="font-size:13px;line-height:1.5;color:#cfe6d4;margin-bottom:8px">When new plots replace an old inventory, <b>archive</b> the old plots. They are kept on the Sheet (the Archived Plots tab), but the results, reports and exports use the current plots only. You can still see them on the map, compare them in Excel, and bring them back.</div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="archT" onchange="archLoad_(this.value)" style="width:100%;padding:8px;border-radius:8px;margin-bottom:10px">${ts.map(x=>`<option value="${esc(x)}"${propK_(x)===propK_(t)?" selected":""}>${esc(x)}</option>`).join("")}</select>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="archT" onchange="archLoad_(this.value)" style="width:100%;padding:8px;border-radius:8px;margin-bottom:10px">${propOptsHtml_(ts,t,null)}</select>`+
     `<div id="archBody"><div class="hint">Reading the Sheet…</div></div>`);
   archLoad_(($("archT")||{}).value||t);
 }
@@ -7197,7 +7197,7 @@ function areaXlsxOpen_(){ const ts=areaTracts_(), cur=propActiveTract_();
   if(!ts.length){ toast("No property has compartments on this device yet",true); return; }
   showInfoSheet_("📐 Compartment areas only — Excel",
     `<div style="font-size:13px;line-height:1.45;color:#cfe6d4;margin-bottom:10px">Just the areas — no plot data. Every compartment's area — m² (1 decimal), hectares and acres (4 decimals), and adjusted acres — with totals by class and for the property. Works for a property with no plots.</div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="areaXT" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${ts.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("")}</select>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="areaXT" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,cur,null)}</select>`+
     deliverPick_()+`<button type="button" class="btn submit" style="width:100%" onclick="areaXlsx_(($('areaXT')||{}).value, deliverChosen_())">📗 Make the workbook</button>`); }
 /* v461 — what the export is for (Chris, 2026-11-06). Every plot counts in the inventory summaries; this panel
    adds (1) which years' plots to use — an earlier survey of the same property can be left out — and (2) a
@@ -7378,7 +7378,7 @@ function fetchTractList_(preselect){
 }
 /* v551 — the report for several properties: the chosen one plus those ticked under "＋ More properties", one per line */
 function repMoreHtml_(){ const sel=$("reportTractSel"); if(!sel) return ""; const cur=sel.value; const ts=[...sel.options].map(o=>o.value).filter(v=>v&&String(v).indexOf(AREA_ONLY_)!==0&&v!==cur);
-  return ts.length?ts.map(t=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" class="repMt" value="${esc(t)}"><span>${esc(t)}</span></label>`).join(""):`<div style="font-size:12px;color:#8fae95">No other properties with plots.</div>`; }
+  return ts.length?propChecksHtml_(ts, t=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" class="repMt" value="${esc(t)}"><span>${esc(t)}</span></label>`):`<div style="font-size:12px;color:#8fae95">No other properties with plots.</div>`; }
 function repMoreToggle_(d){ if(d&&d.open){ const b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); } }
 function repTracts_(){ const t=$("reportTractSel").value; if(!t||String(t).indexOf(AREA_ONLY_)===0) return t; const more=[...document.querySelectorAll(".repMt")].filter(i=>i.checked).map(i=>i.value).filter(v=>v!==t);
   return more.length?[t].concat(more).join("\n"):t; }
@@ -12276,7 +12276,7 @@ function tractPick_(title, tracts, done){
     `<div style="color:#a9c9b0;font-size:12px;margin-bottom:6px">Which properties? Every plot in the ticked properties goes in the file.</div>`+
     `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" onclick="tractPickAll_(true)" style="flex:1;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;font:inherit;font-size:12px">Tick all</button>`+
     `<button type="button" onclick="tractPickAll_(false)" style="flex:1;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;font:inherit;font-size:12px">Untick all</button></div>`+
-    ts.map(row).join("")+
+    propChecksHtml_(ts, t=>row(t, ts.indexOf(t)))+      /* v586: by place */
     `<button type="button" id="tpGo" onclick="tractPickGo_()" style="display:block;width:100%;margin-top:10px;padding:12px;border-radius:8px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:14px;font-weight:600">Export shapefile</button>`,
     ()=>{ _tpDone=null; });
 }
@@ -15595,6 +15595,18 @@ function propOptsHtml_(list, cur, blank, lab){ list=list||[];
   let h=blank!=null?`<option value="">${esc(blank)}</option>`:""; const gs=propLocGroups_(list);
   if(gs.length<2) return h+list.map(o).join("");
   return h+gs.map(([n,ts])=>`<optgroup label="${esc(n+" ("+ts.length+")")}">`+ts.map(o).join("")+`</optgroup>`).join(""); }
+/* v586 (Chris, 2026-12-15, Menu → Export → For QGIS → Property boundary: "I see all 78 properties … the Mississauga properties are
+   scattered throughout this, and it's difficult to identify which ones are York Region Forest, which ones are Mississauga"): the tick
+   lists of properties (exports, geodatabase, saved export sets, the report's "More properties", plot exports) are grouped by place too,
+   each place with a heading and its own "Tick all" (a second tap unticks them). row(t) = one property's <label>…</label>. */
+function propChecksHtml_(list, row){ list=list||[]; try{ propLocEnsure_(); }catch(e){}
+  const gs=propLocGroups_(list); if(gs.length<2) return list.map(row).join("");
+  return gs.map(([n,ts])=>`<div class="pgGrp" style="margin:0 0 6px">`+
+    `<div style="display:flex;align-items:center;gap:8px;margin:8px 0 2px;padding:4px 0;border-bottom:1px solid #2f7a44"><b style="flex:1;font-size:14px;color:#9fe0b0">${esc(n)} <span style="font-weight:400;color:#8fae95">(${ts.length})</span></b>`+
+    `<button type="button" onclick="propGrpTick_(this)" style="flex:none;padding:4px 10px;border-radius:7px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;font:inherit;font-size:12px">Tick all</button></div>`+
+    ts.map(row).join("")+`</div>`).join(""); }
+function propGrpTick_(b){ const g=b&&b.closest&&b.closest(".pgGrp"); if(!g) return; const cs=[...g.querySelectorAll('input[type="checkbox"]')]; const on=!cs.every(c=>c.checked);
+  cs.forEach(c=>{ if(c.checked!==on){ c.checked=on; try{ c.dispatchEvent(new Event("change",{bubbles:true})); }catch(e){} } }); b.textContent=on?"Untick all":"Tick all"; }
 /* v458 — making a map, where someone new to the app looks for it (Chris, 2026-11-05: "have the make a map button in that
    location rather than hidden in the property details and Mfip areas … user-friendly for people who don't know anything
    about the app"). Layers → Property, right under the property chooser: one plainly-named block, each button saying what
@@ -17933,7 +17945,7 @@ function invOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="fun
   const opt=t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`;
   showInfoSheet_("📋 Raw plot data and photos",
     `<div style="font-size:13px;line-height:1.45;margin-bottom:10px">The plots exactly as recorded — no summaries or analysis (for those, use 📊 Inventory report). An <b>Excel workbook</b> of the plots from the Sheet — a summary by property, every plot with every column, and a <b>Photos</b> tab with a link to each photo — and the <b>photos</b> in a zip, in a folder for each property and compartment.</div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="invTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${ts.map(opt).join("")}<option value="*"${cur?"":" selected"}>Every property</option></select>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="invTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,cur,null)}<option value="*"${cur?"":" selected"}>Every property</option></select>`+
     `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
     `<label style="display:block;margin:4px 0"><input type="radio" name="invPh" value="in" checked> The workbook and the photos, zipped <span style="color:#8fae95;font-size:12px">(about 0.6 MB a photo; over ${INV_PART_MB} MB comes in parts — every property: use a laptop on Wi-Fi)</span></label>`+
     `<label style="display:block;margin:4px 0 12px"><input type="radio" name="invPh" value="link"> The workbook only — the photos as links</label>`+
@@ -18029,7 +18041,7 @@ function gxOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><span style="flex:1;font-size:13px;color:#cfe3d2"><b>Properties</b> — tick one or several; they go into one geodatabase</span>`+
       `<button type="button" class="btn ghost" style="width:auto;margin:0;padding:5px 10px;font-size:13px" onclick="document.querySelectorAll('.gxMt').forEach(i=>i.checked=true);gxMtCount_()">All</button>`+
       `<button type="button" class="btn ghost" style="width:auto;margin:0;padding:5px 10px;font-size:13px" onclick="document.querySelectorAll('.gxMt').forEach(i=>i.checked=false);gxMtCount_()">None</button></div>`+
-    `<div id="gxMulti" style="margin:0 0 4px;max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">${ts.length?ts.map(t=>`<label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:5px 0"><input type="checkbox" class="gxMt" style="width:20px;height:20px" onchange="gxMtCount_()" value="${esc(t)}"${(cur?propK_(t)===propK_(cur):ts.length===1)?" checked":""}><span>${esc(t)}</span></label>`).join(""):`<div style="font-size:13px;color:#8fae95">No properties on this device yet — the export takes every plot in the Sheet.</div>`}</div>`+
+    `<div id="gxMulti" style="margin:0 0 4px;max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">${ts.length?propChecksHtml_(ts, t=>`<label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:5px 0"><input type="checkbox" class="gxMt" style="width:20px;height:20px" onchange="gxMtCount_()" value="${esc(t)}"${(cur?propK_(t)===propK_(cur):ts.length===1)?" checked":""}><span>${esc(t)}</span></label>`):`<div style="font-size:13px;color:#8fae95">No properties on this device yet — the export takes every plot in the Sheet.</div>`}</div>`+
     `<div id="gxMtN" style="font-size:12px;color:#a9c9b0;margin:0 0 12px"></div>`+
     `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
     `<label style="display:block;margin:4px 0"><input type="radio" name="gxPh" value="in" checked> In the package — attached in the geodatabase <span style="color:#8fae95;font-size:12px">(one property: a minute or two on Wi-Fi; a whole season: use a laptop)</span></label>`+
@@ -19120,7 +19132,7 @@ function csetListHtml_(){ const L=CSET_LIST.slice().sort((a,b)=>String(a.name).l
 function csetTractsHtml_(chosen, pfx){ const ch=new Set((chosen||[]).map(propK_)), all=csetAllTracts_(chosen);
   if(!all.length) return `<div class="hint">No properties on this device yet.</div>`;
   return `<div style="display:flex;gap:6px;margin:0 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="document.querySelectorAll('.${pfx}').forEach(function(i){i.checked=true})">All</button><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="document.querySelectorAll('.${pfx}').forEach(function(i){i.checked=false})">None</button></div>`+
-    `<div style="max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">`+all.map(t=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" class="${pfx}" value="${esc(t)}"${ch.has(propK_(t))?" checked":""} style="width:20px;height:20px;flex:none"><span>${esc(t)}${csetKnown_(t)?"":` <span style="color:#e9c46a;font-size:12px">· not on this device (renamed or deleted?)</span>`}</span></label>`).join("")+`</div>`; }
+    `<div style="max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">`+propChecksHtml_(all, t=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" class="${pfx}" value="${esc(t)}"${ch.has(propK_(t))?" checked":""} style="width:20px;height:20px;flex:none"><span>${esc(t)}${csetKnown_(t)?"":` <span style="color:#e9c46a;font-size:12px">· not on this device (renamed or deleted?)</span>`}</span></label>`)+`</div>`; }      /* v586: by place */
 function csetChosen_(pfx){ return [...document.querySelectorAll("."+pfx)].filter(i=>i.checked).map(i=>i.value); }
 function csetEdit_(id, preset){ const s=id?CSET_LIST.find(x=>x.id===id):null; if(id&&!s) return;
   if(!_csetSnap) _csetSnap=csetSnap_();      /* the pickers below save as they are ticked: the device's own choices come back after */
@@ -19238,7 +19250,7 @@ function cpOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
   const box=(inner)=>`<div style="margin:0 0 6px 31px">${inner}</div>`, sel=(id,opts,v)=>`<select id="${id}" style="width:100%;padding:7px;border-radius:8px;font-size:14px">${opts.map(x=>`<option value="${x[0]}"${String(x[0])===String(v)?" selected":""}>${esc(x[1])}</option>`).join("")}</select>`;
   showInfoSheet_("📦 Client package — PDF",
     `<div style="font-size:13px;line-height:1.45;color:#cfe6d4;margin-bottom:10px">One PDF for the client, with any of the parts below, in this order. Tick what to include.</div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="cpTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:6px">${ts.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("")}</select>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="cpTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:6px">${propOptsHtml_(ts,cur,null)}</select>`+
     chk("cpTitle",o.title,"Title page and contents")+box(`<textarea id="cpIntro" rows="2" placeholder="A few lines for the title page (optional)" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${esc(o.intro||"")}</textarea>`)+
     chk("cpMaps",o.maps,"Maps","Drawn with your 🖨 Make a map settings (title, layers, plot dots)")+box(sel("cpMapMode",[["auto","One map, or one for each group of compartments when they are far apart"],["one","One map of the whole property"],["groups","One map for each group of compartments"]],o.mapMode))+
     chk("cpMftip",o.mftip,"MFTIP Maps 4, 6 and 7","Surrounding area, detailed aerial map, planned activities — with the schedule of planned activities")+
@@ -19811,7 +19823,7 @@ function exOpen_(){
   if(!all.length){ toast("Nothing to export yet — no property has a record, an outline, compartments, points or lines on this device",true); return; }
   const h=`<div style="font-size:12px;color:#a9c9b0;line-height:1.5;margin-bottom:8px">Tick the properties. One zip: a folder per property with its outline, compartments, points, lines and areas as shapefiles (UTM 17N) and GeoJSON, plus <b>All_properties</b> with every layer merged and a TRACT field — for bringing everything into ArcGIS at once. Downloaded here and copied to the Layers folder in Drive.</div>`+
     `<label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:14px;color:#eafae8;border-bottom:1px solid #2a4030;margin-bottom:4px"><input type="checkbox" id="exAll" onchange="document.querySelectorAll('.exT').forEach(function(c){ c.checked=document.getElementById('exAll').checked; })" style="width:20px;height:20px"> <b>Select all</b> (${all.length})</label>`+
-    all.map((t,i)=>`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" class="exT" value="${esc(t)}" ${propK_(t)===propK_(cur)?"checked":""} style="width:20px;height:20px"> ${esc(t)}</label>`).join("")+
+    propChecksHtml_(all, t=>`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" class="exT" value="${esc(t)}" ${propK_(t)===propK_(cur)?"checked":""} style="width:20px;height:20px"> ${esc(t)}</label>`)+      /* v586: by place */
     `<div style="display:flex;gap:8px;margin:14px 0 6px"><button type="button" class="btn submit" style="flex:1" onclick="exGo_()">⤓ Export the zip</button><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_()">Cancel</button></div>`;
   showDataSheet_("Export all layers", h);
 }
