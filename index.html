@@ -1541,7 +1541,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-14 · v582";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-15 · v583";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7222,7 +7222,8 @@ const REP_TABS_=[["Property Description","Property description (written summary)
    excel compartment and plot summaries pick list of fields"): the Compartment Summary and Plot Summary columns are listed under the
    geodatabase list's headings (GX_CF_), in its order; Location is the Plot Summary's own. Display only — the worksheets keep their order. */
 const REP_GRPS_=["Location","Stand","Composition","Age","Structure","Size classes","Regeneration","Ground & shrubs","Volume & stocking","Wildlife","Notes","Mississauga only — City of Mississauga fields"];
-function repGrpOf_(k){ if(k==="Water Features"||k==="Past Use") return "Mississauga only — City of Mississauga fields"; if(k==="Lat"||k==="Long") return "Location"; if(/^(Forest Type|ELC|Plots|Area ha)/.test(k)) return "Stand"; if(/Comp \(>9cm\)|^Sap Comp$/.test(k)) return "Composition";
+const MS_XTRA_KEYS_=["Water Features","Past Use","Snag DBH","Cavity DBH","CWD DBH","Invasives","Species at Risk","Stick Nests","Wildlife Notes","Sawlog fbm/ha","Total Sawlog fbm"];
+function repGrpOf_(k){ if(MS_XTRA_KEYS_.indexOf(k)>=0) return "Mississauga only — City of Mississauga fields"; if(k==="Lat"||k==="Long") return "Location"; if(/^(Forest Type|ELC|Plots|Area ha)/.test(k)) return "Stand"; if(/Comp \(>9cm\)|^Sap Comp$/.test(k)) return "Composition";
   if(/^(Age|Year Est)/.test(k)) return "Age"; if(/^(BA|Stems) (Sapling|Pole|Small|Medium|Large|XLarge) /.test(k)) return "Size classes";
   if(/^(BA m²\/ha|QMD cm|Stems\/ha|Ht m|Canopy Closure %|% AGS|Total Stems)$/.test(k)) return "Structure"; if(/^(Adv|Early|Desirable|Regen)/.test(k)) return "Regeneration";
   if(/^(% Moss|% Herbs|% Grasses|Ground Species|Shrub)/.test(k)) return "Ground & shrubs"; if(/^(Vol|Cords|Plonski|Stocking|Yield|Total m³|Total Cords)/.test(k)) return "Volume & stocking";
@@ -7240,10 +7241,14 @@ const REP_CS_=[["Forest Type","Forest type (York Region)"],["Forest Type MI","Fo
   ["% Moss","Moss cover (%)"],["% Herbs","Herb cover (%)"],["% Grasses/Sedges","Grass and sedge cover (%)"],["Ground Species Observed","Ground vegetation species"],["Shrub Comp","Shrub composition"],["Shrub sph","Shrubs (stems/ha)"],
   ["Vol m³/ha","Total volume, Petawawa equations (m³/ha)"],["Cords/ha","Total volume, Petawawa equations (cords/ha)"],["Plonski Vol","Normal-yield volume, Plonski tables (m³/ha)"],["Stocking Ratio","Stocking, basal area ÷ Plonski tables"],["Vol Ratio","Volume ratio, Petawawa ÷ Plonski"],["Yield Gap","Yield gap, Plonski − Petawawa (m³/ha)"],
   ["Cavity/ha","Cavity trees/ha"],["CWD/ha","Coarse woody debris/ha"],["Snags/ha","Snags/ha"],["Total Stems","Total stems, whole compartment"],["Total m³","Total volume, Petawawa equations, whole compartment (m³)"],["Total Cords","Total volume, Petawawa equations, whole compartment (cords)"],["Crew Notes","Crew notes summary"],
-  ["Water Features","Water features, from the plot comments (HYDRO)"],["Past Use","Past use and disturbance, from the plot comments (HISTORY)"]];      /* v580 */
+  ["Water Features","Water features, from the plot comments — Mississauga (HYDRO)"],["Past Use","Past use and disturbance, from the plot comments — Mississauga (HISTORY)"],      /* v580 */
+  /* v583 (Chris, 2026-12-15: "note these fields as Mississauga in the pick list"): the rest of the City's compartment fields */
+  ["Snag DBH","Snag average diameter, cm — Mississauga (SNAGDBH)"],["Cavity DBH","Cavity tree average diameter, cm — Mississauga (CAVDBH)"],["CWD DBH","Fallen log average diameter, cm — Mississauga (CWDDBH)"],
+  ["Invasives","Invasive species and abundance — Mississauga (INVASPEC)"],["Species at Risk","Species at risk — Mississauga (SAROSPP)"],["Stick Nests","Stick nests — Mississauga (STICNEST)"],["Wildlife Notes","Wildlife notes — Mississauga (WILDLIFE)"],
+  ["Sawlog fbm/ha","Sawlog volume, Ontario log rule (fbm/ha) — Mississauga (VHALOG)"],["Total Sawlog fbm","Sawlog volume, whole compartment (fbm) — Mississauga (VLOGTOT)"]];
 const REP_CS_KEY_=["Forest Type","Plots","Area ha","Comp (>9cm)","BA m²/ha","QMD cm","Stems/ha","Age","Age Source","Ht m","% AGS","Adv Comp","Early Comp","Regen Class","Shrub Comp","Vol m³/ha","Stocking Ratio","Crew Notes"];
 /* v573 (Chris: "Include both as options in the list to choose"): the Mississauga forest type is off until ticked, so it is kept as true or false */
-const REP_CS_OFF0_=["Forest Type MI","Water Features","Past Use"];      /* v580: Mississauga's HYDRO and HISTORY, off until ticked */
+const REP_CS_OFF0_=["Forest Type MI","Water Features","Past Use","Snag DBH","Cavity DBH","CWD DBH","Invasives","Species at Risk","Stick Nests","Wildlife Notes","Sawlog fbm/ha","Total Sawlog fbm"];      /* v583: and the City's other fields */      /* v580: Mississauga's HYDRO and HISTORY, off until ticked */
 function repCsOn_(o,k){ return REP_CS_OFF0_.indexOf(k)>=0?o[k]===true:o[k]!==false; }
 function repCsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repCs"))||"{}")||{}; }catch(e){ o={}; } return o; }
 function repCsHtml_(){ const off=repCsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
@@ -9026,9 +9031,18 @@ function normalizeFC(gj){
   feats=feats.filter(f=>f&&f.geometry&&(f.geometry.type==="Polygon"||f.geometry.type==="MultiPolygon"));
   return { type:"FeatureCollection", features:feats };
 }
+/* v583 (Chris, 2026-12-15: "will an example be available of what's in the field so it is clear what is being picked?"): each field of
+   the compartment file is offered with up to three of its values, e.g. "woodland_n — Rathwood District Park, Dixie Woods …" */
+function bfOptLbl_(k){ const s=[]; ((BOUND&&BOUND.features)||[]).some(f=>{ const v=f&&f.properties?f.properties[k]:null; const t=v==null?"":String(v).trim(); if(t&&s.indexOf(t)<0) s.push(t.length>24?t.slice(0,23)+"…":t); return s.length>=3; });
+  return k+" — "+(s.length?s.join(", "):"empty"); }
+/* v583: the property field is the one whose values name the properties already set up (the City's layer: woodland_n, not ownership "Miss") */
+function bfTractGuess_(keys){ let have={}; try{ Object.values(PROPS.props||{}).forEach(p=>{ if(p&&p.tract) have[propK_(p.tract)]=1; }); (typeof tracts!=="undefined"&&Array.isArray(tracts)?tracts:[]).forEach(t=>{ have[propK_(t)]=1; }); }catch(e){}
+  if(!Object.keys(have).length) return ""; let best="", bn=0;
+  keys.forEach(k=>{ const seen={}; let n=0; ((BOUND&&BOUND.features)||[]).forEach(f=>{ const v=f&&f.properties?f.properties[k]:null; const t=propK_(v==null?"":String(v)); if(t&&have[t]&&!seen[t]){ seen[t]=1; n++; } }); if(n>bn){ bn=n; best=k; } });
+  return best; }
 function pickStandField(){
   const keys=BOUND.features.length?Object.keys(BOUND.features[0].properties||{}):[];
-  const sel=$("standFieldSel"); sel.innerHTML=keys.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join("");
+  const sel=$("standFieldSel"); sel.innerHTML=keys.map(k=>`<option value="${esc(k)}">${esc(bfOptLbl_(k))}</option>`).join("");
   if(!standField || !keys.includes(standField)){
     standField = keys.find(k=>/stand|comp|cmpt|cmp|poly|unit|sfu|label|name|id/i.test(k)) || keys[0] || null;
   }
@@ -9037,7 +9051,7 @@ function pickStandField(){
   // Age field selector — optional; "— none —" first, then all fields. Auto-guess a plausible age column.
   const asel=$("ageFieldSel");
   if(asel){
-    asel.innerHTML=`<option value="">— none —</option>`+keys.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join("");
+    asel.innerHTML=`<option value="">— none —</option>`+keys.map(k=>`<option value="${esc(k)}">${esc(bfOptLbl_(k))}</option>`).join("");
     if(ageField && !keys.includes(ageField)) ageField=null;
     if(!ageField){ ageField = keys.find(k=>/^age$|ageclass|age_?cl|standage|stand_age|origin|yearorig|estage|age_?yr/i.test(k)) || ""; }
     asel.value=ageField||"";
@@ -9054,9 +9068,9 @@ function pickStandField(){
   }
   const tsel=$("tractFieldSel");
   if(tsel){
-    tsel.innerHTML=`<option value="">— none —</option>`+keys.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join("");
+    tsel.innerHTML=`<option value="">— none —</option>`+keys.map(k=>`<option value="${esc(k)}">${esc(bfOptLbl_(k))}</option>`).join("");
     if(tractField && !keys.includes(tractField)) tractField=null;
-    if(!tractField){ tractField = keys.find(k=>/tract|property|prop_?name|propname|owner|ownership|parcel|woodlot|farm/i.test(k)) || ""; }
+    if(!tractField){ tractField = bfTractGuess_(keys) || keys.find(k=>/tract|property|prop_?name|propname|owner|ownership|parcel|woodlot|farm/i.test(k)) || ""; }
     tsel.value=tractField||"";
     $("tractFieldRow").style.display = keys.length ? "flex" : "none";
     // Does the layer actually carry a non-blank tract anywhere? If not, surface the manual Tract name box.
@@ -9072,7 +9086,7 @@ function pickStandField(){
   }
   const arsel=$("areaFieldSel");
   if(arsel){
-    arsel.innerHTML=`<option value="">— calculate from shape —</option>`+keys.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join("");
+    arsel.innerHTML=`<option value="">— calculate from shape —</option>`+keys.map(k=>`<option value="${esc(k)}">${esc(bfOptLbl_(k))}</option>`).join("");
     if(areaField && !keys.includes(areaField)) areaField=null;
     if(!areaField){ areaField = keys.find(k=>!/adj/i.test(k)&&/(^|_)ha(_|$)|hectare|area_?ha|areaha|gross_?ha|net_?ha|legal_?area|planar_?ha/i.test(k)) || ""; }
     arsel.value=areaField||"";
@@ -9081,7 +9095,7 @@ function pickStandField(){
   /* v386: acres and adjusted acres fields — guessed from the names, and the cruiser can change them. */
   const acsel=$("acFieldSel"), adjsel=$("adjFieldSel");
   if(acsel&&adjsel){
-    const opts=`<option value="">— none (from the hectares) —</option>`+keys.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join("");
+    const opts=`<option value="">— none (from the hectares) —</option>`+keys.map(k=>`<option value="${esc(k)}">${esc(bfOptLbl_(k))}</option>`).join("");
     acsel.innerHTML=opts; adjsel.innerHTML=opts.replace("none (from the hectares)","none (shared out from the MPAC acres)");
     if(acField && !keys.includes(acField)) acField=null;
     if(adjField && !keys.includes(adjField)) adjField=null;
@@ -17246,7 +17260,13 @@ const GX_CF_=[
   ["SOILS","Soil (province's Soil Survey Complex, main soil under the compartment)","Site",null],["PHYSIO","Physiographic region (Chapman & Putnam)","Site",null],["LANDFORM","Physiographic landform (Chapman & Putnam)","Site",null],
   ["COMMENT","Crew notes summary","Notes","Crew Notes"],
   /* v580: the City of Mississauga's own fields, picked from the plot comments (msNotePick_), or as set on the compartment */
-  ["HYDRO","Water features, from the plot comments","Mississauga only — City of Mississauga fields",null],["HISTORY","Past use and disturbance, from the plot comments","Mississauga only — City of Mississauga fields",null]];
+  ["HYDRO","Water features, from the plot comments","Mississauga only — City of Mississauga fields",null],["HISTORY","Past use and disturbance, from the plot comments","Mississauga only — City of Mississauga fields",null],
+  /* v583: the rest of the City's fields, worked out from the plots on the server (gxcomp's ms table, msWildOf_ in Code.gs) */
+  ["SNAGDBH","Snag average diameter (cm), from the plots' tally","Mississauga only — City of Mississauga fields","ms:SNAGDBH"],["CAVDBH","Cavity tree average diameter (cm)","Mississauga only — City of Mississauga fields","ms:CAVDBH"],
+  ["CWDDBH","Fallen log (coarse woody debris) average diameter (cm)","Mississauga only — City of Mississauga fields","ms:CWDDBH"],["INVASPEC","Invasive species and highest abundance recorded","Mississauga only — City of Mississauga fields","ms:INVASPEC"],
+  ["SAROSPP","Species at risk recorded or tallied","Mississauga only — City of Mississauga fields","ms:SAROSPP"],["STICNEST","Stick nests recorded, by plot","Mississauga only — City of Mississauga fields","ms:STICNEST"],
+  ["WILDLIFE","Wildlife notes from the plots","Mississauga only — City of Mississauga fields","ms:WILDLIFE"],
+  ["VHALOG","Sawlog volume, Ontario log rule (fbm/ha), from the log counts","Mississauga only — City of Mississauga fields","ms:VHALOG"],["VLOGTOT","Sawlog volume, whole area (fbm)","Mississauga only — City of Mississauga fields",null]];
 /* v561 — ELC vegetation type, 1998 Southern Ontario ELC First Approximation (Lee et al. 1998) codes and names as TRCA's 2022
    vegetation-community list gives them, with TRCA's lettered local types marked "(local type)" (Chris, 2026-12-12: "the 1998
    version"; all treed types — forest, treed swamp, plantation; pick by species composition and moisture; flag weak fits; local
@@ -17543,7 +17563,7 @@ function msNotePick_(comments, kind, hand) {
 /* one compartment's values: the Excel's row (Compartment Summary + Site Conditions), else the standanalysis feed, then the worked-out ones */
 function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
   const o={}, cell=(T,h)=>{ if(!T||!T.row) return undefined; const i=typeof h==="string"?T.head.indexOf(h):T.head.findIndex(x=>h.test(x)); return i<0?undefined:T.row[i]; };
-  GX_CF_.forEach(([f,,,h])=>{ if(h==null) return; const v=typeof h==="string"&&h.indexOf("site:")===0?cell(site,h.slice(5)):typeof h==="string"&&h.indexOf("se:")===0?cell(own.__se,h.slice(3)):cell(cs,h); if(v!==undefined) o[f]=v; });
+  GX_CF_.forEach(([f,,,h])=>{ if(h==null) return; const v=typeof h==="string"&&h.indexOf("site:")===0?cell(site,h.slice(5)):typeof h==="string"&&h.indexOf("se:")===0?cell(own.__se,h.slice(3)):typeof h==="string"&&h.indexOf("ms:")===0?cell(own.__ms,h.slice(3)):cell(cs,h); if(v!==undefined) o[f]=v; });
   if(a){ const A={FORTYPE:a.ft, PLOTS:a.nplots, SPECCOMP:a.comp, SAPLCOMP:a.sapComp, BASAAREA:a.ba, AVERDBH:a.qmd, OVERDENS:a.stems,
       AGE:(a.age==null||a.age==="")?"":(a.ageRange?String(a.ageRange).replace(/\u2013/g,"-"):String(a.age))+(a.ageEst&&!a.ageLayer?"*":""), AGESOURCE:a.ageSrc, HT:a.ht, AGSPCNT:a.ags,
       VTOTPETHA:a.vol, CORDSHA:a.cords, STOCKING:a.stk, CANOPCLOS:a.cc, COMPADVA:a.advComp, DENSADVA:a.advSph, COMPEARL:a.earlyComp, DENSEARL:a.earlySph,
@@ -17556,6 +17576,7 @@ function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
   if(o.HA===undefined||o.HA==="") o.HA=ha==null?"":+ha.toFixed(4);
   const tot=(src,dst,dec)=>{ const v=n(o[src]); if(ha!=null&&v!=null&&(o[dst]===undefined||o[dst]==="")) o[dst]=+(v*ha).toFixed(dec); };
   tot("BASAAREA","BASATOTA",2); tot("OVERDENS","OVERSTEM",0); tot("VTOTPETHA","VTOTPET",1); tot("CORDSHA","CORDSTOT",1); tot("DENSADVA","TOTADV",0); tot("DENSEARL","TOTEARL",0);
+  tot("VHALOG","VLOGTOT",0);      /* v583 */
   [["DENSAPLI","TOTSAPLI"],["DENPOLES","TOTPOLES"],["DENSMALL","TOTSMALL"],["DENMEDIU","TOTMEDIU"],["DENLARGE","TOTLARGE"],["DENXLARG","TOTXLARG"]].forEach(([s2,d])=>tot(s2,d,0));
   if(o.AGE!=null&&o.AGE!=="") o.YEAREST=yearEst_(o.AGE);
   if(!o.AGECLASS&&n(o.AGE)>0) o.AGECLASS=Math.ceil(n(o.AGE)/5)*5;
@@ -17594,9 +17615,9 @@ function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{
       if(SA){ a=SA[propK_(t)+"\u0001"+propK_(c.name)]||SA[propK_(c.name)]; if(a&&a.tract&&propK_(a.tract)!==propK_(t)) a=null; SA_hit=!!a; }
       /* v551: the chosen inventory fields, from the Excel's Compartment Summary / Site Conditions rows (CSX), else the feed */
       { const key=propK_(t)+"\u0001"+propK_(c.name), X=CSX||{}, csr=X.cs&&(X.cs.by[key]||X.cs.by["\u0001"+propK_(c.name)]), str=X.site&&(X.site.by[key]||X.site.by["\u0001"+propK_(c.name)]);
-        const pd=plotDates[key]||[], cfo=(cfGet_(t,c.name)||{}).fields||{}, geo=(X.geo||{})[key]||{}, ser=X.se&&(X.se.by[key]||X.se.by["\u0001"+propK_(c.name)]), F=gxCfValues_(csr?{head:X.cs.head,row:csr}:null, str?{head:X.site.head,row:str}:null, a, v.CALC_HA, pd, Object.assign({}, geo, {LANDCLASS:cfo.LANDCLASS, ELC:cfo.ELC, HYDRO:cfo.HYDRO, HISTORY:cfo.HISTORY, notes:plotNotes[key]||[], __se:ser?{head:X.se.head,row:ser}:null}));
+        const pd=plotDates[key]||[], cfo=cfOwnI_((cfGet_(t,c.name)||{}).fields||{}, !!(csr||a||pd.length)), geo=(X.geo||{})[key]||{}, ser=X.se&&(X.se.by[key]||X.se.by["\u0001"+propK_(c.name)]), msr=X.ms&&(X.ms.by[key]||X.ms.by["\u0001"+propK_(c.name)]), F=gxCfValues_(csr?{head:X.cs.head,row:csr}:null, str?{head:X.site.head,row:str}:null, a, v.CALC_HA, pd, Object.assign({}, geo, {LANDCLASS:cfo.LANDCLASS, ELC:cfo.ELC, HYDRO:cfo.HYDRO, HISTORY:cfo.HISTORY, notes:plotNotes[key]||[], __se:ser?{head:X.se.head,row:ser}:null, __ms:msr?{head:X.ms.head,row:msr}:null}));
         if(csr||a||pd.length){ SA_hit=true; gxCfChosen_().forEach(k=>{ v[k]=F[k]==null?"":F[k]; if(cCols.indexOf(k)<0) cCols.push(k); }); } }
-      try{ const cf=cfGet_(t,c.name); if(cf&&cf.fields) Object.keys(cf.fields).forEach(k=>{ const kk=String(k).toUpperCase(); if(v[kk]!==undefined) return; v[kk]=cf.fields[k]; if(cCols.indexOf(kk)<0) cCols.push(kk); }); }catch(e){}
+      try{ const cf=cfGet_(t,c.name), cff=cf&&cfOwnI_(cf.fields, SA_hit); if(cff) Object.keys(cff).forEach(k=>{ const kk=String(k).toUpperCase(); if(v[kk]!==undefined) return; v[kk]=cff[k]; if(cCols.indexOf(kk)<0) cCols.push(kk); }); }catch(e){}
       try{ const cf=cfGet_(t,c.name); if(cf&&cf.fields&&(!SA_hit||v.AGE==="")&&cf.fields.AGE!=null&&String(cf.fields.AGE).trim()!==""){ v.AGE=ageNowTxt_(cf.fields); if(cCols.indexOf("AGE")<0) cCols.push("AGE"); } }catch(e){}
       if((v.YEAREST==null||v.YEAREST==="")&&gxCfChosen_().indexOf("YEAREST")>=0){ const cf=cfGet_(t,c.name), ye=cf&&cf.fields&&cf.fields.AGE!=null&&String(cf.fields.AGE).trim()!==""?yrEstCf_(cf.fields):yearEst_(v.AGE); if(ye){ v.YEAREST=ye; if(cCols.indexOf("YEAREST")<0) cCols.push("YEAREST"); } }      /* v550: from the compartment's own age when there is no summary */
       cRows.push({g:{t:"MULTIPOLYGON",c:polys}, v}); }); });
@@ -17957,7 +17978,7 @@ function csGeoFill_(id){ const c=(PROPS.shapes||{})[id]; if(!c) return; _csGeo=n
   gxGeoAt_(p,["SOILS","PHYSIO","LANDFORM"]).then(o=>{ _csGeo={id, o}; const e2=$("csGeo"); if(e2) e2.innerHTML=(o.SOILS||o.PHYSIO||o.LANDFORM)?["Soil: <b>"+esc(o.SOILS||"—")+"</b>","Physiography: <b>"+esc([o.PHYSIO,o.LANDFORM].filter(Boolean).join(" · ")||"—")+"</b>"].join("<br>"):"Soil and physiography: none found here."; }).catch(()=>{}); }
 /* v551: the gxcomp answer indexed by property + Stand ID ("\u0001"+stand when the property is not known) */
 function gxCsIndex_(r){ const one=T=>{ if(!T||!Array.isArray(T.head)) return null; const by={}; (T.rows||[]).forEach(x=>{ by[propK_(x.tract||"")+"\u0001"+propK_(x.stand)]=x.v; if(!by["\u0001"+propK_(x.stand)]) by["\u0001"+propK_(x.stand)]=x.v; }); return {head:T.head.map(String), by}; };
-  return {cs:one(r.cs), site:one(r.site), se:one(r.se)}; }
+  return {cs:one(r.cs), site:one(r.site), se:one(r.se), ms:one(r.ms)}; }
 /* v551: the compartment fields to include — ticked by group; remembered on this device */
 function gxFieldsHtml_(){ const ch=gxCfChosen_(), groups=[]; GX_CF_.forEach(x=>{ if(groups.indexOf(x[2])<0) groups.push(x[2]); });
   return `<details id="gxFlds" style="margin:0 0 12px"><summary style="cursor:pointer;font-size:13px">Compartment fields — <b id="gxFldN">${ch.length}</b> of ${GX_CF_.length} chosen</summary>`+
@@ -20737,13 +20758,13 @@ function cfSet_(t,n,fields,source){ const k=propK_(t), nk=propK_(n); if(!k||!nk)
    of the file — pre-filled by name, by the usual abbreviations, and remembered for that file layout — and asks which file
    field names the compartments (or numbers them 1, 2, 3 … when the file has no usable names). Only the matched fields go
    to the Sheet, under the Sheet's names; the rest of the file stays on this device. Chris's own layout is matched silently. */
-const CF_STD_=["HA","FORETYPE","CERTCATE","AVERDBH","AGE","AGECLASS","HT","OVERDENS","OVERSTEM","AGSPCNT","BASAAREA","BASATOTA","STOCKING","BASAPLI","BAPOLES","BASMALL","BAMEDIUM","BALARGE","BAXLARGE","VTOTPETHA","VTOTPET","VHAPLONKHA","VPLONTOT","DENSAPLI","DENPOLES","DENSMALL","DENMEDIU","DENLARGE","DENXLARG","TOTSAPLI","TOTPOLES","TOTSMALL","TOTMEDIU","TOTLARGE","TOTXLARG","DENSADVA","TOTADV","DENSEARL","TOTEARL","DENSSHRU","SNAGDBH","DENSSNAG","CAVDBH","DENSCAV","CWDDBH","DENSCWD","PCTHERB","PCTMOSS","PCTGRASS","CANOPYCL","NUMPLOTS","SPECCOMP","SAPLCOMP","COMPADVA","COMPEARL","COMPSHRU","GRNDSPEC","INVASPEC","HARVEST","RENEWAL","TENDING","HISTORY","COMMENT","SAROSPP","INVEDATE","PLANTSTAGE","LEGATYPE","RPD","STICNEST","YEAREST","LANDCLASS","ELC","SOILS","PHYSIO","LANDFORM"];
+const CF_STD_=["HA","FORETYPE","CERTCATE","AVERDBH","AGE","AGECLASS","HT","OVERDENS","OVERSTEM","AGSPCNT","BASAAREA","BASATOTA","STOCKING","BASAPLI","BAPOLES","BASMALL","BAMEDIUM","BALARGE","BAXLARGE","VTOTPETHA","VTOTPET","VHAPLONKHA","VPLONTOT","DENSAPLI","DENPOLES","DENSMALL","DENMEDIU","DENLARGE","DENXLARG","TOTSAPLI","TOTPOLES","TOTSMALL","TOTMEDIU","TOTLARGE","TOTXLARG","DENSADVA","TOTADV","DENSEARL","TOTEARL","DENSSHRU","SNAGDBH","DENSSNAG","CAVDBH","DENSCAV","CWDDBH","DENSCWD","PCTHERB","PCTMOSS","PCTGRASS","CANOPYCL","NUMPLOTS","SPECCOMP","SAPLCOMP","COMPADVA","COMPEARL","COMPSHRU","GRNDSPEC","INVASPEC","HARVEST","RENEWAL","TENDING","HISTORY","COMMENT","SAROSPP","INVEDATE","PLANTSTAGE","LEGATYPE","RPD","STICNEST","YEAREST","LANDCLASS","ELC","SOILS","PHYSIO","LANDFORM","REGNSTATE","REGNINDX","VHAFUEL","VFUELTOT","VHALOG","VLOGTOT","CORDSHA","CORDSTOT","HYDRO","WILDLIFE","ELC_CODE","DOMSP","AGESOURCE","WOODLAND_I","WOODLAND_N","OWNERSHIP","ASSET_TYPE","CATEGORY"];      /* v583: every field of the City of Mississauga's Compartments layer */
 const CF_LABEL_={YEAREST:"Year established",LANDCLASS:"Land class",ELC:"ELC vegetation type",SOILS:"Soil",PHYSIO:"Physiographic region",LANDFORM:"Physiographic landform",HA:"Area (ha)",FORETYPE:"Forest type",CERTCATE:"Certification category",AVERDBH:"Average / QMD DBH (cm)",AGE:"Age",AGECLASS:"Age class",HT:"Height (m)",OVERDENS:"Overstorey density (stems/ha)",OVERSTEM:"Overstorey stems",AGSPCNT:"% AGS",BASAAREA:"Basal area (m²/ha)",BASATOTA:"Basal area total (m²)",STOCKING:"Stocking",CANOPYCL:"Canopy closure",NUMPLOTS:"Number of plots",SPECCOMP:"Species composition",SAPLCOMP:"Sapling composition",COMPADVA:"Advance regeneration composition",COMPEARL:"Early regeneration composition",COMPSHRU:"Shrub composition",GRNDSPEC:"Ground species",INVASPEC:"Invasive species",HARVEST:"Harvest",RENEWAL:"Renewal",TENDING:"Tending",HISTORY:"History",COMMENT:"Comment",SAROSPP:"Species at risk",INVEDATE:"Inventory date",PLANTSTAGE:"Plantation stage",LEGATYPE:"Legacy type",VTOTPETHA:"Volume (m³/ha)",VTOTPET:"Volume total (m³)",VHAPLONKHA:"Plonski volume (m³/ha)",VPLONTOT:"Plonski volume total (m³)"};
 const CF_TOP_=["HA","AGE","FORETYPE","SPECCOMP","HT","STOCKING","CANOPYCL","AVERDBH","BASAAREA","OVERDENS","AGSPCNT","CERTCATE"];
 /* other names files use for the Sheet's fields (upper case; the first that is in the file wins) */
 const CF_SYN_={HA:["HECTARES","HECTARE","AREA_HA","HA_","CALC_HA","GIS_HA"],AGE:["AVGOFAGE","STANDAGE","STAND_AGE","AGE_"],HT:["AVGOFHEIGH","HEIGHT","AVGHT","HT_"],
   SPECCOMP:["SPCOMP","SP_COMP","SPECIES","SPECIESCOM","SPEC_COMP","SPCOMPOS"],FORETYPE:["FORESTTYPE","FOREST_TYP","FTYPE","FORTYPE","WG","WORKGROUP"],STOCKING:["STKG","STOCK"],
-  CANOPYCL:["AVGOFCANOP","CANOPY","CANOPYCLOS","CC"],AVERDBH:["QUADMEANDB","QMD","AVGDBH","AVG_DBH"],BASAAREA:["SUMOFBA","BA_HA","BAHA"],OVERDENS:["SUMOFDENSI","DENSITY","STEMSHA"],
+  CANOPYCL:["AVGOFCANOP","CANOPY","CANOPYCLOS","CANOPCLOS","CC"],NUMPLOTS:["PLOTS","NPLOTS"],AVERDBH:["QUADMEANDB","QMD","AVGDBH","AVG_DBH"],BASAAREA:["SUMOFBA","BA_HA","BAHA"],OVERDENS:["SUMOFDENSI","DENSITY","STEMSHA"],
   AGSPCNT:["ZAGS","PCTAGS","PCT_AGS","AGS"],CERTCATE:["CERTCAT","CERT_CAT"],INVEDATE:["INVDATE","INV_DATE"],COMMENT:["COMMENTS","NOTES","NOTE"]};
 const CF_NAME_RX_=/^(comp(artment|artmen|artme|t)?(_?(no|num|name|id))?|cmpt|cmp|stand(_?(no|num|name|id))?(_\d+)?|stand_no_1|polyname|unit|sfu|label|name)$/i;
 let _cfm=null;
@@ -20776,7 +20797,7 @@ function cfMatchAsk_(feats, fileName){ return new Promise(res=>{
   if(_cfm){ const old=_cfm; _cfm=null; try{ old.res(null); }catch(e){} }      /* one left open by another sheet */
   const keys=cfmFileKeys_(feats), sig=cfmSig_(keys), mem=cfmStore_()[sig];
   if(globalThis.__FP_OFF||globalThis.__CFM_OFF) return res({off:true});
-  if(!mem && cfmIsStandard_(keys) && cfmNameGuess_(keys,feats)!=="#"){ const map={}; keys.forEach(k=>{ const U=String(k).toUpperCase(); if(CF_STD_.indexOf(U)>=0&&!map[U]) map[U]=k; }); return res({name:cfmNameGuess_(keys,feats), map, auto:true}); }
+  if(!mem && cfmIsStandard_(keys) && cfmNameGuess_(keys,feats)!=="#"){ const map=cfmGuess_(keys,feats);      /* v583: with the other names (CANOPCLOS, PLOTS, FORTYPE) */ return res({name:cfmNameGuess_(keys,feats), map, auto:true}); }
   const map=Object.assign({}, mem?mem.map:cfmGuess_(keys,feats));      /* remembered as it was left, else guessed */ Object.keys(map).forEach(t=>{ if(keys.indexOf(map[t])<0) delete map[t]; });
   let name=mem&&(mem.name==="#"||keys.indexOf(mem.name)>=0)?mem.name:cfmNameGuess_(keys,feats);
   _cfm={feats, keys, sig, map, name, res, file:fileName||"the file"}; cfmShow_(); }); }
@@ -20808,7 +20829,7 @@ function cfmApplyName_(feats, m){ if(!m) return; const key=standField||"STAND"; 
 const CF_FMAP_=new WeakMap();
 function cfmIndex_(){ (boundFiles||[]).forEach(bf=>{ if(bf&&bf.cfMap) (bf.features||[]).forEach(f=>{ try{ CF_FMAP_.set(f,bf.cfMap); }catch(e){} }); }); }
 /* every field name any compartment has, in the order first met */
-function cfKeys_(){ const seen={}, out=[]; Object.values(PROPS.cfields||{}).forEach(m=>Object.values(m).forEach(c=>Object.keys((c&&c.fields)||{}).forEach(k=>{ if(!seen[k]){ seen[k]=1; out.push(k); } }))); return out; }
+function cfKeys_(){ const seen={_FILE:1}, out=[]; Object.values(PROPS.cfields||{}).forEach(m=>Object.values(m).forEach(c=>Object.keys((c&&c.fields)||{}).forEach(k=>{ if(!seen[k]){ seen[k]=1; out.push(k); } }))); return out; }
 /* the fields the popup shows: chosen here; before any choice, the ones picked for the loaded file's popup (the old way) */
 function cfShown_(){ if(Array.isArray(cfPopup)) return cfPopup; const keys=cfKeys_(); return (popupFields||[]).filter(k=>keys.includes(k)); }
 function cfFmt_(v){ const t=String(v).trim(); return /^-?\d+\.\d{3,}$/.test(t)?String(+(+t).toFixed(2)):t; }
@@ -20818,6 +20839,21 @@ function cfFieldsOf_(f, map){ const p=(f&&f.properties)||{}, out={}; let n=0;
   Object.keys(p).forEach(k=>{ if(n>=CF_MAX_||k===standField||k===tractField||CF_SKIP_.test(k)) return; const v=p[k];
     if(v==null||typeof v==="object") return; const t=String(v).replace(/[\u0000-\u001f]/g," ").trim().slice(0,300); if(t==="") return;
     out[String(k).slice(0,60)]=t; n++; }); return out; }
+/* v583 (Chris, 2026-12-15, bringing the City's Compartments layer into the app): the fields a file brings are listed in _FILE, so that
+   for a compartment with plots the plots' figures win (ELC, land class, water, past use, the City's fields — cfOwn_ in Code.gs); a value
+   typed in the app (Edit this compartment) comes off the list. An ELC name as the City writes it ("Fresh - Moist Bur Oak Deciduous Forest
+   Type") becomes the app's "FOD9-2 Fresh-Moist Bur Oak Deciduous Forest Type" when it is one of the 1998 types, or its ELC_CODE is. */
+function cfElcNorm_(name, code){ const n=s=>String(s||"").toLowerCase().replace(/\s*-\s*/g,"-").replace(/\s+/g," ").trim(), t=String(name||"").trim(), c=String(code||"").trim();
+  if(/^[A-Z]{2,4}\d+(?:-\w+)?\s/.test(t)) return t; const k=Object.keys(ELC98_).find(x=>n(ELC98_[x])===n(t))||(ELC98_[c]?c:"");
+  return k?k+" "+ELC98_[k]:t; }
+function cfFileMark_(f, old){ if(!f) return f; if(f.ELC) f.ELC=cfElcNorm_(f.ELC, f.ELC_CODE); const ks=Object.keys(f).filter(k=>k!=="_FILE");
+  /* a value typed in the app before (an earlier import listed its own fields in _FILE) stays, unless this file has the field */
+  if(old&&old._FILE!==undefined){ const was=String(old._FILE||"").split(","); Object.keys(old).forEach(k=>{ if(k!=="_FILE"&&f[k]===undefined&&was.indexOf(k)<0) f[k]=old[k]; }); }
+  f._FILE=ks.join(","); return f; }
+function cfHandSet_(f, k){ if(f&&f._FILE){ const a=String(f._FILE).split(",").filter(x=>x&&x!==k); if(a.length) f._FILE=a.join(","); else delete f._FILE; } return f; }
+function cfOwnI_(f, hasPlots){ if(!f) return f; const x=String(f._FILE||""); if(!x&&f._FILE===undefined) return f; const o={}, drop={};
+  if(hasPlots) x.split(",").forEach(k=>{ if(k&&["AGE","AGEOVR","SOILS","PHYSIO","LANDFORM"].indexOf(k)<0) drop[k]=1; });
+  Object.keys(f).forEach(k=>{ if(k!=="_FILE"&&!drop[k]) o[k]=f[k]; }); return o; }
 /* a file's features → the fields of the compartments the Sheet has. Returns {tract: {saved, same, names:[…]}} */
 function cfFromFile_(bf, opt){ opt=opt||{}; const res={}; if(!bf||!standField) return res; try{ cfmIndex_(); }catch(e){}
   const by={};      // tract key → name key → merged fields (a compartment in several parts: the first value of each field)
@@ -20828,6 +20864,7 @@ function cfFromFile_(bf, opt){ opt=opt||{}; const res={}; if(!bf||!standField) r
     const have={}; try{ csOf_(t).forEach(c=>{ have[propK_(c.name)]=c.name; }); }catch(e){} Object.values((PROPS.comps||{})[k]||{}).forEach(c=>{ if(c&&c.name&&!have[propK_(c.name)]) have[propK_(c.name)]=c.name; });
     const r=res[tName]={saved:0, same:0, notOnSheet:0, names:[]};
     Object.keys(m.names).forEach(nk=>{ const c=m.names[nk]; if(!have[nk]){ r.notOnSheet++; return; } if(!Object.keys(c.fields).length) return;
+      cfFileMark_(c.fields, (cfGet_(tName, have[nk])||{}).fields);
       if(cfSet_(tName, have[nk], c.fields, bf.name||"")){ r.saved++; r.names.push(have[nk]); } else r.same++; }); });
   if(Object.values(res).some(r=>r.saved)){ propPersist_(); try{ if(typeof propPush_==="function") propPush_(); }catch(e){} }
   return res; }
@@ -20922,9 +20959,9 @@ function csAttrSave_(id){ const n=$("csName"), k=$("csCls"), tsel=$("csTract"); 
     if(_csGeo&&_csGeo.id===id){ const o=_csGeo.o||{}, nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}); let ch=false;      /* v551: its soil and physiography kept with it */
       ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(o[k]&&(!f[k]||(k==="SOILS"&&soilsBUtxt_(f[k])&&!soilsBUtxt_(o[k])))){ f[k]=o[k]; ch=true; } }); if(ch){ cfSet_(c.tract, nm, f, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } _csGeo=null; }
     { const el=$("csElc"); if(el){ const nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}), v2=String(el.value||"");      /* v561: the ELC type set by hand */
-        if(String(f.ELC||"")!==v2){ if(v2) f.ELC=v2; else delete f.ELC; cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } } }
+        if(String(f.ELC||"")!==v2){ if(v2) f.ELC=v2; else delete f.ELC; cfHandSet_(f,"ELC"); cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } } }
     { const ld=$("csLand"); if(ld){ const nm=((PROPS.shapes||{})[id]||c).name, cur=cfGet_(c.tract,nm), f=Object.assign({}, (cur&&cur.fields)||{}), v2=String(ld.value||"");      /* v551: the land class */
-        if(String(f.LANDCLASS||"")!==v2){ if(v2) f.LANDCLASS=v2; else delete f.LANDCLASS; cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } } }
+        if(String(f.LANDCLASS||"")!==v2){ if(v2) f.LANDCLASS=v2; else delete f.LANDCLASS; cfHandSet_(f,"LANDCLASS"); cfSet_(c.tract, nm, Object.keys(f).length?f:null, (cur&&cur.source)||"app"); try{ propPersist_(); if(_csPushT) clearTimeout(_csPushT); _csPushT=setTimeout(()=>{ _csPushT=null; if(propBackendOk) propPush_().then(()=>{}); else propSync_(); },1500); }catch(e){} } } }
     if(to && propK_(to)!==propK_(c.tract)){ const pc=(PROPS.shapes||{})[id]; try{ taApply_([{src:"piece",pc,name:pc.name,tract:pc.tract}], to); toast(pc.name+" is now a compartment of "+to); }catch(e){ toast("Could not move it: "+String(e&&e.message||e).slice(0,80),true); } }
     closeDataSheet_(); csRender_(); } }
 /* v419 — a piece removed from the layer (a mistaken draw, say); its neighbours are not changed, so the outline keeps a gap there. */
