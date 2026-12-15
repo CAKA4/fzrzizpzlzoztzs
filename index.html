@@ -1541,7 +1541,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-15 · v583";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-15 · v584";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -8741,13 +8741,18 @@ function loadBoundaries(file){
     if(add._matched && !add._matched.off){ cfmApplyName_(fc.features, add._matched); bf.cfMap=add._matched.map; }
     /* v421: a file with no tract field is asked which property it is for (it was going to the property shown — Chris,
        2026-10-14); one polygon is that property's outline, more are its compartments */
+    /* v584 (Chris, 2026-12-15: the City's Compartments.shp — 91 compartments in 43 parks — all went to ONE property): the file's own
+       property field is found here, before asking, by the property names already set up (woodland_n), else the field already in use;
+       the guess in pickStandField came after this question, so the question was asked and its answer given to every compartment. */
+    const pf=bfPropField_(fc.features); if(pf) tractField=pf;
     const tagged=fc.features.some(f=>tractField&&String((f.properties||{})[tractField]==null?"":(f.properties||{})[tractField]).trim());
-    if(!tagged){ boundAskTract_(bf, t=>{ if(!t){ toast("Not loaded — a file needs a property",true); return; }
-        if(!tractField) tractField="TRACT"; fc.features.forEach(f=>{ f.properties=f.properties||{}; f.properties[tractField]=t; }); addTract(t);
+    if(!tagged){ boundAskTract_(bf, (t,fld)=>{ if(fld){ tractField=fld; add2(bf,fc); return; }
+        if(!t){ toast("Not loaded — a file needs a property",true); return; }
+        if(!tractField||fileKeys_(fc).indexOf(tractField)>=0) tractField=bfFreeKey_(fileKeys_(fc)); fc.features.forEach(f=>{ f.properties=f.properties||{}; f.properties[tractField]=t; }); addTract(t);
         if(fc.features.length===1){ const rings=[]; featPolys_(fc.features[0]).forEach(pg=>pg.forEach(r=>{ if(r&&r.length>=3) rings.push(r.map(q=>[q[0],q[1]])); }));
           if(rings.length){ propBndSet_(rings, file.name||"the loaded file", t); try{ propSetActive_(t); lioRender_(); }catch(e){} toast("Outline of "+t+" loaded from "+(file.name||"the file"));
             setTimeout(()=>{ try{ if(!csOf_(t).length && confirm("Outline saved for "+t+". Cut it into compartments on the map now?")){ try{ closeLayersMenu(); }catch(e){} propZoomTo_(t,true); csEdit_(t); } }catch(e){} },300); return; } }
-        add2(bf,fc); }); return; }
+        add2(bf,fc); }, true); return; }
     add2(bf,fc); };
   const add2=(bf,fc)=>{
     boundFiles.push(bf);
@@ -8770,14 +8775,18 @@ function loadBoundaries(file){
 function boundSetTract_(id){ const bf=(boundFiles||[]).find(f=>f.id===id); if(!bf) return;
   boundAskTract_(bf, t=>{ if(!t) return; if(!tractField) tractField="TRACT"; (bf.features||[]).forEach(f=>{ if(featTract_(f)) return; f.properties=f.properties||{}; f.properties[tractField]=t; }); addTract(t);
     try{ rebuildBound(); cacheBoundaries(); renderBoundaries(); renderLayerList(); }catch(e){} try{ csAutoFromFile_(bf); }catch(e){} toast((bf.name||"The file")+" is now "+t+"'s"); }); }
-function boundAskTract_(bf, then){ const n=(bf.features||[]).length, list=propTracts_(), cur=propActiveTract_();
+function boundAskTract_(bf, then, withField){ const n=(bf.features||[]).length, list=propTracts_(), cur=propActiveTract_();
   const opts=list.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("");
   window._bndAskThen=then;
-  showDataSheet_("Which property is this file for?", `<div style="font-size:13px;color:#cfe3d2;margin-bottom:10px">${esc(bf.name||"The file")} has ${n} polygon${n===1?"":"s"} and no tract field. ${n===1?"One polygon becomes the property's <b>outline</b>, to be cut into compartments.":"They become the property's <b>compartments</b> on the Sheet."}</div>`+
+  /* v584: a file of several properties says which of its fields names each compartment's property */
+  const cand=withField&&n>1?bfPropCands_(bf.features):[], dflt=cand.find(c=>c.rx), fsel=cand.length?
+    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Is each compartment's property named in a field of the file?</span><select id="bndAskFld" onchange="var b=document.getElementById('bndAskOne'); if(b) b.style.display=this.value?'none':'block'" style="width:100%;font-size:15px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="">No — all ${n} go to one property</option>${cand.map(c=>`<option value="${esc(c.k)}"${dflt&&dflt.k===c.k?" selected":""}>Yes: ${esc(c.k)} — ${c.d} properties (${esc(c.s)})</option>`).join("")}</select></label>`:"";
+  showDataSheet_("Which property is this file for?", `<div style="font-size:13px;color:#cfe3d2;margin-bottom:10px">${esc(bf.name||"The file")} has ${n} polygon${n===1?"":"s"}${cand.length?"":" and no tract field"}. ${n===1?"One polygon becomes the property's <b>outline</b>, to be cut into compartments.":"They become the property's <b>compartments</b> on the Sheet."}</div>`+fsel+`<div id="bndAskOne" style="display:${dflt?"none":"block"}">`+
     `<label style="display:block;margin-bottom:8px"><span style="display:block;font-size:12px;color:#a9c9b0">Property</span><select id="bndAskSel" onchange="var i=document.getElementById('bndAskNew'); if(i) i.style.display=this.value==='__new__'?'block':'none'" style="width:100%;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="">— choose —</option>${opts}<option value="__new__">New property…</option></select></label>`+
-    `<input id="bndAskNew" type="text" placeholder="Name of the new property" style="display:none;width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:10px">`+
+    `<input id="bndAskNew" type="text" placeholder="Name of the new property" style="display:none;width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:10px"></div>`+
     `<div style="display:flex;gap:8px"><button type="button" class="btn submit" style="flex:1" onclick="boundAskDone_()">Load it</button><button type="button" class="btn ghost" style="flex:1" onclick="boundAskDone_(true)">Cancel</button></div>`); }
 function boundAskDone_(cancel){ const then=window._bndAskThen; window._bndAskThen=null; let t="";
+  const fld=!cancel&&$("bndAskFld")?String($("bndAskFld").value||""):""; if(fld){ closeDataSheet_(); if(then) then("",fld); return; }
   if(!cancel){ const sel=$("bndAskSel"), nw=$("bndAskNew"); t=sel?String(sel.value||""):""; if(t==="__new__") t=nw?String(nw.value||"").trim():""; if(!t){ toast("Choose a property, or name a new one",true); window._bndAskThen=then; return; } }
   closeDataSheet_(); if(then) then(t); }
 /* v408 — the Sheet is where compartments live (Chris, 2026-10-12): a file's compartments become pieces of the compartment
@@ -9036,10 +9045,25 @@ function normalizeFC(gj){
 function bfOptLbl_(k){ const s=[]; ((BOUND&&BOUND.features)||[]).some(f=>{ const v=f&&f.properties?f.properties[k]:null; const t=v==null?"":String(v).trim(); if(t&&s.indexOf(t)<0) s.push(t.length>24?t.slice(0,23)+"…":t); return s.length>=3; });
   return k+" — "+(s.length?s.join(", "):"empty"); }
 /* v583: the property field is the one whose values name the properties already set up (the City's layer: woodland_n, not ownership "Miss") */
-function bfTractGuess_(keys){ let have={}; try{ Object.values(PROPS.props||{}).forEach(p=>{ if(p&&p.tract) have[propK_(p.tract)]=1; }); (typeof tracts!=="undefined"&&Array.isArray(tracts)?tracts:[]).forEach(t=>{ have[propK_(t)]=1; }); }catch(e){}
+function bfTractGuess_(keys, feats){ let have={}; try{ Object.values(PROPS.props||{}).forEach(p=>{ if(p&&p.tract) have[propK_(p.tract)]=1; }); (typeof tracts!=="undefined"&&Array.isArray(tracts)?tracts:[]).forEach(t=>{ have[propK_(t)]=1; }); }catch(e){}
   if(!Object.keys(have).length) return ""; let best="", bn=0;
-  keys.forEach(k=>{ const seen={}; let n=0; ((BOUND&&BOUND.features)||[]).forEach(f=>{ const v=f&&f.properties?f.properties[k]:null; const t=propK_(v==null?"":String(v)); if(t&&have[t]&&!seen[t]){ seen[t]=1; n++; } }); if(n>bn){ bn=n; best=k; } });
+  keys.forEach(k=>{ const seen={}; let n=0; (feats||(BOUND&&BOUND.features)||[]).forEach(f=>{ const v=f&&f.properties?f.properties[k]:null; const t=propK_(v==null?"":String(v)); if(t&&have[t]&&!seen[t]){ seen[t]=1; n++; } }); if(n>bn){ bn=n; best=k; } });
   return best; }
+/* v584: the field of these features that names their properties — one naming properties already set up, else the field in use
+   when the file has it filled in; "" when neither (then loadBoundaries asks, offering bfPropCands_) */
+function bfPropField_(feats){ const keys=fileKeys_({features:feats}); if(!keys.length) return "";
+  const g=bfTractGuess_(keys, feats); if(g) return g;
+  if(tractField&&keys.indexOf(tractField)>=0&&feats.some(f=>{ const v=(f.properties||{})[tractField]; return v!=null&&String(v).trim()!==""; })) return tractField;
+  return ""; }
+/* fields that could name properties: text, filled in, more than one value and fewer values than polygons; rx = its name says so */
+const BF_PROP_RX_=/tract|property|prop_?name|propname|woodland|woodlot|park|parcel|farm|owner/i;
+function bfPropCands_(feats){ const n=(feats||[]).length, out=[];
+  fileKeys_({features:feats}).forEach(k=>{ if(k===standField||/^(shape_.*|objectid|fid|orig_fid|area|ha(_\d+)?|acres?)$/i.test(k)) return; const seen={}, s=[]; let d=0, num=0, blank=0, len=0;
+    feats.forEach(f=>{ const v=(f.properties||{})[k]; const t=v==null?"":String(v).trim(); if(!t){ blank++; return; } if(typeof v==="number") num++; len+=t.length; const kk=propK_(t); if(!seen[kk]){ seen[kk]=1; d++; if(s.length<3) s.push(t.length>22?t.slice(0,21)+"…":t); } });
+    if(num||blank>n/2||d<2||d>=n) return; out.push({k, d, s:s.join(", ")+(d>3?" …":""), rx:BF_PROP_RX_.test(k), len:len/Math.max(1,n-blank)}); });
+  return out.sort((a,b)=>(b.rx-a.rx)||(b.len-a.len)); }      /* names before codes: woodland_n "Birchwood Park" before TRACT "BP" */
+/* a field name for a chosen property that does not overwrite one of the file's own (its TRACT codes) */
+function bfFreeKey_(keys){ return ["TRACT","PROPERTY","_TRACT"].find(k=>keys.indexOf(k)<0)||"_TRACT_"; }
 function pickStandField(){
   const keys=BOUND.features.length?Object.keys(BOUND.features[0].properties||{}):[];
   const sel=$("standFieldSel"); sel.innerHTML=keys.map(k=>`<option value="${esc(k)}">${esc(bfOptLbl_(k))}</option>`).join("");
