@@ -1129,6 +1129,8 @@ try{ (function(){
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><div style="flex:1;font-weight:700;color:#eafae8;font-size:16px">Property</div><button type="button" class="bbar-q" onclick="helpOne_('prop')" title="What does this do?">?</button><button type="button" onclick="propBarClose_()" style="flex:none;padding:6px 10px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#cdebcf;font:inherit;font-size:13px">✕</button></div>
     <div id="propBarNew"></div>
     <div id="propBarSelLbl" style="font-size:14px;color:#cfe6d4;margin:2px 0 4px">Or choose a property you already have:</div>
+    <div id="propBarWhereLbl" style="display:none;font-size:13px;color:#a9c9b0;margin:0 0 3px">Where? (narrows the list)</div>
+    <select id="propBarWhere" onchange="propBarWhere_(this.value)" style="display:none;width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:6px"></select>
     <select id="propBarSel" onchange="propBarPick_(this.value)" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></select>
     <div id="propBarBtns" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"></div>
   </div>
@@ -1541,7 +1543,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-15 · v585";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-15 · v586";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -4925,7 +4927,7 @@ function mmMenuSheet_(){ const ts=propTracts_(); if(!ts.length){ toast("No prope
   const cur=propActiveTract_();
   const sel=`<label style="display:block;font-size:14px;color:#cfe6d4;margin:0 0 4px">Which property?</label>`+
     `<select id="mmSheetSel" onchange="mmSheetPick_(this.value)" style="width:100%;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
-    `<option value="">— choose the property —</option>`+ts.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("")+`</select>`;
+    propOptsHtml_(ts, cur, "— choose the property —")+`</select>`;      /* v586: grouped by place */
   showInfoSheet_("🖨 Make a map", sel+`<div id="mmSheetBox">${mmMenuHtml_(cur)}</div>`);
   const body=$("infoSheetBody"); if(body && !body._mmCap){ body._mmCap=true;
     body.addEventListener("click",e=>{ const b=e.target&&e.target.closest&&e.target.closest("#mmSheetBox button"); if(b && !b.disabled) closeInfoSheet_(); },true); } }
@@ -6983,7 +6985,7 @@ function archOpen_(t){
   if(t && !ts.some(x=>propK_(x)===propK_(t))) ts.unshift(t);
   showInfoSheet_("🗄 Past inventories",
     `<div style="font-size:13px;line-height:1.5;color:#cfe6d4;margin-bottom:8px">When new plots replace an old inventory, <b>archive</b> the old plots. They are kept on the Sheet (the Archived Plots tab), but the results, reports and exports use the current plots only. You can still see them on the map, compare them in Excel, and bring them back.</div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="archT" onchange="archLoad_(this.value)" style="width:100%;padding:8px;border-radius:8px;margin-bottom:10px">${ts.map(x=>`<option value="${esc(x)}"${propK_(x)===propK_(t)?" selected":""}>${esc(x)}</option>`).join("")}</select>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="archT" onchange="archLoad_(this.value)" style="width:100%;padding:8px;border-radius:8px;margin-bottom:10px">${propOptsHtml_(ts,t,null)}</select>`+
     `<div id="archBody"><div class="hint">Reading the Sheet…</div></div>`);
   archLoad_(($("archT")||{}).value||t);
 }
@@ -7195,7 +7197,7 @@ function areaXlsxOpen_(){ const ts=areaTracts_(), cur=propActiveTract_();
   if(!ts.length){ toast("No property has compartments on this device yet",true); return; }
   showInfoSheet_("📐 Compartment areas only — Excel",
     `<div style="font-size:13px;line-height:1.45;color:#cfe6d4;margin-bottom:10px">Just the areas — no plot data. Every compartment's area — m² (1 decimal), hectares and acres (4 decimals), and adjusted acres — with totals by class and for the property. Works for a property with no plots.</div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="areaXT" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${ts.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("")}</select>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="areaXT" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,cur,null)}</select>`+
     deliverPick_()+`<button type="button" class="btn submit" style="width:100%" onclick="areaXlsx_(($('areaXT')||{}).value, deliverChosen_())">📗 Make the workbook</button>`); }
 /* v461 — what the export is for (Chris, 2026-11-06). Every plot counts in the inventory summaries; this panel
    adds (1) which years' plots to use — an earlier survey of the same property can be left out — and (2) a
@@ -7376,7 +7378,7 @@ function fetchTractList_(preselect){
 }
 /* v551 — the report for several properties: the chosen one plus those ticked under "＋ More properties", one per line */
 function repMoreHtml_(){ const sel=$("reportTractSel"); if(!sel) return ""; const cur=sel.value; const ts=[...sel.options].map(o=>o.value).filter(v=>v&&String(v).indexOf(AREA_ONLY_)!==0&&v!==cur);
-  return ts.length?ts.map(t=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" class="repMt" value="${esc(t)}"><span>${esc(t)}</span></label>`).join(""):`<div style="font-size:12px;color:#8fae95">No other properties with plots.</div>`; }
+  return ts.length?propChecksHtml_(ts, t=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" class="repMt" value="${esc(t)}"><span>${esc(t)}</span></label>`):`<div style="font-size:12px;color:#8fae95">No other properties with plots.</div>`; }
 function repMoreToggle_(d){ if(d&&d.open){ const b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); } }
 function repTracts_(){ const t=$("reportTractSel").value; if(!t||String(t).indexOf(AREA_ONLY_)===0) return t; const more=[...document.querySelectorAll(".repMt")].filter(i=>i.checked).map(i=>i.value).filter(v=>v!==t);
   return more.length?[t].concat(more).join("\n"):t; }
@@ -8776,7 +8778,7 @@ function boundSetTract_(id){ const bf=(boundFiles||[]).find(f=>f.id===id); if(!b
   boundAskTract_(bf, t=>{ if(!t) return; if(!tractField) tractField="TRACT"; (bf.features||[]).forEach(f=>{ if(featTract_(f)) return; f.properties=f.properties||{}; f.properties[tractField]=t; }); addTract(t);
     try{ rebuildBound(); cacheBoundaries(); renderBoundaries(); renderLayerList(); }catch(e){} try{ csAutoFromFile_(bf); }catch(e){} toast((bf.name||"The file")+" is now "+t+"'s"); }); }
 function boundAskTract_(bf, then, withField){ const n=(bf.features||[]).length, list=propTracts_(), cur=propActiveTract_();
-  const opts=list.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("");
+  const opts=propOptsHtml_(list, cur, null);      /* v586: grouped by place */
   window._bndAskThen=then;
   /* v584: a file of several properties says which of its fields names each compartment's property */
   const cand=withField&&n>1?bfPropCands_(bf.features):[], dflt=cand.find(c=>c.rx), fsel=cand.length?
@@ -12274,7 +12276,7 @@ function tractPick_(title, tracts, done){
     `<div style="color:#a9c9b0;font-size:12px;margin-bottom:6px">Which properties? Every plot in the ticked properties goes in the file.</div>`+
     `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" onclick="tractPickAll_(true)" style="flex:1;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;font:inherit;font-size:12px">Tick all</button>`+
     `<button type="button" onclick="tractPickAll_(false)" style="flex:1;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;font:inherit;font-size:12px">Untick all</button></div>`+
-    ts.map(row).join("")+
+    propChecksHtml_(ts, t=>row(t, ts.indexOf(t)))+      /* v586: by place */
     `<button type="button" id="tpGo" onclick="tractPickGo_()" style="display:block;width:100%;margin-top:10px;padding:12px;border-radius:8px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:14px;font-weight:600">Export shapefile</button>`,
     ()=>{ _tpDone=null; });
 }
@@ -15523,7 +15525,88 @@ function propUnselect_(){ const was=propActiveTract_(); try{ STORE&&STORE.setIte
   lioCache=null; try{ lioStatus_(""); }catch(e){} lioRender_(); try{ lioOnMapOpen_(); }catch(e){} try{ mmMenuFill_(); }catch(e){}
   try{ const s=$("propActiveSel"); if(s) s.innerHTML=propActiveOptions_(); }catch(e){}
   if(was) toast(was+" unselected — choose a property again in 🏠 Property"); }
-function propActiveOptions_(){ const t=propActiveTract_(); return [["","— choose —"]].concat(propTracts_().map(x=>[x,x])).map(o=>`<option value="${esc(o[0])}"${o[0]===t?" selected":""}>${esc(o[1])}</option>`).join(""); }
+function propActiveOptions_(){ try{ propLocEnsure_(); }catch(e){} return propOptsHtml_(propTracts_(), propActiveTract_(), "— choose —"); }      /* v586: grouped by place */
+/* v586 (Chris, 2026-12-15: "there's a lot of properties … is it possible to have the list organized by general location like
+   Mississauga or York Region, just so that it's easier to navigate?"). Every property chooser lists its properties under the place
+   they are in, and 🏠 Property has a "Where?" box that narrows its list to one place.
+   The place comes from the province's municipal boundaries (LIO "Municipal Bnd Lower And Single", which also names the region or
+   county), asked ONCE per property for the middle of what it has on the map (outline, else compartments, else plots) and kept on
+   the device (fi_proploc); asked again only if that middle moves. Groups:
+     · a property in a region or county → the region/county: "York Region", "Peel Region", "Simcoe County", "Muskoka"
+     · in a single-tier city → the city: "Toronto", "Hamilton", "Prince Edward County"
+     · in a lower-tier CITY that holds PROP_LOC_CITY_ or more of the properties → that city: "Mississauga" (its 43 parks), while one
+       property in Richmond Hill stays under York Region
+     · not looked up yet (offline, nothing on the map yet) → "Not placed yet", at the end.
+   One group only → the plain list, as before. Nothing goes to the Sheet. */
+const PROP_LOC_CITY_=5, PROP_LOC_NONE_="Not placed yet", PROP_LOC_ALL_="~all~";
+let _propLoc=null, _propLocBusy=false, _propLocFail=0;
+function propLocMemo_(){ if(!_propLoc){ try{ _propLoc=JSON.parse((STORE&&STORE.getItem("fi_proploc"))||"{}")||{}; }catch(e){ _propLoc={}; } } return _propLoc; }
+function propLocSave_(){ try{ STORE&&STORE.setItem("fi_proploc",JSON.stringify(_propLoc||{})); }catch(e){} }
+function propLocAt_(t){ let e=null; try{ e=propExtent_(t)||(typeof ovPlotExt_==="function"?ovPlotExt_(t):null); }catch(x){ e=null; }
+  if(!e||e.length<4||!e.every(v=>isFinite(v))) return null; return [+((e[1]+e[3])/2).toFixed(4), +((e[0]+e[2])/2).toFixed(4)]; }
+/* "REGIONAL MUNICIPALITY OF YORK" → "York Region"; prefix + short name the same way ("CITY OF"+"TORONTO" → "Toronto") */
+function propLocName_(full){ const s=String(full||"").replace(/\s+/g," ").trim(); if(!s) return "";
+  const m=s.match(/^(.*?)\s+OF\s+(?:THE\s+)?(.+)$/i); if(!m) return lioTc_(s);
+  const pre=m[1].toUpperCase(), nm=lioTc_(m[2]).replace(/ (And|Of|The) /g,(x,w)=>" "+w.toLowerCase()+" ");
+  if(/REGIONAL/.test(pre)) return nm+" Region";
+  if(/UNITED COUNTIES/.test(pre)) return nm+" Counties";
+  if(/COUNTY/.test(pre)) return nm+" County";
+  if(/^DISTRICT$/.test(pre)) return nm+" District";
+  return nm; }
+async function propLocAsk_(ids, at){
+  const q=id=>LIO_BASE+"LIO_Open03/MapServer/"+id+"/query?geometry="+at[1]+","+at[0]+"&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&returnGeometry=false&f=json";
+  const lo=ids["municipal bnd lower and single"]!=null?ids["municipal bnd lower and single"]:14, up=ids["municipal bnd upper and dist"]!=null?ids["municipal bnd upper and dist"]:13;
+  const j=await lioFetchJson_(q(lo)); const a=(((j&&j.features)||[])[0]||{}).attributes;
+  if(a){ const pre=String(a.MUNICIPAL_NAME_PREFIX||"").trim(), sh=String(a.MUNICIPAL_NAME_SHORTFORM||a.MUNICIPAL_NAME||"").trim();
+    const name=pre?propLocName_(pre.replace(/\s+OF$/i,"")+" OF "+sh):propLocName_(sh), single=/single/i.test(String(a.MUNICIPAL_TYPE||""));
+    const upn=single?"":propLocName_(a.UPPER_TIER_MUNICIPALITY||"");
+    return {lo:name, up:upn, city:/^CITY$/i.test(pre.replace(/\s+OF$/i,""))?1:0}; }
+  const j2=await lioFetchJson_(q(up)); const b=(((j2&&j2.features)||[])[0]||{}).attributes;      // unorganized land: the district
+  return {lo:b?propLocName_(b.MUNICIPAL_NAME||""):"", up:"", city:0}; }
+/* Looks up the properties not placed yet, three at a time, in the background; the open lists are redrawn when it ends. */
+function propLocEnsure_(){ if(_propLocBusy||_propLocFail>=3) return; try{ if(isOffline()) return; }catch(e){}
+  const m=propLocMemo_(), todo=[];
+  propTracts_().forEach(t=>{ const at=propLocAt_(t); if(!at) return; const k=propK_(t), r=m[k]; if(r&&r.at===at.join(",")) return; todo.push([k,at]); });
+  if(!todo.length) return; _propLocBusy=true;
+  lioResolve_("LIO_Open03").then(async ids=>{ ids=ids||{}; let i=0, got=0, bad=0;
+    const run=async()=>{ while(i<todo.length&&bad<4){ const [k,at]=todo[i++];
+      try{ const r=await propLocAsk_(ids,at); r.at=at.join(","); m[k]=r; got++; }catch(e){ bad++; } } };
+    await Promise.all([run(),run(),run()]);
+    if(!got) _propLocFail++; else { _propLocFail=0; propLocSave_(); propLocRefresh_(); }
+  }).catch(()=>{ _propLocFail++; }).then(()=>{ _propLocBusy=false; }); }
+/* the open choosers, redrawn — not one the user has open right now */
+function propLocRefresh_(){ const busy=id=>{ const el=$(id); return !el||document.activeElement===el; };
+  try{ const b=$("propBar"); if(b&&b.style.display==="block"&&!busy("propBarSel")&&!busy("propBarWhere")) propBarFill_(); }catch(e){}
+  try{ if(!busy("propActiveSel")) $("propActiveSel").innerHTML=propActiveOptions_(); }catch(e){}
+  try{ if(!busy("findProp")) findPropFill_(); }catch(e){}
+  try{ if(!busy("mmSheetSel")) $("mmSheetSel").innerHTML=propOptsHtml_(propTracts_(), propActiveTract_(), "— choose the property —"); }catch(e){}
+  try{ if(!busy("pwPickSel")) $("pwPickSel").innerHTML=propOptsHtml_(propTracts_(), "", "— choose the property —"); }catch(e){} }
+/* the place each property goes under: [[place, [properties]], …], places A–Z, "Not placed yet" last */
+function propLocOf_(t, cnt){ const r=propLocMemo_()[propK_(t)]; if(!r||!r.lo) return "";
+  if(r.up && !(r.city && (cnt[r.up+"|"+r.lo]||0)>=PROP_LOC_CITY_)) return r.up; return r.lo; }
+function propLocGroups_(list){ const m=propLocMemo_(), cnt={};
+  (list||[]).forEach(t=>{ const r=m[propK_(t)]; if(r&&r.city&&r.up&&r.lo) cnt[r.up+"|"+r.lo]=(cnt[r.up+"|"+r.lo]||0)+1; });
+  const g={}; (list||[]).forEach(t=>{ const n=propLocOf_(t,cnt); (g[n]=g[n]||[]).push(t); });
+  return Object.keys(g).sort((a,b)=>(a?0:1)-(b?0:1)||a.localeCompare(b)).map(n=>[n||PROP_LOC_NONE_, g[n]]); }
+/* <option>s for a property chooser: under <optgroup> headings when the properties are in more than one place.
+   blank = the first, empty option's words (or none); lab(t) = the words shown for a property (default its name) */
+function propOptsHtml_(list, cur, blank, lab){ list=list||[];
+  const o=t=>`<option value="${esc(t)}"${cur&&propK_(t)===propK_(cur)?" selected":""}>${esc(lab?lab(t):t)}</option>`;
+  let h=blank!=null?`<option value="">${esc(blank)}</option>`:""; const gs=propLocGroups_(list);
+  if(gs.length<2) return h+list.map(o).join("");
+  return h+gs.map(([n,ts])=>`<optgroup label="${esc(n+" ("+ts.length+")")}">`+ts.map(o).join("")+`</optgroup>`).join(""); }
+/* v586 (Chris, 2026-12-15, Menu → Export → For QGIS → Property boundary: "I see all 78 properties … the Mississauga properties are
+   scattered throughout this, and it's difficult to identify which ones are York Region Forest, which ones are Mississauga"): the tick
+   lists of properties (exports, geodatabase, saved export sets, the report's "More properties", plot exports) are grouped by place too,
+   each place with a heading and its own "Tick all" (a second tap unticks them). row(t) = one property's <label>…</label>. */
+function propChecksHtml_(list, row){ list=list||[]; try{ propLocEnsure_(); }catch(e){}
+  const gs=propLocGroups_(list); if(gs.length<2) return list.map(row).join("");
+  return gs.map(([n,ts])=>`<div class="pgGrp" style="margin:0 0 6px">`+
+    `<div style="display:flex;align-items:center;gap:8px;margin:8px 0 2px;padding:4px 0;border-bottom:1px solid #2f7a44"><b style="flex:1;font-size:14px;color:#9fe0b0">${esc(n)} <span style="font-weight:400;color:#8fae95">(${ts.length})</span></b>`+
+    `<button type="button" onclick="propGrpTick_(this)" style="flex:none;padding:4px 10px;border-radius:7px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;font:inherit;font-size:12px">Tick all</button></div>`+
+    ts.map(row).join("")+`</div>`).join(""); }
+function propGrpTick_(b){ const g=b&&b.closest&&b.closest(".pgGrp"); if(!g) return; const cs=[...g.querySelectorAll('input[type="checkbox"]')]; const on=!cs.every(c=>c.checked);
+  cs.forEach(c=>{ if(c.checked!==on){ c.checked=on; try{ c.dispatchEvent(new Event("change",{bubbles:true})); }catch(e){} } }); b.textContent=on?"Untick all":"Tick all"; }
 /* v458 — making a map, where someone new to the app looks for it (Chris, 2026-11-05: "have the make a map button in that
    location rather than hidden in the property details and Mfip areas … user-friendly for people who don't know anything
    about the app"). Layers → Property, right under the property chooser: one plainly-named block, each button saying what
@@ -15569,7 +15652,15 @@ function propBarOpen_(){ const b=$("propBar"); if(!b) return; try{ findClose_();
   const show=b.style.display!=="block"; b.style.display=show?"block":"none"; const t=$("toolProp"); if(t) t.classList.toggle("on",show); if(show) propBarFill_(); }
 function propBarClose_(){ const b=$("propBar"); if(b) b.style.display="none"; const t=$("toolProp"); if(t) t.classList.remove("on"); }
 function propBarFill_(){ const sel=$("propBarSel"), box=$("propBarBtns"); if(!sel||!box) return; const cur=propActiveTract_(), list=propTracts_();
-  sel.innerHTML=`<option value="">${list.length?"— choose the property to show —":"— no properties yet: tap ＋ Set up a new property above —"}</option>`+list.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("");
+  try{ propLocEnsure_(); }catch(e){}
+  /* v586: "Where?" — the places the properties are in; one chosen shows only its properties (kept on the device, fi_proplocpick) */
+  const gs=propLocGroups_(list), wh=$("propBarWhere"), whl=$("propBarWhereLbl"); let pick=""; try{ pick=(STORE&&STORE.getItem("fi_proplocpick"))||""; }catch(e){}
+  if(cur){ const g=gs.find(x=>x[1].some(t=>propK_(t)===propK_(cur))); if(g&&pick&&pick!==PROP_LOC_ALL_&&g[0]!==pick) pick=g[0]; }      // the chosen property's place
+  if(!gs.some(x=>x[0]===pick)) pick=PROP_LOC_ALL_;
+  if(wh){ wh.style.display=gs.length>1?"":"none"; if(whl) whl.style.display=gs.length>1?"":"none";
+    wh.innerHTML=`<option value="${PROP_LOC_ALL_}"${pick===PROP_LOC_ALL_?" selected":""}>All places (${list.length} properties)</option>`+gs.map(([n,ts])=>`<option value="${esc(n)}"${n===pick?" selected":""}>${esc(n)} (${ts.length})</option>`).join(""); }
+  const shown=(gs.length>1&&pick!==PROP_LOC_ALL_)?((gs.find(x=>x[0]===pick)||[0,list])[1]):list;
+  sel.innerHTML=propOptsHtml_(shown, cur, list.length?(shown!==list?"— choose the property in "+pick+" —":"— choose the property to show —"):"— no properties yet: tap ＋ Set up a new property above —");
   const B=(fn,label,dis,wide)=>`<button type="button" ${dis?"disabled":""} onclick="${fn}" style="${wide?"grid-column:1/-1;":""}padding:9px 6px;border-radius:8px;border:1px solid ${dis?"#2a4030":"#2f7a44"};background:${dis?"#14201a":"#123a1c"};color:${dis?"#6f8a76":"#e8f0e6"};font:inherit;font-size:13px">${label}</button>`;
   const has=!!cur;
   /* v565 (Chris, 2026-12-13: "the add property button should be more up front … at the top of the property popup … this menu system
@@ -15585,6 +15676,7 @@ function propBarFill_(){ const sel=$("propBarSel"), box=$("propBarBtns"); if(!se
     B("propBarClose_();_ppTract=propActiveTract_();propDelete_(propActiveTract_())","🗑 Delete property…",!has)+
     ((typeof mapOnly!=="undefined"&&mapOnly)?B("mapOnlyClear_();propBarFill_()","👁 Show all properties",false,true):B("propBarClose_();if($('layersMenu').style.display==='none') toggleLayersMenu(); layersTab_('prop');","☰ Provincial layers & more",false,true));
 }
+function propBarWhere_(v){ try{ STORE&&STORE.setItem("fi_proplocpick",String(v||PROP_LOC_ALL_)); }catch(e){} propBarFill_(); }      /* v586 */
 function propBarPick_(v){ if(!v) return; propPickActive_(v); propBarFill_(); try{ mmMenuFill_(); }catch(e){} setTimeout(propBarClose_,500); }
 function findOpen_(){ const b=$("findBar"); if(!b) return; try{ propBarClose_(); }catch(e){} try{ if(b.style.display==="none") closeLayersMenu(); }catch(e){}
   const show=b.style.display==="none"; b.style.display=show?"block":"none"; const t=$("toolFind"); if(t) t.classList.toggle("on",show);
@@ -15606,7 +15698,8 @@ function findProps_(q){ const k=propK_(q); if(!k) return []; const list=propTrac
   return list.filter(x=>propK_(x.t).indexOf(k)>=0 || (x.owner&&propK_(x.owner).indexOf(k)>=0)).sort((a,b)=>(propK_(a.t).indexOf(k)===0?0:1)-(propK_(b.t).indexOf(k)===0?0:1)||a.t.localeCompare(b.t)).slice(0,6); }
 /* v402: the Find bar's drop-down of every property, so no one has to know the names — those with nothing to zoom to say so */
 function findPropFill_(){ const el=$("findProp"); if(!el) return; const cur=propActiveTract_();
-  el.innerHTML=`<option value="">Or pick a property…</option>`+propTracts_().map(t=>{ const e=(typeof ovExtOf_==="function"?ovExtOf_(t):propExtent_(t)); return `<option value="${esc(t)}">${esc(t)}${propK_(t)===propK_(cur)?" (shown)":""}${e?"":" — nothing to zoom to yet"}</option>`; }).join(""); }
+  try{ propLocEnsure_(); }catch(e){}
+  el.innerHTML=propOptsHtml_(propTracts_(), "", "Or pick a property…", t=>{ const e=(typeof ovExtOf_==="function"?ovExtOf_(t):propExtent_(t)); return t+(propK_(t)===propK_(cur)?" (shown)":"")+(e?"":" — nothing to zoom to yet"); }); }      /* v586: grouped by place */
 /* v417: one button that shows every property again, drops the search pin and empties the box */
 function findClearAll_(){ try{ mapOnlyClear_(); }catch(e){} try{ propSetActive_(""); lioCache=null; csRender_(); lioRender_(); }catch(e){}      // v421: no property stays highlighted
   try{ propZoomAll_(); }catch(e){} try{ if(typeof findPinClear_==="function") findPinClear_(); else if(findPin&&fmap){ fmap.removeLayer(findPin); findPin=null; } }catch(e){} const i=$("findInput"); if(i) i.value=""; try{ findRender_([]); }catch(e){} findClose_(); }
@@ -17852,7 +17945,7 @@ function invOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="fun
   const opt=t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`;
   showInfoSheet_("📋 Raw plot data and photos",
     `<div style="font-size:13px;line-height:1.45;margin-bottom:10px">The plots exactly as recorded — no summaries or analysis (for those, use 📊 Inventory report). An <b>Excel workbook</b> of the plots from the Sheet — a summary by property, every plot with every column, and a <b>Photos</b> tab with a link to each photo — and the <b>photos</b> in a zip, in a folder for each property and compartment.</div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="invTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${ts.map(opt).join("")}<option value="*"${cur?"":" selected"}>Every property</option></select>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="invTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,cur,null)}<option value="*"${cur?"":" selected"}>Every property</option></select>`+
     `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
     `<label style="display:block;margin:4px 0"><input type="radio" name="invPh" value="in" checked> The workbook and the photos, zipped <span style="color:#8fae95;font-size:12px">(about 0.6 MB a photo; over ${INV_PART_MB} MB comes in parts — every property: use a laptop on Wi-Fi)</span></label>`+
     `<label style="display:block;margin:4px 0 12px"><input type="radio" name="invPh" value="link"> The workbook only — the photos as links</label>`+
@@ -17948,7 +18041,7 @@ function gxOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><span style="flex:1;font-size:13px;color:#cfe3d2"><b>Properties</b> — tick one or several; they go into one geodatabase</span>`+
       `<button type="button" class="btn ghost" style="width:auto;margin:0;padding:5px 10px;font-size:13px" onclick="document.querySelectorAll('.gxMt').forEach(i=>i.checked=true);gxMtCount_()">All</button>`+
       `<button type="button" class="btn ghost" style="width:auto;margin:0;padding:5px 10px;font-size:13px" onclick="document.querySelectorAll('.gxMt').forEach(i=>i.checked=false);gxMtCount_()">None</button></div>`+
-    `<div id="gxMulti" style="margin:0 0 4px;max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">${ts.length?ts.map(t=>`<label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:5px 0"><input type="checkbox" class="gxMt" style="width:20px;height:20px" onchange="gxMtCount_()" value="${esc(t)}"${(cur?propK_(t)===propK_(cur):ts.length===1)?" checked":""}><span>${esc(t)}</span></label>`).join(""):`<div style="font-size:13px;color:#8fae95">No properties on this device yet — the export takes every plot in the Sheet.</div>`}</div>`+
+    `<div id="gxMulti" style="margin:0 0 4px;max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">${ts.length?propChecksHtml_(ts, t=>`<label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:5px 0"><input type="checkbox" class="gxMt" style="width:20px;height:20px" onchange="gxMtCount_()" value="${esc(t)}"${(cur?propK_(t)===propK_(cur):ts.length===1)?" checked":""}><span>${esc(t)}</span></label>`):`<div style="font-size:13px;color:#8fae95">No properties on this device yet — the export takes every plot in the Sheet.</div>`}</div>`+
     `<div id="gxMtN" style="font-size:12px;color:#a9c9b0;margin:0 0 12px"></div>`+
     `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
     `<label style="display:block;margin:4px 0"><input type="radio" name="gxPh" value="in" checked> In the package — attached in the geodatabase <span style="color:#8fae95;font-size:12px">(one property: a minute or two on Wi-Fi; a whole season: use a laptop)</span></label>`+
@@ -19039,7 +19132,7 @@ function csetListHtml_(){ const L=CSET_LIST.slice().sort((a,b)=>String(a.name).l
 function csetTractsHtml_(chosen, pfx){ const ch=new Set((chosen||[]).map(propK_)), all=csetAllTracts_(chosen);
   if(!all.length) return `<div class="hint">No properties on this device yet.</div>`;
   return `<div style="display:flex;gap:6px;margin:0 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="document.querySelectorAll('.${pfx}').forEach(function(i){i.checked=true})">All</button><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="document.querySelectorAll('.${pfx}').forEach(function(i){i.checked=false})">None</button></div>`+
-    `<div style="max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">`+all.map(t=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" class="${pfx}" value="${esc(t)}"${ch.has(propK_(t))?" checked":""} style="width:20px;height:20px;flex:none"><span>${esc(t)}${csetKnown_(t)?"":` <span style="color:#e9c46a;font-size:12px">· not on this device (renamed or deleted?)</span>`}</span></label>`).join("")+`</div>`; }
+    `<div style="max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">`+propChecksHtml_(all, t=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" class="${pfx}" value="${esc(t)}"${ch.has(propK_(t))?" checked":""} style="width:20px;height:20px;flex:none"><span>${esc(t)}${csetKnown_(t)?"":` <span style="color:#e9c46a;font-size:12px">· not on this device (renamed or deleted?)</span>`}</span></label>`)+`</div>`; }      /* v586: by place */
 function csetChosen_(pfx){ return [...document.querySelectorAll("."+pfx)].filter(i=>i.checked).map(i=>i.value); }
 function csetEdit_(id, preset){ const s=id?CSET_LIST.find(x=>x.id===id):null; if(id&&!s) return;
   if(!_csetSnap) _csetSnap=csetSnap_();      /* the pickers below save as they are ticked: the device's own choices come back after */
@@ -19157,7 +19250,7 @@ function cpOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
   const box=(inner)=>`<div style="margin:0 0 6px 31px">${inner}</div>`, sel=(id,opts,v)=>`<select id="${id}" style="width:100%;padding:7px;border-radius:8px;font-size:14px">${opts.map(x=>`<option value="${x[0]}"${String(x[0])===String(v)?" selected":""}>${esc(x[1])}</option>`).join("")}</select>`;
   showInfoSheet_("📦 Client package — PDF",
     `<div style="font-size:13px;line-height:1.45;color:#cfe6d4;margin-bottom:10px">One PDF for the client, with any of the parts below, in this order. Tick what to include.</div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="cpTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:6px">${ts.map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`).join("")}</select>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="cpTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:6px">${propOptsHtml_(ts,cur,null)}</select>`+
     chk("cpTitle",o.title,"Title page and contents")+box(`<textarea id="cpIntro" rows="2" placeholder="A few lines for the title page (optional)" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${esc(o.intro||"")}</textarea>`)+
     chk("cpMaps",o.maps,"Maps","Drawn with your 🖨 Make a map settings (title, layers, plot dots)")+box(sel("cpMapMode",[["auto","One map, or one for each group of compartments when they are far apart"],["one","One map of the whole property"],["groups","One map for each group of compartments"]],o.mapMode))+
     chk("cpMftip",o.mftip,"MFTIP Maps 4, 6 and 7","Surrounding area, detailed aerial map, planned activities — with the schedule of planned activities")+
@@ -19730,7 +19823,7 @@ function exOpen_(){
   if(!all.length){ toast("Nothing to export yet — no property has a record, an outline, compartments, points or lines on this device",true); return; }
   const h=`<div style="font-size:12px;color:#a9c9b0;line-height:1.5;margin-bottom:8px">Tick the properties. One zip: a folder per property with its outline, compartments, points, lines and areas as shapefiles (UTM 17N) and GeoJSON, plus <b>All_properties</b> with every layer merged and a TRACT field — for bringing everything into ArcGIS at once. Downloaded here and copied to the Layers folder in Drive.</div>`+
     `<label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:14px;color:#eafae8;border-bottom:1px solid #2a4030;margin-bottom:4px"><input type="checkbox" id="exAll" onchange="document.querySelectorAll('.exT').forEach(function(c){ c.checked=document.getElementById('exAll').checked; })" style="width:20px;height:20px"> <b>Select all</b> (${all.length})</label>`+
-    all.map((t,i)=>`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" class="exT" value="${esc(t)}" ${propK_(t)===propK_(cur)?"checked":""} style="width:20px;height:20px"> ${esc(t)}</label>`).join("")+
+    propChecksHtml_(all, t=>`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" class="exT" value="${esc(t)}" ${propK_(t)===propK_(cur)?"checked":""} style="width:20px;height:20px"> ${esc(t)}</label>`)+      /* v586: by place */
     `<div style="display:flex;gap:8px;margin:14px 0 6px"><button type="button" class="btn submit" style="flex:1" onclick="exGo_()">⤓ Export the zip</button><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_()">Cancel</button></div>`;
   showDataSheet_("Export all layers", h);
 }
@@ -21488,7 +21581,7 @@ function pwBar_(){
       `<input id="pwNewName" type="text" placeholder="Property name — e.g. Smith Tract" maxlength="60" onkeydown="if(event.key==='Enter') pwName_()" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:6px">`+
       `<div style="display:flex;gap:6px">`+B("pwName_()","Next ▸",true)+`</div>`+
       (list.length?`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;color:#a9c9b0">…or change one already set up</div>`+
-        `<select id="pwPickSel" onchange="pwPick_(this.value)" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="">— choose the property —</option>${list.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("")}</select>`:""); }
+        `<select id="pwPickSel" onchange="pwPick_(this.value)" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${propOptsHtml_(list, "", "— choose the property —")}</select>`:""); }      /* v586: grouped by place */
   else if(st==="outline"){ const has=(propGet_(t)||{}).boundary, files=(boundFiles||[]);
     h=head(esc(t)+" — the outline")+dots+`<div style="color:#cfe3d2;margin-bottom:8px;line-height:1.45">How do you want to make the property's outline?</div>`+
       big("pwGo_('draw')","✏️","Draw it on the map","Tap the property's corners in order. Zoom in on the aerial photo first — 🔎 Find an address if you need to.")+
