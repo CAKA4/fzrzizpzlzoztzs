@@ -1543,7 +1543,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-16 · v587";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-16 · v588";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -15134,6 +15134,11 @@ function bndLooksAuto_(t){ try{ const p=propGet_(t)||{}, b=(Array.isArray(p.boun
    compartments, that misses whole compartments is such an outline: it is made again from the compartments (and sent). Checked again
    whenever the outline itself changes — a person's own outline (corners off the compartment edges) is left alone. */
 var _bndPart526={};
+/* v588 (Chris, 2026-12-16: "I added a compartment called P4B to Alan Don … the red boundary … doesn't seem to shift around to encompass the
+   new compartment"): the check above ran again only when the OUTLINE changed, so a compartment added beside an outline made from the
+   compartments (on another device, or on this one in an earlier session: bndAuto is not kept) was never taken in. The compartments'
+   own signature is now part of the key: adding, reshaping or deleting a piece checks the outline again. */
+function bndCompSig_(t){ try{ return csOf_(t).map(c=>c.id+":"+(c.rings||[]).reduce((n,r)=>n+(r?r.length:0),0)+":"+JSON.stringify(((c.rings||[])[0]||[])[0]||"")).join(","); }catch(e){ return ""; } }
 function bndSig_(b){ try{ return (b||[]).length+":"+(b||[]).reduce((n,r)=>n+(r?r.length:0),0)+":"+JSON.stringify(((b||[])[0]||[])[0]||""); }catch(e){ return ""; } }
 function bndMissesComps_(t){ try{ const p=propGet_(t)||{}, b=(Array.isArray(p.boundary)?p.boundary:[]).filter(r=>r&&r.length>=3); if(!b.length) return false;
     const rs=[]; propCompsGeo_(t).filter(c=>!c.unassigned).forEach(c=>(c.polygons||[]).forEach(pg=>{ const r=pg&&pg[0]; if(r&&r.length>=3) rs.push(r.map(q=>[+q[0],+q[1]])); })); if(rs.length<2) return false;
@@ -15145,10 +15150,10 @@ function bndMissesComps_(t){ try{ const p=propGet_(t)||{}, b=(Array.isArray(p.bo
     const ab=BX.reduce((a,r)=>a+Math.abs(cgArea_(r)),0), u=bndUnion_(rs), ac=u?u.rings.reduce((a,r)=>a+Math.abs(cgArea_(r.map(P.xy))),0):CX.reduce((a,r)=>a+Math.abs(cgArea_(r)),0);
     return ac>0&&ab<=ac*1.05; }catch(e){ return false; } }
 function bndRepair526_(t){ const k=propK_(t), p=propGet_(t)||{}; if(!(Array.isArray(p.boundary)&&p.boundary.length)) return false;
-  const sig=bndSig_(p.boundary); if(_bndPart526[k]===sig) return false; _bndPart526[k]=sig;
+  const sig=bndSig_(p.boundary)+"|"+bndCompSig_(t); if(_bndPart526[k]===sig) return false; _bndPart526[k]=sig;
   if(!bndMissesComps_(t)) return false;
   try{ if(PROPS.props[k]) PROPS.props[k].bndAuto=true; }catch(e){}
-  setTimeout(()=>{ try{ propAutoOutline_(t,true); }catch(e){} try{ _bndPart526[k]=bndSig_((propGet_(t)||{}).boundary); }catch(e){} },0); return true; }      /* the mended one is the one drawn now: a short one arriving again is checked again */
+  setTimeout(()=>{ try{ propAutoOutline_(t,true); }catch(e){} try{ _bndPart526[k]=bndSig_((propGet_(t)||{}).boundary)+"|"+bndCompSig_(t); }catch(e){} },0); return true; }      /* the mended one is the one drawn now: a short one arriving again is checked again */
 function ovAutoOutline_(t){ const p=propGet_(t)||{}; if(Array.isArray(p.boundary)&&p.boundary.length) return [];
   const key=ovAutoKey_(t); if(_ovAutoC[propK_(t)]&&_ovAutoC[propK_(t)].key===key) return _ovAutoC[propK_(t)].rings;
   let rings=[]; try{ if(!propCompsGeo_(t).some(c=>!c.unassigned&&(c.polygons||[]).some(pg=>pg&&pg[0]&&pg[0].length>=3))) throw 0;      // its own compartments only — never untagged ones
