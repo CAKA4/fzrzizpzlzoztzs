@@ -1543,7 +1543,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-15 · v586";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-16 · v587";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -14633,6 +14633,7 @@ function propDelete_(tract){ const t=String(tract||_ppTract||propActiveTract_()|
       rebuildBound(); cacheBoundaries(); renderBoundaries(); renderLayerList(); updateLayerStatus(); }catch(e){} }      /* v492 */
   (propDirty.propDel=propDirty.propDel||[]).push(t);
   try{ if(!plots) tracts=(tracts||[]).filter(x=>propK_(x)!==k); }catch(e){}
+  try{ if(!plots){ pendingTracts=(pendingTracts||[]).filter(x=>propK_(x)!==k); persistPendTracts(); } }catch(e){}      /* v587: or it is sent to the Tracts tab again */
   try{ ldbDelete_(lioKey_(t)); }catch(e){}
   if(propK_(propActiveTract_())===k) propSetActive_(""); if(typeof mapOnly!=="undefined"&&propK_(mapOnly)===k) mapOnlyClear_();
   propPersist_(); try{ if(propBackendOk) propPush_().then(()=>{}); else propSync_(); }catch(e){}
@@ -15514,7 +15515,7 @@ function propZoomTo_(tract, quiet){ const t=tract||propActiveTract_(); if(!t) re
   if(byPlots){ const pad=0.0015; e=[e[0]-pad,e[1]-pad,e[2]+pad,e[3]+pad]; if(!quiet) toast(t+" has no outline or compartments yet — showing its plots"); }
   try{ if(typeof fmap!=="undefined"&&fmap&&window.L){ fmap.fitBounds(L.latLngBounds([[e[1],e[0]],[e[3],e[2]]]),{padding:[30,30],maxZoom:17}); return true; } }catch(err){}
   return false; }
-function propPickActive_(v){ propSetActive_(v);
+function propPickActive_(v){ propSetActive_(v); try{ propLocPickFollow_(v); }catch(e){}      /* v587 */
   if(typeof mapOnly!=="undefined"&&mapOnly&&v&&propK_(v)!==propK_(mapOnly)){ mapOnly=String(v); try{ STORE&&STORE.setItem("fi_maponly",mapOnly); }catch(e){} try{ renderBoundaries(); renderMapPins(); if(crewShown&&crewData.length) renderCrewPlots(crewData,true); }catch(e){} }   // v406: the one-property view follows the chosen property
   lioCache=null; lioRender_(); lioOnMapOpen_(); try{ mmMenuFill_(); }catch(e){} if(v){ closeLayersMenu(); propZoomTo_(v,true); try{ propSync_(null,{tract:v}); }catch(e){} } }      // v399: fetch its detail
 /* v562 (Chris, 2026-12-12: "we should be able to unselect that property in that location … rather than having to go to another
@@ -15655,7 +15656,9 @@ function propBarFill_(){ const sel=$("propBarSel"), box=$("propBarBtns"); if(!se
   try{ propLocEnsure_(); }catch(e){}
   /* v586: "Where?" — the places the properties are in; one chosen shows only its properties (kept on the device, fi_proplocpick) */
   const gs=propLocGroups_(list), wh=$("propBarWhere"), whl=$("propBarWhereLbl"); let pick=""; try{ pick=(STORE&&STORE.getItem("fi_proplocpick"))||""; }catch(e){}
-  if(cur){ const g=gs.find(x=>x[1].some(t=>propK_(t)===propK_(cur))); if(g&&pick&&pick!==PROP_LOC_ALL_&&g[0]!==pick) pick=g[0]; }      // the chosen property's place
+  /* v587 (Chris, 2026-12-16: "when I use the narrow list to select a different region it won't switch out of what is selected"): v586
+     put Where? back to the chosen property's place on every redraw, so with Alan Don chosen it always jumped back to Durham Region.
+     Where? now follows a property only when one is chosen (propPickActive_); choosing a place just narrows the list. */
   if(!gs.some(x=>x[0]===pick)) pick=PROP_LOC_ALL_;
   if(wh){ wh.style.display=gs.length>1?"":"none"; if(whl) whl.style.display=gs.length>1?"":"none";
     wh.innerHTML=`<option value="${PROP_LOC_ALL_}"${pick===PROP_LOC_ALL_?" selected":""}>All places (${list.length} properties)</option>`+gs.map(([n,ts])=>`<option value="${esc(n)}"${n===pick?" selected":""}>${esc(n)} (${ts.length})</option>`).join(""); }
@@ -15676,6 +15679,9 @@ function propBarFill_(){ const sel=$("propBarSel"), box=$("propBarBtns"); if(!se
     B("propBarClose_();_ppTract=propActiveTract_();propDelete_(propActiveTract_())","🗑 Delete property…",!has)+
     ((typeof mapOnly!=="undefined"&&mapOnly)?B("mapOnlyClear_();propBarFill_()","👁 Show all properties",false,true):B("propBarClose_();if($('layersMenu').style.display==='none') toggleLayersMenu(); layersTab_('prop');","☰ Provincial layers & more",false,true));
 }
+/* v587: a property chosen anywhere (the list, the map, Find) — Where? shows its place, unless it is on All places */
+function propLocPickFollow_(t){ if(!t) return; let pick=""; try{ pick=(STORE&&STORE.getItem("fi_proplocpick"))||""; }catch(e){} if(!pick||pick===PROP_LOC_ALL_) return;
+  const g=propLocGroups_(propTracts_()).find(x=>x[1].some(u=>propK_(u)===propK_(t))); if(g&&g[0]!==pick){ try{ STORE&&STORE.setItem("fi_proplocpick",g[0]); }catch(e){} } }
 function propBarWhere_(v){ try{ STORE&&STORE.setItem("fi_proplocpick",String(v||PROP_LOC_ALL_)); }catch(e){} propBarFill_(); }      /* v586 */
 function propBarPick_(v){ if(!v) return; propPickActive_(v); propBarFill_(); try{ mmMenuFill_(); }catch(e){} setTimeout(propBarClose_,500); }
 function findOpen_(){ const b=$("findBar"); if(!b) return; try{ propBarClose_(); }catch(e){} try{ if(b.style.display==="none") closeLayersMenu(); }catch(e){}
