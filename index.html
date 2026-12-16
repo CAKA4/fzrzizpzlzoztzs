@@ -1543,7 +1543,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-16 · v588";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-16 · v589";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -19331,7 +19331,10 @@ function cpTablePages_(title, sub, head, rows, keep){
       cc.fillStyle="#111"; cc.font=(tot?"bold ":"")+fs+"px "+PK_F; let x=X; L.forEach((ls,k)=>{ ls.forEach((t,i)=>cc.fillText(t,x+7,y+6+lh*(i+1)-Math.round(lh*0.2))); x+=W[k]; }); y+=h; }); });
   return pages; }
 /* the Sheet's tab → the chosen columns, headings in full; the compartment (and plot) first */
-function cpTableFrom_(tab, list, chosen, lead){ if(!tab||!tab.head) return null; const H=tab.head, lab={}; list.forEach(c=>{ lab[c[0]]=c[1]; });
+/* v589 (Chris, 2026-12-16: "we just wanted the Mississauga word in the app, in the pick … I don't need to note it in the actual Excel
+   sheet"): the pick list says which fields are the City of Mississauga's; the tables the client gets don't */
+function cpLabNoMs_(l){ l=String(l==null?"":l); return l==="Forest type (Mississauga)"?"Forest type (City)":l.replace(/\s*—\s*Mississauga \([A-Z_]+\)$/,"").replace(/\s*\(Mississauga\)/g,""); }
+function cpTableFrom_(tab, list, chosen, lead){ if(!tab||!tab.head) return null; const H=tab.head, lab={}; list.forEach(c=>{ lab[c[0]]=cpLabNoMs_(c[1]); });
   const iSt=H.indexOf("Stand"), iId=H.indexOf("Stand ID"), want=new Set(chosen||list.map(c=>c[0]).filter(k=>REP_CS_OFF0_.indexOf(k)<0));      /* v577: pkgtables now carries ELC and Forest Type MI */
   const cols=[]; lead.forEach(l=>{ const i=H.indexOf(l[0]); if(i>=0) cols.push([i,l[1]]); });
   H.forEach((h,i)=>{ if(lead.some(l=>l[0]===h)||h==="Stand"||h==="Property"||h==="Tract") return; if(want.has(h)) cols.push([i,lab[h]||h]); });
