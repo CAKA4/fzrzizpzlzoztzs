@@ -1410,7 +1410,7 @@ try{ (function(){
     <div class="modal-title">📊 Inventory report — tables, Excel or PDF</div>
     <div class="hint" style="margin-bottom:8px">The analysed results for a property: compartment and plot summaries, species, regeneration and the rest — the report for the client. Built fresh from the plots in the Sheet. Choose the worksheets below.</div>
     <div><label class="n">Property / tract</label><select id="reportTractSel" onchange="repOptsLoad_();var d=document.getElementById('repMore'); if(d) d.open=false;"></select>
-      <details id="repMore" ontoggle="repMoreToggle_(this)" style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">＋ More properties in the same report</summary><div id="repMoreList" style="max-height:180px;overflow:auto;padding:4px 2px"></div><div style="font-size:11px;color:#8fae95">Ticked properties are summarised together with the one chosen above (a survival report needs one property).</div></details></div>
+      <details id="repMore" ontoggle="repMoreToggle_(this)" style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">＋ More properties in the same report <span style="color:#8fae95;font-size:12px">(with All properties above: only the ticked ones)</span></summary><div id="repMoreList" style="max-height:180px;overflow:auto;padding:4px 2px"></div><div style="font-size:11px;color:#8fae95">Ticked properties are summarised together with the one chosen above (a survival report needs one property).</div></details></div>
     <div id="reportOpts" style="max-height:46vh;overflow:auto;margin-top:6px"></div>
     <div id="reportDlv"></div>
     <div class="modal-actions">
@@ -1543,7 +1543,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-17 · v590";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-16 · v591";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7388,7 +7388,10 @@ function fetchTractList_(preselect){
 function repMoreHtml_(){ const sel=$("reportTractSel"); if(!sel) return ""; const cur=sel.value; const ts=[...sel.options].map(o=>o.value).filter(v=>v&&String(v).indexOf(AREA_ONLY_)!==0&&v!==cur);
   return ts.length?propChecksHtml_(ts, t=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" class="repMt" value="${esc(t)}"><span>${esc(t)}</span></label>`):`<div style="font-size:12px;color:#8fae95">No other properties with plots.</div>`; }
 function repMoreToggle_(d){ if(d&&d.open){ const b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); } }
-function repTracts_(){ const t=$("reportTractSel").value; if(!t||String(t).indexOf(AREA_ONLY_)===0) return t; const more=[...document.querySelectorAll(".repMt")].filter(i=>i.checked).map(i=>i.value).filter(v=>v!==t);
+/* v591 (Chris, 2026-12-17: "The box at the top said all properties, and I selected the Mississauga properties with the checkbox, I thought that
+   they would be the only ones selected"): with All properties at the top, the ticked ones ARE the report; nothing ticked = every property. */
+function repTracts_(){ const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0) return t; const more=[...document.querySelectorAll(".repMt")].filter(i=>i.checked).map(i=>i.value).filter(v=>v&&v!==t);
+  if(!t) return more.join("\n");
   return more.length?[t].concat(more).join("\n"):t; }
 function runReport(){ const how=deliverChosen_("mail"); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q+(how==="dl"?"&dl=1":"")); }
 function runReportPdf(){ const how=deliverChosen_("mail"); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q0=repOptsParams_(); if(q0===null) return;
@@ -7418,10 +7421,30 @@ function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; if(_xp.hidden
       (!X.finished?`<button type="button" class="btn ${X.stopping?"ghost":"submit"}" style="flex:2;padding:8px" ${X.stopping?"disabled":""} onclick="xpStop_()">${X.stopping?"Sending as is…":"✉ Send as is now"}</button>`:"")+
       `<button type="button" class="btn ghost" style="flex:1;padding:8px" onclick="${X.finished?"xpClose_()":"xpHide_()"}">${X.finished?"Close":"Hide"}</button></div>`+
     (!X.finished&&!X.stopping?`<div style="color:#8fae95;font-size:11px;margin-top:6px">Send as is stops writing the remaining compartment notes (they keep their last summary or a short digest) and uses the saved property description.</div>`:""); }
-function xpPoll_(){ if(!_xp||_xp.finished) return; const job=_xp.job;
-  jsonp_("action=exportprog&job="+encodeURIComponent(job), r=>{ if(!_xp||_xp.job!==job||_xp.finished) return; const p=r&&r.prog;
-    if(p){ _xp.stage=p.stage||_xp.stage; _xp.done=p.done; _xp.total=p.total; if(p.stopped) _xp.stopping=true; }
+function xpPoll_(){ if(!_xp||_xp.finished||_xp.polling) return; const job=_xp.job, X=_xp; X.polling=true;
+  jsonp_("action=exportprog&job="+encodeURIComponent(job), r=>{ X.polling=false; if(!_xp||_xp.job!==job||_xp.finished) return; const p=r&&r.prog;
+    if(p){ _xp.stage=p.stage||_xp.stage; _xp.done=p.done; _xp.total=p.total; if(p.stopped) _xp.stopping=true; _xp.srvT=p.t; _xp.seenAt=Date.now(); }
+    /* v591: the Sheet keeps its answer — a phone that slept (and lost the answer) collects it here. While the answer itself can
+       still arrive, give it 20 s first so a download isn't fetched twice. */
+    if(r&&r.done&&_xp.deliver&&(_xp.lost||(_xp.doneSeen&&Date.now()-_xp.doneSeen>20000))){ xpCollect_(job, r.done); return; }
+    if(r&&r.done&&!_xp.doneSeen) _xp.doneSeen=Date.now();
+    if(_xp.lost) xpLostCheck_(r);
     xpRender_(); }, 15000); }
+/* v591 (Chris, 2026-12-17: "Export stopped … 6-minute limit" after 8 min 10 s — the Sheet had finished in 5 min 34 s, but the phone
+   slept from 4 min 50 s and lost the answer): a lost answer is no longer the end. The panel keeps asking the Sheet, which keeps
+   the finished report for 6 hours; only when the Sheet's own progress shows it was cut off is it called stopped. */
+function xpLost_(job){ if(!_xp||_xp.job!==job||_xp.finished) return; _xp.lost=_xp.lost||Date.now(); _xp.stage="Waiting for the Sheet's answer";
+  xpRender_(); xpPoll_(); }
+function xpLostCheck_(r){ const X=_xp; if(!X||X.finished) return; const run=Date.now()-X.t0;
+  /* 7 minutes in and the Sheet has kept no answer: Google stopped it at 6. Nothing heard from the Sheet at all for 15 minutes: give up. */
+  if(r&&r.ok&&!r.done&&run>420000){ X.deliver({ok:false, error:"The Sheet took longer than Google's 6-minute limit and was stopped — make the report again (the summaries written so far are kept, so it is quicker)"}, true); return; }
+  if(!r&&run>900000) X.deliver({ok:false, error:"Couldn't reach the Sheet to collect the report — check your connection, then make the report again"}, true); }
+function xpCollect_(job, done){ const X=_xp; if(!X||X.job!==job||X.finished||X.collecting) return;
+  if(!(done&&done.ok&&done.dl&&done.waiting)){ X.deliver(done); return; }
+  X.collecting=true; X.stage="Collecting the finished report"; X.done=null; X.total=null; xpRender_();
+  jsonp_("action=exportget&job="+encodeURIComponent(job), r=>{ if(!_xp||_xp.job!==job) return; X.collecting=false;
+    if(r) X.deliver(r); else xpRender_(); }, 120000); }
+try{ document.addEventListener("visibilitychange",()=>{ try{ if(!document.hidden&&_xp&&!_xp.finished) setTimeout(xpPoll_,800); }catch(e){} }); }catch(e){}
 function xpStop_(){ if(!_xp||_xp.finished||_xp.stopping) return; const job=_xp.job; _xp.stopping=true; xpRender_();
   jsonp_("action=exportstop&job="+encodeURIComponent(job), r=>{ if(!(r&&r.ok)&&_xp&&_xp.job===job){ _xp.stopping=false; xpRender_(); toast("Couldn't reach the Sheet to stop the notes — the export carries on",true); } }, 15000); }
 function xpHide_(){ if(!_xp) return; _xp.hidden=true; xpRender_(); toast("The export carries on — you'll get a message when it's emailed"); }
@@ -7444,13 +7467,21 @@ function emailReport(tract, extra, onDone){      /* v579: onDone(ok, error) — 
   const sc=document.createElement("script");
   const cleanup=()=>{ try{ delete window[cb]; }catch(e){ window[cb]=undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); };
   const t0=Date.now(), told=(ok,err)=>{ try{ if(onDone) onDone(ok,err); }catch(e){} };
-  window[cb]=resp=>{ told(!!(resp&&resp.ok), resp&&resp.error); if(resp&&resp.ok&&resp.dl&&resp.data&&Array.isArray(resp.photos)){ cleanup(); repPhotoZip_(job, resp); return; }      /* v570 */
+  /* v591: one way to finish, whether the answer comes back directly or is collected from the Sheet after the phone slept */
+  let delivered=false;
+  const deliver=(resp, viaPoll)=>{ if(delivered) return; delivered=true;
+    if(resp&&resp.ok&&resp.dl){ try{ jsonp_("action=exportget&drop=1&job="+encodeURIComponent(job), ()=>{}, 30000); }catch(e){} }      /* the phone has it: the Sheet's kept copy goes */
+                     told(!!(resp&&resp.ok), resp&&resp.error); if(resp&&resp.ok&&resp.dl&&resp.data&&Array.isArray(resp.photos)){ cleanup(); repPhotoZip_(job, resp); return; }      /* v570 */
                      xpDone_(job, resp); if(resp&&resp.ok&&resp.dl&&resp.data){ try{ dl_(b64Blob_(resp.data,resp.mime),resp.name||"FRI workbook.xlsx"); if(resp.docx&&resp.docx.data) setTimeout(()=>dl_(b64Blob_(resp.docx.data,resp.docx.mime),resp.docx.name||"Compartment Summary.docx"),900); toast(`✓ Report downloaded${resp.tract?` — ${resp.tract}`:""}`); }catch(e){ toast("The workbook came back but couldn't be saved",true); } cleanup(); return; }
                      if(resp&&resp.ok) toast(`✓ Report emailed to ${resp.to}${resp.tract?` — ${resp.tract}`:""} — check your inbox`);
                      else toast("Couldn't email the report"+((resp&&resp.error)?": "+resp.error:""),true); cleanup(); };
-  /* v579: a run past Google's 6-minute limit is cut off with no answer — say so, not "check your connection" */
-  sc.onerror=()=>{ cleanup(); const long=Date.now()-t0>300000, m=long?"The Sheet took longer than Google's 6-minute limit and was stopped — make the report again (the summaries written so far are kept, so it is quicker)":"Couldn't reach the Sheet";
-    told(false,m); xpDone_(job, {ok:false, error:m}); toast(long?m:"Couldn't reach the Sheet — check your connection",true); };
+  if(_xp&&_xp.job===job) _xp.deliver=(r,v)=>deliver(r,v!==false);
+  window[cb]=resp=>deliver(resp,false);
+  /* v579: a run past Google's 6-minute limit is cut off with no answer. v591: but an answer also goes missing when the phone sleeps
+     or the connection drops while the Sheet carries on — so after the first seconds the panel asks the Sheet how it ended. */
+  sc.onerror=()=>{ if(delivered) return; if(sc.parentNode) sc.parentNode.removeChild(sc);
+    if(Date.now()-t0>15000&&_xp&&_xp.job===job){ xpLost_(job); return; }
+    cleanup(); delivered=true; const m="Couldn't reach the Sheet"; told(false,m); xpDone_(job, {ok:false, error:m}); toast("Couldn't reach the Sheet — check your connection",true); };
   sc.src=SCRIPT_URL+sep+tokQ_()+"action=emailreport&to="+encodeURIComponent(cruiserEmail||"")+(t?"&tract="+encodeURIComponent(t):"")+(extra||"")+"&job="+job+"&callback="+cb;
   document.body.appendChild(sc);
 }
