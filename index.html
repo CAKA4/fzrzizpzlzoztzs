@@ -1543,7 +1543,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-16 · v591";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-17 · v592";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -17744,13 +17744,22 @@ function gxCfSave_(list){ try{ STORE&&STORE.setItem("fi_gxcols",JSON.stringify(l
    disturbance (encampment, homestead, fill, dumping, ash cut for emerald ash borer, planting …), without repeats. A value set by hand
    on the compartment (its HYDRO or HISTORY field) is used instead. The same source runs in Code.gs (the Excel, the client package)
    and index.html (the geodatabase). */
-const MS_HYDRO_RX_ = /\b(creek|stream|river|brook|watercourse|tributary|pond|pool|puddl\w*|wetland|swamp\w*|marsh\w*|bog|fen|flood\w*|standing water|water ?table|ground ?water|seep\w*|ditch\w*|culvert|riffle|drain\w*|bull?rush\w*|cattail\w*|phragmites|vernal|ephemeral pool|stream ?bank|wet\b|wetter|saturated|water)/i;
-const MS_HIST_RX_ = /\b(encampment\w*|homeless|shelter|homestead|foundation|former|old (house|barn|farm|field|fence|road|building|driveway|orchard)|fill\b|filled|dump\w*|garbage|trash|litter|rubble|concrete|stumps?|cut\b|cutting|logged|logging|harvest\w*|thinned|ash borer|eab\b|planted|plantation|plantings?|storm|blowdown|windthrow|fire\b|burn\w*|mowed|mowing|cleared|clearing|vehicle\w*|fence\w*|grazing|pasture|orchard|construction|boulders?|restor\w*)/i;
+/* v592 (Chris, 2026-12-17, reviewing the 4-park workbook): every word is whole now — "fen" had matched "fence" and "fenced", so
+   "next to the fenced grounds and parking lot" was read as a water feature; tree and plant names with a water word in them
+   (swamp white oak, river birch …) are taken out first. Wildlife (WILDLIFE) is picked from the comments the same way when the plots
+   carry no wildlife field, and a few past-use words no longer catch ordinary ones ("Burning bush", "leaf litter", "fill in with native
+   species", a fence that is only there now). */
+const MS_HYDRO_RX_ = /\b(creek\w*|streams?|stream ?bed|stream ?bank\w*|river\w*|brooks?|watercourses?|waterway\w*|tributar\w*|ponds?|pools?|puddl\w*|wetlands?|swamp\w*|marsh\w*|bogs?|fens?|flood\w*|standing water|water ?table|ground ?water|seep\w*|ditch\w*|culverts?|riffles?|drain\w*|bull?rush\w*|cattail\w*|phragmites|vernal|ephemeral|wet|wetter|saturated|water(?:'s)?)\b/i;
+const MS_WATER_NOT_RX_ = /\b(river|swamp|water|marsh|bog)[\s-]+(white[\s-]+)?(birch|maple|oak|elm|ash|hickory|tupelo|willow|milkweed|cedar|spruce|rose|aster|candles|marigold|laurel|cranberry|rosemary|horsetail|smartweed|plantain|hemlock|parsnip|lily|lilies|grass|grasses)\b/gi;
+const MS_ADVICE_RX_ = /^recommend|\b(recommend\w*|should|could|would|need to|needs to)\b/i;
+const MS_WILD_RX_ = /\b(songbirds?|birds?|woodpeckers?|owls?|hawks?|heron\w*|ducks?|geese|goose|deer|coyotes?|fox(es)?|beavers?|muskrats?|raccoons?|squirrels?|chipmunks?|rabbits?|hares?|groundhogs?|skunks?|turtles?|snakes?|frogs?|toads?|salamanders?|nests?|dens?|burrows?|scat|droppings|(deer|animal|coyote|fox) (tracks|trails?|beds?)|browse[ds]?|browsing|bee ?hives?|hives?|wasps?|hornets?|butterfl\w*|monarchs?|bats?)\b/i;
+const MS_HIST_RX_ = /\b(encampment\w*|homeless|shelter|homestead|foundation|former|old (house|barn|farm|field|fence|road|building|driveway|orchard|path|trail)|fill\b(?![- ](in|plant)\b)|filled|dump\w*|garbage|trash|(?<!leaf )litter|rubble|concrete (slabs?|foundations?|pads?|rubble|blocks?|debris)|stumps?|cut\b(?! down through)|cutting|logged|logging|harvest\w*|thinned|ash borer|eab\b|planted|plantation|plantings?|storm|blowdown|windthrow|fire\b|burn(ed|t)?\b|mowed|mowing|cleared|clearing|vehicle\w*|(page[- ]?wire|barbed[- ]?wire|wire|old|rusted|fallen) fence\w*|fence ?(lines?|rows?)|grazing|pasture|orchard|construction|boulders?|restor\w*)/i;
 function msNotePick_(comments, kind, hand) {
   const h = String(hand == null ? "" : hand).trim(); if (h) return h;
-  const rx = kind === "history" ? MS_HIST_RX_ : MS_HYDRO_RX_, seen = {}, out = [];
+  const rx = kind === "history" ? MS_HIST_RX_ : kind === "wildlife" ? MS_WILD_RX_ : MS_HYDRO_RX_, seen = {}, out = [];
   (comments || []).forEach(c => String(c == null ? "" : c).split(/(?<=[.!?;])\s+|\n+/).forEach(s => {
-    s = s.trim().replace(/[.;,\s]+$/, ""); if (!s || !rx.test(s)) return;
+    s = s.trim().replace(/[.;,\s]+$/, ""); if (!s || !rx.test(kind === "water" ? s.replace(MS_WATER_NOT_RX_, " ") : s)) return;
+    if (kind === "history" && MS_ADVICE_RX_.test(s)) return;      // v592: advice ("Recommendation: … fill-plant", "could be planted") is not past use
     const k = s.toLowerCase().replace(/\s+/g, " "); if (seen[k]) return; seen[k] = 1; out.push(s.charAt(0).toUpperCase() + s.slice(1)); }));
   let t = out.join("; "); if (t.length > 600) { t = t.slice(0, 600); t = t.slice(0, Math.max(t.lastIndexOf(" "), 400)) + " …"; }
   return t; }
