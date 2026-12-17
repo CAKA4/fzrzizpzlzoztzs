@@ -1543,7 +1543,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-16 · v589";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-17 · v590";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -6891,7 +6891,7 @@ function buildAllSummary(){ buildSheetSummary_("","the full summary"); }
 function openTractAssign(){
   if(!saved.length){ toast("No saved plots on this device yet"); return; }
   const sel=$("tractAssignSel");
-  sel.innerHTML=`<option value="">—</option>`+tracts.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  sel.innerHTML=`<option value="">—</option>`+tracts.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join(""); propSelGroup_(sel);      /* v590: by place */
   const cur=$("TRACT").value; if(cur && cur!==ADD_TRACT) setSel(sel,cur);   // default to the tract on the form
   $("tractAssignNew").value="";
   const blank=saved.filter(p=>!String(p.TRACT||"").trim()).length;
@@ -7154,11 +7154,18 @@ function openReportModal(){
   sel.innerHTML=`<option value="">All properties</option>`;
   /* v523: properties with compartments are offered at once; those the Sheet has plots for are replaced by its list below */
   try{ areaTracts_().forEach(t=>sel.insertAdjacentHTML("beforeend",`<option value="${esc(AREA_ONLY_+t)}">${esc(t)} — compartment areas only (no plots)</option>`)); }catch(e){}
+  repSelGroup_();      /* v590: by place */
   $("reportModal").style.display="flex";
   _repInfo=null; const _ro=$("reportOpts"); if(_ro) _ro.innerHTML="";
   fetchTractList_(curT);   // preselect the current tract only if it still has plots
   repOptsLoad_();
 }
+function repSelGroup_(){ const sel=$("reportTractSel"); if(!sel) return;
+  const keyOf=v=>String(v).indexOf(AREA_ONLY_)===0?String(v).slice(AREA_ONLY_.length):v;
+  /* A–Z first (the Sheet's names arrive in its own order), then grouped */
+  const os=[...sel.querySelectorAll("option")], cur=sel.value, first=os.filter(o=>!o.value), rest=os.filter(o=>o.value).sort((a,b)=>String(keyOf(a.value)).localeCompare(String(keyOf(b.value)))||String(a.value).length-String(b.value).length);
+  sel.innerHTML=""; first.concat(rest).forEach(o=>sel.appendChild(o)); try{ sel.value=cur; }catch(e){}
+  propSelGroup_(sel, keyOf); }
 function closeReportModal(){ try{ const dv=$("reportDlv"); if(dv) dv.innerHTML=""; }catch(e){}      /* v547: one set of choices on the page at a time */ $("reportModal").style.display="none"; }
 /* v523 (Chris, 2026-11-30: "when i export data, i want to be able to export the excel file of the compartments for a particular
    property even if it does not contain plots … the Enbridge property has no plots and is not listed but i have created the
@@ -7373,6 +7380,7 @@ function fetchTractList_(preselect){
         sel.insertAdjacentHTML("beforeend",`<option value="${esc(t)}">${esc(t)}</option>`); });
       /* v523: a property with plots after all is listed as such, not as "compartment areas only" */
       try{ const has=new Set(((resp&&resp.tracts)||[]).map(t=>propK_(t))); [...sel.options].forEach(o=>{ if(String(o.value).indexOf(AREA_ONLY_)===0&&has.has(propK_(o.value.slice(AREA_ONLY_.length)))) o.remove(); }); }catch(e){}
+      try{ repSelGroup_(); }catch(e){}      /* v590: by place, A–Z within each place */
       if(keep && [...sel.options].some(o=>o.value.toLowerCase()===String(keep).toLowerCase())){ setSel(sel,keep); repOptsLoad_(); } }catch(e){} cleanup(); };
   sc.onerror=cleanup; sc.src=SCRIPT_URL+sep+tokQ_()+"action=tractlist&callback="+cb; document.body.appendChild(sc);
 }
@@ -7837,7 +7845,7 @@ function populateSummaryTracts_(){
   sel.innerHTML = `<option value="__all__">All tracts (${pool.length})</option>` +
     tracts.map(t=>`<option value="${esc(t)}">${esc(t)} (${pool.filter(p=>sumTractOf_(p).toLowerCase()===t.toLowerCase()).length})</option>`).join("");
   if(![...sel.options].some(o=>o.value===summaryTract)) summaryTract="__all__";
-  sel.value=summaryTract;
+  sel.value=summaryTract; propSelGroup_(sel);      /* v590: by place */
 }
 function setSumCollector(v){ summaryCollector=v; populateSummaryTracts_(); populateSummaryStands_(); renderSummary(); }
 function setSumTract(v){ summaryTract=v; populateSummaryStands_(); renderSummary(); }
@@ -15586,12 +15594,17 @@ function propLocRefresh_(){ const busy=id=>{ const el=$(id); return !el||documen
   try{ if(!busy("propActiveSel")) $("propActiveSel").innerHTML=propActiveOptions_(); }catch(e){}
   try{ if(!busy("findProp")) findPropFill_(); }catch(e){}
   try{ if(!busy("mmSheetSel")) $("mmSheetSel").innerHTML=propOptsHtml_(propTracts_(), propActiveTract_(), "— choose the property —"); }catch(e){}
-  try{ if(!busy("pwPickSel")) $("pwPickSel").innerHTML=propOptsHtml_(propTracts_(), "", "— choose the property —"); }catch(e){} }
+  try{ if(!busy("pwPickSel")) $("pwPickSel").innerHTML=propOptsHtml_(propTracts_(), "", "— choose the property —"); }catch(e){}
+  try{ const m=$("reportModal"); if(m&&m.style.display!=="none"&&!busy("reportTractSel")) repSelGroup_(); }catch(e){}      /* v590 */
+  ["tractAssignSel","summaryTract","taTract","csTract","nurTr"].forEach(id=>{ try{ if(!busy(id)) propSelGroup_($(id)); }catch(e){} }); }
 /* the place each property goes under: [[place, [properties]], …], places A–Z, "Not placed yet" last */
 function propLocOf_(t, cnt){ const r=propLocMemo_()[propK_(t)]; if(!r||!r.lo) return "";
   if(r.up && !(r.city && (cnt[r.up+"|"+r.lo]||0)>=PROP_LOC_CITY_)) return r.up; return r.lo; }
 function propLocGroups_(list){ const m=propLocMemo_(), cnt={};
-  (list||[]).forEach(t=>{ const r=m[propK_(t)]; if(r&&r.city&&r.up&&r.lo) cnt[r.up+"|"+r.lo]=(cnt[r.up+"|"+r.lo]||0)+1; });
+  /* v590: a city's own group is decided over every property on the device, not the list shown — so Mississauga is Mississauga in a
+     short list too (the report lists only properties with plots) */
+  const every={}; (list||[]).concat((()=>{ try{ return propTracts_(); }catch(e){ return []; } })()).forEach(t=>{ every[propK_(t)]=t; });
+  Object.values(every).forEach(t=>{ const r=m[propK_(t)]; if(r&&r.city&&r.up&&r.lo) cnt[r.up+"|"+r.lo]=(cnt[r.up+"|"+r.lo]||0)+1; });
   const g={}; (list||[]).forEach(t=>{ const n=propLocOf_(t,cnt); (g[n]=g[n]||[]).push(t); });
   return Object.keys(g).sort((a,b)=>(a?0:1)-(b?0:1)||a.localeCompare(b)).map(n=>[n||PROP_LOC_NONE_, g[n]]); }
 /* <option>s for a property chooser: under <optgroup> headings when the properties are in more than one place.
@@ -15611,6 +15624,23 @@ function propChecksHtml_(list, row){ list=list||[]; try{ propLocEnsure_(); }catc
     `<div style="display:flex;align-items:center;gap:8px;margin:8px 0 2px;padding:4px 0;border-bottom:1px solid #2f7a44"><b style="flex:1;font-size:14px;color:#9fe0b0">${esc(n)} <span style="font-weight:400;color:#8fae95">(${ts.length})</span></b>`+
     `<button type="button" onclick="propGrpTick_(this)" style="flex:none;padding:4px 10px;border-radius:7px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;font:inherit;font-size:12px">Tick all</button></div>`+
     ts.map(row).join("")+`</div>`).join(""); }
+/* v590 (Chris, 2026-12-17: Menu → Reports → Inventory report — "it shows a drop down list of all properties. But those properties are
+   not grouped by region like they are when I go to the properties button"): a drop-down already filled (some are filled in steps, as
+   the Sheet answers) is regrouped in place by place. Options that are not a property ("All properties", "— choose —", "New tract…",
+   "Every property") stay where they were, before or after the groups; the chosen one stays chosen. A property's option may carry a
+   prefix (the report's "compartment areas only" entries) — keyOf(value) gives the property's name. */
+function propSelGroup_(sel, keyOf){ if(!sel||!sel.options) return; try{ propLocEnsure_(); }catch(e){}
+  keyOf=keyOf||(v=>v); const all=[...sel.querySelectorAll("option")], cur=sel.value;
+  const isProp=o=>{ const v=String(o.value||""); return !!v && v!=="*" && !/^__(?!areas__:)/.test(v) && v!==ADD_TRACT; };
+  const head=[], tail=[], props=[]; let seen=false;
+  all.forEach(o=>{ if(isProp(o)){ seen=true; props.push(o); } else (seen?tail:head).push(o); });
+  const names=[], by={}; props.forEach(o=>{ const t=String(keyOf(o.value)||o.value); const k=propK_(t); if(!by[k]){ by[k]=[]; names.push(t); } by[k].push(o); });
+  const gs=propLocGroups_(names); sel.innerHTML="";
+  head.forEach(o=>sel.appendChild(o));
+  if(gs.length<2) names.forEach(t=>by[propK_(t)].forEach(o=>sel.appendChild(o)));
+  else gs.forEach(([n,ts])=>{ const g=document.createElement("optgroup"); g.label=n+" ("+ts.length+")"; ts.forEach(t=>by[propK_(t)].forEach(o=>g.appendChild(o))); sel.appendChild(g); });
+  tail.forEach(o=>sel.appendChild(o));
+  try{ sel.value=cur; }catch(e){} }
 function propGrpTick_(b){ const g=b&&b.closest&&b.closest(".pgGrp"); if(!g) return; const cs=[...g.querySelectorAll('input[type="checkbox"]')]; const on=!cs.every(c=>c.checked);
   cs.forEach(c=>{ if(c.checked!==on){ c.checked=on; try{ c.dispatchEvent(new Event("change",{bubbles:true})); }catch(e){} } }); b.textContent=on?"Untick all":"Tick all"; }
 /* v458 — making a map, where someone new to the app looks for it (Chris, 2026-11-05: "have the make a map button in that
@@ -20640,7 +20670,7 @@ function taBar_(){ if(!_ta){ taBarRemove_(); return; }
   else { const sel=_ta.sel, from={}; sel.forEach(x=>{ from[x.tract||"(no tract)"]=(from[x.tract||"(no tract)"]||0)+1; });
     const names=sel.map(x=>x.name||"?"); const shown=names.slice(0,8).map(esc).join(", ")+(names.length>8?" …":"");
     h+=`<div style="margin-bottom:6px;color:#cfe3d2">${sel.length} compartment${sel.length===1?"":"s"}: ${shown}<br><span style="color:#a9c9b0;font-size:12px">now in ${Object.keys(from).map(t=>esc(t)+" ("+from[t]+")").join(", ")}</span></div>`;
-    const cur=propActiveTract_(); const opts=[`<option value="">— choose the tract —</option>`].concat(propTracts_().map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`),[`<option value="__new__">New tract…</option>`]).join("");
+    const cur=propActiveTract_(); const opts=propOptsHtml_(propTracts_(), cur, "— choose the tract —")+`<option value="__new__">New tract…</option>`;      /* v590: by place */
     h+=`<select id="taTract" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:6px">${opts}</select><div style="display:flex;gap:6px">`+B("taAssign_()","✓ Assign",true)+B("_ta.sel=null;taDraw_();taBar_()","↶ Ring")+B("taCancel_()","Cancel")+`</div>`; }
   bar.innerHTML=h; }
 function taAssign_(name){ if(!_ta||!_ta.sel) return;
@@ -21073,7 +21103,7 @@ function csAttrOpen_(id){
        fields (ELC), used by the Excel, the PDF, the compartment reports and the geodatabase, whose ELC fit then reads "Set by hand" */
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">ELC vegetation type — leave it on "worked out from the species" unless the type in the reports is wrong</span><select id="csElc" style="width:100%;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${csElcOpts_(String(((cfGet_(c.tract,c.name)||{}).fields||{}).ELC||""))}</select></label>`+
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">MFTIP class</span><select id="csCls" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${opts}</select></label>`+
-    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Property (tract)</span><select id="csTract" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${(l=>l.some(t=>propK_(t)===propK_(c.tract))||!c.tract?l:[c.tract].concat(l))(propTracts_()).map(t=>`<option value="${esc(t)}"${propK_(t)===propK_(c.tract)?" selected":""}>${esc(t)}</option>`).join("")}<option value="__new__">New property…</option></select></label>`+
+    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Property (tract)</span><select id="csTract" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${propOptsHtml_((l=>l.some(t=>propK_(t)===propK_(c.tract))||!c.tract?l:[c.tract].concat(l))(propTracts_()), c.tract, null)}<option value="__new__">New property…</option></select></label>`+
     `<div id="csGeo" style="font-size:12px;color:#cfe3d2;margin-bottom:10px;line-height:1.45">${(f0=>f0.SOILS||f0.PHYSIO?"Soil: <b>"+esc(f0.SOILS||"—")+"</b><br>Physiography: <b>"+esc([f0.PHYSIO,f0.LANDFORM].filter(Boolean).join(" · ")||"—")+"</b>":"Soil and physiography: looking up…")(((cfGet_(c.tract,c.name)||{}).fields||{}))}</div>`+
     `<div style="font-size:11px;color:#8fae95;margin-bottom:10px">Give two pieces the same name to count them as one compartment. Choose another property to move this piece to it.</div>`+
     `<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" class="btn submit" style="flex:1" onclick="csAttrSave_('${esc(id)}')">Save</button><button type="button" class="btn ghost" style="flex:1" onclick="closeDataSheet_()">Cancel</button></div>`+
@@ -22072,7 +22102,7 @@ function nurListHtml_(){ const ps=nurPlotsOf_(_nurTract);
       `<div class="s">${live} live${dead?" · "+dead+" dead":""}${(p.photos||[]).length?" · 📷 "+p.photos.length:""} · r ${esc(p.radius)} m · ${esc(sps||"no trees yet")}${nurLL_(p)?" · "+(NUR_SRC[nurSrc_(p)]||"placed")+(nurSrc_(p)==="gps"&&p.gps?" ±"+Math.round(p.gps.acc)+" m":""):" · no position"}</div>${same.length?`<div class="s" style="color:#ffb27a">⚠ same spot as plot ${esc(same.map(x=>x.plotnum).join(", "))} — open it and move it</div>`:""}</div><span title="${st==="✓"?"In the Sheet":"Not in the Sheet yet"}">${st}</span></li>`; }).join("")+'</ul>'; }
 function nurHome_(m){ const tr=propTracts_().slice().sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   if(_nurTract&&!tr.some(t=>propK_(t)===propK_(_nurTract))) tr.unshift(_nurTract);
-  if(!_nurTract){ m.innerHTML=`<div class="card"><h2>Property</h2><select id="nurTr"><option value="">Choose the property…</option>${tr.map(t=>`<option>${esc(t)}</option>`).join("")}</select>
+  if(!_nurTract){ m.innerHTML=`<div class="card"><h2>Property</h2><select id="nurTr">${propOptsHtml_(tr, "", "Choose the property…")}</select>
     <div class="note">Nursery plots belong to a property; its compartments are the strata.</div></div>`;
     $("nurTr").onchange=e=>{ _nurTract=e.target.value; NUR._last=_nurTract; nurSave_(); nurDraw_(); }; return; }
   const s=nurSetup_(_nurTract), r=String(s.radius||"5"), other=NUR_RADII.indexOf(r)<0; setTimeout(()=>{ try{ nurAutoPull_(_nurTract); }catch(e){} },800);
