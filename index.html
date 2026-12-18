@@ -1543,7 +1543,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-17 · v592";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-17 · v593";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -17786,13 +17786,28 @@ function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
   o.LANDCLASS=gxLandClass_(own.LANDCLASS||elcHandLand_(own), o.FORTYPE, o.BASAAREA);      /* v582: a meadow ELC set by hand → Meadow */      /* Chris: "we could include … land class" */
   { const m=miForest_(o.SPECCOMP, o.LANDCLASS); o.FORTYPE_MI=m.ft;
     /* v561: the 1998 ELC (elcPick_, the same as the Excel's), or the type set by hand on the compartment */
-    const hand=String(own.ELC==null?"":own.ELC).trim(), e=hand?{code:elcHandCode_(hand), type:hand.replace(/^[A-Z]{3}\d+(?:-\w+)?\s+/,""), fit:"Set by hand"}:elcPick_(o.SPECCOMP, o.FORTYPE, o.LANDCLASS, o.MOISTURE, o.SOILTEXT, parseFloat(o.PLOTS)||0);
+    /* v593 (Chris, 2026-12-17: "when a compartment is manually selected, such as for Meadow, … the ELC codes automatically get
+       updated as well"): a Meadow land class gives the meadow ELC (CUM1-1, elcPick_) over a treed ELC left on the compartment */
+    const hand0=String(own.ELC==null?"":own.ELC).trim(), hand=hand0&&!(/meadow/i.test(o.LANDCLASS)&&!elcHandLand_({ELC:hand0}))?hand0:"", e=hand?{code:elcHandCode_(hand), type:hand.replace(/^[A-Z]{3}\d+(?:-\w+)?\s+/,""), fit:"Set by hand"}:elcPick_(o.SPECCOMP, o.FORTYPE, o.LANDCLASS, o.MOISTURE, o.SOILTEXT, parseFloat(o.PLOTS)||0);
     o.ELC_CODE=e.code; o.ELC=e.type; o.ELC_FIT=e.fit; }
   if(o.VTOTPETHA!==undefined) o.VHAFUEL=o.VTOTPETHA; if(o.VTOTPET!==undefined) o.VFUELTOT=o.VTOTPET;      /* Chris: "the fuel wood volumes are the total volumes" */
   ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(own[k]) o[k]=own[k]; });
   o.HYDRO=msNotePick_(own.notes, "water", own.HYDRO); o.HISTORY=msNotePick_(own.notes, "history", own.HISTORY);      /* v580 */
   if(plotDates&&plotDates.length) o.INVEDATE=plotDates.slice().sort().pop();
   return o; }
+/* v593 (Chris, 2026-12-17: "I changed their land class manually in the app to meadow, and I don't think that got transferred over …
+   into the geodatabase"): a compartment without plots (a meadow, most often) had only the fields kept with it, so its land class
+   reached the geodatabase but not the City forest type or the ELC. Now a land class set on it (or a meadow ELC set by hand) gives
+   them: Meadow → City type Meadow and ELC CUM1-1; Wetland → City type Wetland. Otherwise its City forest type is the one a City
+   file brought (FORETYPE, when it is one of the City's types). Only the fields chosen in the export window. */
+const GX_CITY_FT_=["Maple","Oak","Hickory","Elm and willow","Walnut","Plantation","Meadow","Wetland","Poplar","Beech","Ash","Birch","Cherry","Basswood","Ironwood","Mixed hardwood"];
+function gxNoPlotCf_(cfo){ cfo=cfo||{}; const ch=gxCfChosen_(), out=[], put=(k,x)=>{ if(ch.indexOf(k)>=0&&x!=null&&x!=="") out.push([k,x]); };
+  const land=String(cfo.LANDCLASS||"").trim()||elcHandLand_(cfo), L=land.toLowerCase();
+  if(land) put("LANDCLASS", land);
+  if(/meadow|wetland/.test(L)) put("FORTYPE_MI", miForest0_("", land).ft);
+  else { const ft=String(cfo.FORETYPE||"").trim(), hit=GX_CITY_FT_.find(x=>x.toLowerCase()===ft.toLowerCase()); if(hit) put("FORTYPE_MI", hit); }
+  if(/meadow/.test(L)){ const e=elcPick_("", "", land, "", "", 0); put("ELC_CODE", e.code); put("ELC", e.type); put("ELC_FIT", e.fit); }
+  return out; }
 function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{ K[propK_(t)]=t; }); const inT=t=>!!K[propK_(t)];
   const L=[];
   /* plots */
@@ -17819,7 +17834,8 @@ function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{
       /* v551: the chosen inventory fields, from the Excel's Compartment Summary / Site Conditions rows (CSX), else the feed */
       { const key=propK_(t)+"\u0001"+propK_(c.name), X=CSX||{}, csr=X.cs&&(X.cs.by[key]||X.cs.by["\u0001"+propK_(c.name)]), str=X.site&&(X.site.by[key]||X.site.by["\u0001"+propK_(c.name)]);
         const pd=plotDates[key]||[], cfo=cfOwnI_((cfGet_(t,c.name)||{}).fields||{}, !!(csr||a||pd.length)), geo=(X.geo||{})[key]||{}, ser=X.se&&(X.se.by[key]||X.se.by["\u0001"+propK_(c.name)]), msr=X.ms&&(X.ms.by[key]||X.ms.by["\u0001"+propK_(c.name)]), F=gxCfValues_(csr?{head:X.cs.head,row:csr}:null, str?{head:X.site.head,row:str}:null, a, v.CALC_HA, pd, Object.assign({}, geo, {LANDCLASS:cfo.LANDCLASS, ELC:cfo.ELC, HYDRO:cfo.HYDRO, HISTORY:cfo.HISTORY, notes:plotNotes[key]||[], __se:ser?{head:X.se.head,row:ser}:null, __ms:msr?{head:X.ms.head,row:msr}:null}));
-        if(csr||a||pd.length){ SA_hit=true; gxCfChosen_().forEach(k=>{ v[k]=F[k]==null?"":F[k]; if(cCols.indexOf(k)<0) cCols.push(k); }); } }
+        if(csr||a||pd.length){ SA_hit=true; gxCfChosen_().forEach(k=>{ v[k]=F[k]==null?"":F[k]; if(cCols.indexOf(k)<0) cCols.push(k); }); }
+        else gxNoPlotCf_(cfo).forEach(([k,x])=>{ v[k]=x; if(cCols.indexOf(k)<0) cCols.push(k); }); }
       try{ const cf=cfGet_(t,c.name), cff=cf&&cfOwnI_(cf.fields, SA_hit); if(cff) Object.keys(cff).forEach(k=>{ const kk=String(k).toUpperCase(); if(v[kk]!==undefined) return; v[kk]=cff[k]; if(cCols.indexOf(kk)<0) cCols.push(kk); }); }catch(e){}
       try{ const cf=cfGet_(t,c.name); if(cf&&cf.fields&&(!SA_hit||v.AGE==="")&&cf.fields.AGE!=null&&String(cf.fields.AGE).trim()!==""){ v.AGE=ageNowTxt_(cf.fields); if(cCols.indexOf("AGE")<0) cCols.push("AGE"); } }catch(e){}
       if((v.YEAREST==null||v.YEAREST==="")&&gxCfChosen_().indexOf("YEAREST")>=0){ const cf=cfGet_(t,c.name), ye=cf&&cf.fields&&cf.fields.AGE!=null&&String(cf.fields.AGE).trim()!==""?yrEstCf_(cf.fields):yearEst_(v.AGE); if(ye){ v.YEAREST=ye; if(cCols.indexOf("YEAREST")<0) cCols.push("YEAREST"); } }      /* v550: from the compartment's own age when there is no summary */
@@ -21138,10 +21154,10 @@ function csAttrOpen_(id){
     `<label style="display:block;margin-bottom:8px"><span style="display:block;font-size:12px;color:#a9c9b0">Name</span><input id="csName" type="text" value="${esc(c.name)}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label>`+
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Age (years) — one age, or a range for a stand of several ages, e.g. 35-100</span><input id="csAge" type="text" autocomplete="off" placeholder="e.g. 45 or 35-100" oninput="(function(i){ var o=document.getElementById('csYrEst'); if(o) o.value=yearEst_(i.value); })(this)" value="${esc(ageNowTxt_(((cfGet_(c.tract,c.name)||{}).fields||{})).replace(/^0$/,""))}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label><label style="display:flex;gap:8px;align-items:flex-start;margin:-4px 0 10px;font-size:13px;color:#cfe3d2"><input id="csAgeOvr" type="checkbox" style="width:20px;height:20px;flex:none;margin-top:1px"${/^(1|true|yes|y)$/i.test(String(((cfGet_(c.tract,c.name)||{}).fields||{}).AGEOVR||""))?" checked":""}><span>Use this age instead of the ages recorded on the plots<br><span style="color:#a9c9b0;font-size:12px">Unticked, it is used only where no plot has an age.</span></span></label>`+
     `<label style="display:block;margin:-4px 0 10px"><span style="display:block;font-size:12px;color:#a9c9b0">Year established — or type it here and the age is worked out (${new Date().getFullYear()} − the year); the age then moves on each year by itself</span><input id="csYrEst" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 1961 or 1926-1991" value="${esc(yrEstCf_(((cfGet_(c.tract,c.name)||{}).fields||{})))}" oninput="(function(i){ var a=document.getElementById('csAge'), v=ageFromYrEst_(i.value); if(a&&v) a.value=v; })(this)" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label>`+
-    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Land class — left blank, it is worked out (Natural forest, or Plantation for a plantation forest type)</span><select id="csLand" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="">— worked out —</option>${GX_LANDCLASSES_.map(x=>`<option${String(((cfGet_(c.tract,c.name)||{}).fields||{}).LANDCLASS||"")===x?" selected":""}>${esc(x)}</option>`).join("")}</select></label>`+
+    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Land class — left blank, it is worked out (Natural forest, or Plantation for a plantation forest type)</span><select id="csLand" onchange="csLandElcSync_('land')" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="">— worked out —</option>${GX_LANDCLASSES_.map(x=>`<option${String(((cfGet_(c.tract,c.name)||{}).fields||{}).LANDCLASS||"")===x?" selected":""}>${esc(x)}</option>`).join("")}</select></label>`+
     /* v561 (Chris: "if one of them is incorrectly assigned, how do I change it?"): the ELC type by hand — kept in the compartment's
        fields (ELC), used by the Excel, the PDF, the compartment reports and the geodatabase, whose ELC fit then reads "Set by hand" */
-    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">ELC vegetation type — leave it on "worked out from the species" unless the type in the reports is wrong</span><select id="csElc" style="width:100%;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${csElcOpts_(String(((cfGet_(c.tract,c.name)||{}).fields||{}).ELC||""))}</select></label>`+
+    `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">ELC vegetation type — leave it on "worked out from the species" unless the type in the reports is wrong</span><select id="csElc" onchange="csLandElcSync_('elc')" style="width:100%;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${csElcOpts_(String(((cfGet_(c.tract,c.name)||{}).fields||{}).ELC||""))}</select></label>`+
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">MFTIP class</span><select id="csCls" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${opts}</select></label>`+
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Property (tract)</span><select id="csTract" style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${propOptsHtml_((l=>l.some(t=>propK_(t)===propK_(c.tract))||!c.tract?l:[c.tract].concat(l))(propTracts_()), c.tract, null)}<option value="__new__">New property…</option></select></label>`+
     `<div id="csGeo" style="font-size:12px;color:#cfe3d2;margin-bottom:10px;line-height:1.45">${(f0=>f0.SOILS||f0.PHYSIO?"Soil: <b>"+esc(f0.SOILS||"—")+"</b><br>Physiography: <b>"+esc([f0.PHYSIO,f0.LANDFORM].filter(Boolean).join(" · ")||"—")+"</b>":"Soil and physiography: looking up…")(((cfGet_(c.tract,c.name)||{}).fields||{}))}</div>`+
@@ -21158,6 +21174,13 @@ function csElcOpts_(cur){ cur=String(cur||"").trim(); const codes=Object.keys(EL
   const mh=`<optgroup label="Meadow (not treed)">`+CS_ELC_MEADOW_.map(([c,t])=>{ const v=c+" "+t, sel=(cur===v||cur===t); if(sel) found=true; return `<option value="${esc(v)}"${sel?" selected":""}>${esc(c+" · "+t)}</option>`; }).join("")+`</optgroup>`;
   return h+mh+(found?"":`<option value="${esc(cur)}" selected>${esc(cur)}</option>`); }
 const CS_ELC_MEADOW_=[["CUM1-1","Dry-Moist Old Field Meadow Type"]];
+/* v593 (Chris, 2026-12-17: "when a compartment is manually selected, such as for Meadow, … the ELC codes automatically get updated
+   as well"): in Edit this compartment, choosing the Meadow land class picks the meadow ELC type (CUM1-1); choosing another land
+   class puts a meadow ELC back to "worked out from the species"; picking the meadow ELC type makes the land class Meadow. */
+function csLandElcSync_(from){ const ld=$("csLand"), el=$("csElc"); if(!ld||!el) return;
+  const mv=CS_ELC_MEADOW_[0][0]+" "+CS_ELC_MEADOW_[0][1], isM=v=>!!elcHandLand_({ELC:v});
+  if(from==="land"){ if(ld.value==="Meadow"){ if(!isM(el.value)) el.value=mv; } else if(isM(el.value)) el.value=""; }
+  else if(isM(el.value)) ld.value="Meadow"; else if(ld.value==="Meadow") ld.value=""; }
 /* v582: an ELC meadow type set by hand on the compartment makes its land class Meadow, unless a land class is set */
 function elcHandLand_(own){ const e=String((own&&own.ELC)||"").trim(); return /^CUM\d/.test(e)||/\bmeadow\b/i.test(e)?"Meadow":""; }
 function csAttrOpenGeo_(id){ try{ const c=(PROPS.shapes||{})[id], f0=((cfGet_(c.tract,c.name)||{}).fields||{}); if(!f0.SOILS||soilsBUtxt_(f0.SOILS)||!f0.PHYSIO) csGeoFill_(id); }catch(e){} }
