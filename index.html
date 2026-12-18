@@ -1543,7 +1543,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-17 · v593";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-17 · v594";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -6838,6 +6838,7 @@ function restoreFromSheet(quiet, opts){
           const gone=p=>p && p._sent && String(p._id||"").trim() && !sheetIds.has(String(p._id).trim()) && (!scopeT || propK_(p.TRACT)===propK_(scopeT));      /* v484: one property's reply speaks only for that property */
           const goneMine=saved.filter(gone), goneImp=auditPlots.filter(gone);
           const n=goneMine.length+goneImp.length;
+          if(opts.done){ try{ opts.done(); }catch(e){} return; }      /* v594: fetched for ☒ Select — its result sheet comes next, not this question */
           if(!n) return;
           if(auto){ _goneIds=new Set(goneMine.concat(goneImp).map(p=>String(p._id).trim())); restoreDropGone_(); return; }      /* v484: deleted in the Sheet → off this device too (they were sent; DELETED_PLOTS keeps them) */
           showInfoSheet_("Plots removed in the Sheet",
@@ -6850,8 +6851,8 @@ function restoreFromSheet(quiet, opts){
           _goneIds=new Set(goneMine.concat(goneImp).map(p=>String(p._id).trim()));
         }catch(e){}
       },400);
-    }catch(e){ toast("Restore failed",true); } cleanup(); };
-  sc.onerror=()=>{ cleanup(); _restoreBusy=false; if(!auto) toast("Restore failed — check connection",true); };
+    }catch(e){ toast("Restore failed",true); if(opts.done) try{ opts.done(); }catch(e2){} } cleanup(); };
+  sc.onerror=()=>{ cleanup(); _restoreBusy=false; if(!auto) toast("Restore failed — check connection",true); if(opts.done) try{ opts.done(); }catch(e){} };
   sc.src=SCRIPT_URL+sep+tokQ_()+"action=plots"+(scopeT?"&tract="+encodeURIComponent(scopeT)+"&c=1":"")+"&callback="+cb;
   document.body.appendChild(sc);
 }
@@ -11524,7 +11525,33 @@ function clearSelDraw_(){ if(selLayer){ fmap.removeLayer(selLayer); selLayer=nul
 let selected=[];   // [{set:'mine'|'audit', i, p}]
 function finishSelect(){
   if(selPts.length<3){ toast("Tap at least 3 corners first",true); return; }
-  const ring=selPts;
+  const ring=selPts.slice();
+  /* v594 (Chris, 2026-12-17: "it's not selecting the plots"): Select only looked at plots held on THIS device (saved / imported).
+     Plots on the map that came from the Sheet (another device's, or ones cleared off this one) are crew dots in crewData and were
+     never picked. Now those inside the outline are fetched from the Sheet onto the device first (same as ☁ Get plots back, for
+     that property only), then the outline is applied again, so they can be renamed, given a compartment, numbered… */
+  const sheetOnly=selSheetOnly_(ring);
+  if(sheetOnly.length){
+    selectMode=false; $("toolSelect").classList.remove("on"); clearSelDraw_(); selPts=[]; resetDropBar();
+    if(!connected || isOffline()){ toast(`${sheetOnly.length} plot${sheetOnly.length===1?" is":"s are"} only in the Sheet — they need signal to fetch before they can be selected`,true); selectIn_(ring); return; }
+    const tracts=[...new Set(sheetOnly.map(r=>String(r.tract||"").trim()))];
+    toast(`Fetching ${sheetOnly.length} plot${sheetOnly.length===1?"":"s"} from the Sheet so they can be selected…`);
+    let left=tracts.length, done=false; const fin=()=>{ if(done) return; if(--left>0) return; done=true; selectIn_(ring); };
+    setTimeout(()=>{ if(!done){ left=0; done=true; selectIn_(ring); } }, 45000);
+    tracts.forEach(t=>{ try{ restoreFromSheet(true, {tract:(tracts.length===1&&!t)?"":t, done:fin}); }catch(e){ fin(); } });
+    return;
+  }
+  selectIn_(ring);
+}
+/* the Sheet's plots (crew dots) inside the outline that this device does not hold */
+function selSheetOnly_(ring){ try{
+  if(typeof crewData==="undefined"||!Array.isArray(crewData)||!crewData.length) return [];
+  const have=new Set(saved.concat(auditPlots).map(p=>String((p&&(p._id||p.PlotID))||"").trim()).filter(Boolean));
+  const only=(typeof mapOnly!=="undefined"&&mapOnly)?propK_(mapOnly):"";
+  return crewData.filter(r=>{ const id=String((r&&r.id)||"").trim(), lat=parseFloat(r&&r.lat), lon=parseFloat(r&&r.lon);
+    if(!id||have.has(id)||!isFinite(lat)||!isFinite(lon)) return false; if(only&&propK_(r.tract)!==only) return false; return pointInRing_(lat,lon,ring); });
+  }catch(e){ return []; } }
+function selectIn_(ring){
   selected=[];
   saved.forEach((p,i)=>{ const lat=parseFloat(p.Y),lon=parseFloat(p.X); if(isFinite(lat)&&isFinite(lon)&&pointInRing_(lat,lon,ring)) selected.push({set:"mine",i,p}); });
   auditPlots.forEach((p,i)=>{ const lat=parseFloat(p.Y),lon=parseFloat(p.X); if(isFinite(lat)&&isFinite(lon)&&pointInRing_(lat,lon,ring)) selected.push({set:"audit",i,p}); });
@@ -11538,7 +11565,7 @@ function finishSelect(){
     Object.values(PROPS.props||{}).forEach(p=>{ if(!p||!p.tract||(only&&propK_(p.tract)!==only)) return; const b=csOutline_(p.tract); if(!b.length) return;
       const r0=b[0], m=r0.reduce((a,q)=>[a[0]+q[0]/r0.length,a[1]+q[1]/r0.length],[0,0]); if(pointInRing_(m[0],m[1],ring)) selProps.push(p.tract); });
     Object.values(tr).forEach(x=>{ if(x.all&&x.in===x.all&&!selProps.some(t=>propK_(t)===propK_(x.t))) selProps.push(x.t); }); }catch(e){ selCs=[]; selProps=[]; }
-  selectMode=false; $("toolSelect").classList.remove("on"); clearSelDraw_(); selPts=[]; resetDropBar();
+  if(selectMode){ selectMode=false; $("toolSelect").classList.remove("on"); clearSelDraw_(); selPts=[]; resetDropBar(); }
   if(!selected.length&&!selSp.length&&!selCs.length&&!selProps.length){ toast("Nothing inside that outline — Select picks plots on this device, ⊞ sample points, compartments and properties",true); return; }
   if(!selected.length){ showInfoSheet_(selSp.length&&!selCs.length&&!selProps.length?"Selected sample points":"Selected on the map", selSpHtml_()+selCsHtml_()); return; }
   showSelectionActions_();
