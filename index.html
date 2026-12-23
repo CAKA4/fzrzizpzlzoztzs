@@ -104,6 +104,8 @@ try{ (function(){
   body.map-open #mapView{ touch-action:auto; }   /* the map itself still pans/zooms */
   #fmap{ position:absolute; top:52px; left:0; right:0; bottom:0; height:auto; background:#0a140a; }
   .leaflet-container{ background:#0a140a; }
+  /* v595: a plain arrow, not the hand, while corners are being placed or moved (the hand comes back while the map is dragged) */
+  body:not(.leaflet-dragging) #fmap.corner-cur, body:not(.leaflet-dragging) #fmap.corner-cur .leaflet-interactive{ cursor:default !important; }
   .map-top{ position:absolute; top:0; left:0; right:0; min-height:52px; z-index:5200;
     background:#0f1e0d; border-bottom:1px solid var(--line2,#33623a);
     display:flex; align-items:center; gap:6px; padding:6px 10px; padding-top:calc(6px + env(safe-area-inset-top)); }
@@ -1543,7 +1545,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-17 · v594";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-23 · v595";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -8560,6 +8562,7 @@ function initMap(){
     if(typeof lioTapPopup_==="function") lioTapPopup_(ll);      /* v504: nothing of yours here — what the provincial layers say */
   }catch(err){ toast("Couldn't open that: "+String(err&&err.message||err).slice(0,80),true); } };
   fmap.on("preclick",()=>{ try{ if(fmap._popup&&fmap.hasLayer(fmap._popup)) _lioPopOpenAt=Date.now(); }catch(e){} });      // v504
+  try{ const mc=fmap.getContainer(), cur=()=>{ mc.classList.toggle("corner-cur", cornerMode_()); }; mc.addEventListener("mousemove",cur,{passive:true}); mc.addEventListener("mousedown",cur,{passive:true}); }catch(e){}      // v595
   let _mapClickAt=0; fmap.on("click",e=>{ _mapClickAt=Date.now(); mapTapHandle_(e.latlng); });
   try{ const c=fmap.getContainer(); let t0=0, p0=null, moved=false;
     c.addEventListener("touchstart",e=>{ if(e.touches.length!==1){ p0=null; return; } t0=Date.now(); p0=[e.touches[0].clientX,e.touches[0].clientY]; moved=false; },{passive:true});
@@ -8588,6 +8591,10 @@ function centerMap(){
 }
 function rememberMapView_(){ if(!fmap) return; try{ const c=fmap.getCenter(); _lastMapView={c:[c.lat,c.lng],z:fmap.getZoom()}; _mapViewedThisSession=true; }catch(e){} }
 
+/* v595 (Chris, 2026-12-23: "when creating / cutting to make a compartment it would be good to see an arrow to make corners rather than
+   a hand"): is the map waiting for corners? — ⬠ Draw, the compartment editor's Cut / Add / Corners / Outline, the ＋ Set up outline, and
+   the rings of Select, Tract, Sample points and Count */
+function cornerMode_(){ try{ return !!(polyMode || selectMode || (_csEd&&/^(cut|add|move|outline)$/.test(_csEd.mode)) || (_pw&&_pw.step==="draw") || (_ta&&!_ta.sel) || (_sp&&_sp.step==="draw") || (_cnt&&_cnt.step==="draw")); }catch(e){ return false; } }
 /* ----- auto-reprojection: shapefiles with a .prj are handled by shpjs (any zone). If coordinates
    still arrive projected (missing/unreadable .prj), auto-detect the UTM zone by reprojecting under
    each candidate zone and keeping the one that lands nearest the current GPS / map centre. ----- */
@@ -8773,7 +8780,7 @@ function dlUse_(what){
 function loadBoundaries(file){
   toast("Reading boundaries…");
   const lower=file.name.toLowerCase();
-  const add=gj=>{ const fc=normalizeFC(gj); if(!fc.features.length){ toast("No polygons found",true); return; }
+  const add=gj=>{ const fc=fileShapes_(gj); if(!fc.features.length){ toast(fc.open?"The "+(fc.open===1?"line in that file does":fc.open+" lines in that file do")+" not close into a shape, so there is no compartment to make. Load it as a reference layer to draw over it.":"No polygons found",true); return; }
     /* v482: choose which compartments to bring in first */
     if(fc.features.length>1 && !add._picked){ featPick_(fc.features.map(f=>({f, have:fpHaveComp_(f)})), {name:file.name||"the file", kind:"bound"}).then(ch=>{
         if(!ch||!ch.length) return; add._picked=true; add({type:"FeatureCollection", features:ch}); }); return; }
@@ -8788,8 +8795,9 @@ function loadBoundaries(file){
        the guess in pickStandField came after this question, so the question was asked and its answer given to every compartment. */
     const pf=bfPropField_(fc.features); if(pf) tractField=pf;
     const tagged=fc.features.some(f=>tractField&&String((f.properties||{})[tractField]==null?"":(f.properties||{})[tractField]).trim());
-    if(!tagged){ boundAskTract_(bf, (t,fld)=>{ if(fld){ tractField=fld; add2(bf,fc); return; }
+    if(!tagged){ boundAskTract_(bf, (t,fld,role)=>{ if(fld){ tractField=fld; add2(bf,fc); return; }
         if(!t){ toast("Not loaded — a file needs a property",true); return; }
+        if(role==="comp"){ compAddShapes_(t, fc.features, file.name); return; }      /* v595 */
         if(!tractField||fileKeys_(fc).indexOf(tractField)>=0) tractField=bfFreeKey_(fileKeys_(fc)); fc.features.forEach(f=>{ f.properties=f.properties||{}; f.properties[tractField]=t; }); addTract(t);
         if(fc.features.length===1){ const rings=[]; featPolys_(fc.features[0]).forEach(pg=>pg.forEach(r=>{ if(r&&r.length>=3) rings.push(r.map(q=>[q[0],q[1]])); }));
           if(rings.length){ propBndSet_(rings, file.name||"the loaded file", t); try{ propSetActive_(t); lioRender_(); }catch(e){} toast("Outline of "+t+" loaded from "+(file.name||"the file"));
@@ -8823,14 +8831,42 @@ function boundAskTract_(bf, then, withField){ const n=(bf.features||[]).length, 
   /* v584: a file of several properties says which of its fields names each compartment's property */
   const cand=withField&&n>1?bfPropCands_(bf.features):[], dflt=cand.find(c=>c.rx), fsel=cand.length?
     `<label style="display:block;margin-bottom:10px"><span style="display:block;font-size:12px;color:#a9c9b0">Is each compartment's property named in a field of the file?</span><select id="bndAskFld" onchange="var b=document.getElementById('bndAskOne'); if(b) b.style.display=this.value?'none':'block'" style="width:100%;font-size:15px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="">No — all ${n} go to one property</option>${cand.map(c=>`<option value="${esc(c.k)}"${dflt&&dflt.k===c.k?" selected":""}>Yes: ${esc(c.k)} — ${c.d} properties (${esc(c.s)})</option>`).join("")}</select></label>`:"";
-  showDataSheet_("Which property is this file for?", `<div style="font-size:13px;color:#cfe3d2;margin-bottom:10px">${esc(bf.name||"The file")} has ${n} polygon${n===1?"":"s"}${cand.length?"":" and no tract field"}. ${n===1?"One polygon becomes the property's <b>outline</b>, to be cut into compartments.":"They become the property's <b>compartments</b> on the Sheet."}</div>`+fsel+`<div id="bndAskOne" style="display:${dflt?"none":"block"}">`+
-    `<label style="display:block;margin-bottom:8px"><span style="display:block;font-size:12px;color:#a9c9b0">Property</span><select id="bndAskSel" onchange="var i=document.getElementById('bndAskNew'); if(i) i.style.display=this.value==='__new__'?'block':'none'" style="width:100%;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="">— choose —</option>${opts}<option value="__new__">New property…</option></select></label>`+
-    `<input id="bndAskNew" type="text" placeholder="Name of the new property" style="display:none;width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:10px"></div>`+
+  showDataSheet_("Which property is this file for?", `<div style="font-size:13px;color:#cfe3d2;margin-bottom:10px">${esc(bf.name||"The file")} has ${n} polygon${n===1?"":"s"}${cand.length?"":" and no tract field"}. ${n===1?(withField?"Choose the property, then what the shape is.":"One polygon becomes the property's <b>outline</b>, to be cut into compartments."):"They become the property's <b>compartments</b> on the Sheet."}</div>`+fsel+`<div id="bndAskOne" style="display:${dflt?"none":"block"}">`+
+    `<label style="display:block;margin-bottom:8px"><span style="display:block;font-size:12px;color:#a9c9b0">Property</span><select id="bndAskSel" onchange="var i=document.getElementById('bndAskNew'); if(i) i.style.display=this.value==='__new__'?'block':'none';bndRoleDef_()" style="width:100%;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><option value="">— choose —</option>${opts}<option value="__new__">New property…</option></select></label>`+
+    `<input id="bndAskNew" type="text" placeholder="Name of the new property" style="display:none;width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:10px"></div>`+(n===1&&withField?bndRoleHtml_(cur):"")+
     `<div style="display:flex;gap:8px"><button type="button" class="btn submit" style="flex:1" onclick="boundAskDone_()">Load it</button><button type="button" class="btn ghost" style="flex:1" onclick="boundAskDone_(true)">Cancel</button></div>`); }
 function boundAskDone_(cancel){ const then=window._bndAskThen; window._bndAskThen=null; let t="";
   const fld=!cancel&&$("bndAskFld")?String($("bndAskFld").value||""):""; if(fld){ closeDataSheet_(); if(then) then("",fld); return; }
   if(!cancel){ const sel=$("bndAskSel"), nw=$("bndAskNew"); t=sel?String(sel.value||""):""; if(t==="__new__") t=nw?String(nw.value||"").trim():""; if(!t){ toast("Choose a property, or name a new one",true); window._bndAskThen=then; return; } }
-  closeDataSheet_(); if(then) then(t); }
+  const rc=$("bndRoleC"), role=rc&&rc.checked===true?"comp":"";
+  closeDataSheet_(); if(then) then(t,"",role); }
+/* v595 — one shape is a compartment, or the property's outline: asked (it always became the outline, replacing one already there).
+   A property that already has an outline or compartments starts on "a compartment"; a new one on "the outline". */
+function bndHasMap_(t){ return !!t && t!=="__new__" && (csOf_(t).length>0 || (((propGet_(t)||{}).boundary)||[]).length>0); }
+function bndRoleHtml_(t){ const c=bndHasMap_(t), row=(id,on,b,s)=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:9px;margin-bottom:6px;border:1px solid #33623a;border-radius:8px;cursor:pointer;text-transform:none;letter-spacing:0;font:15px system-ui;color:#eafae8"><input type="radio" name="bndRole" id="${id}"${on?" checked":""} onchange="window._bndRoleSet=1" style="width:20px;height:20px;flex:none;margin:1px 0 0"><span><b>${b}</b><span style="display:block;font-size:12px;color:#a9c9b0;margin-top:2px">${s}</span></span></label>`;
+  window._bndRoleSet=0; return `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">This shape is</div>`+row("bndRoleC",c,"A compartment","Added to the property's compartments. Where it overlaps the one it sits in, it takes that ground; its other neighbours keep theirs.")+
+    row("bndRoleO",!c,"The property's outline","The edge of the whole property, to be cut into compartments. It replaces an outline already there."); }
+function bndRoleDef_(){ const c=$("bndRoleC"), o=$("bndRoleO"), s=$("bndAskSel"); if(!c||!o||!s||window._bndRoleSet) return; const on=bndHasMap_(s.value); c.checked=on; o.checked=!on; }
+/* v595 — shapes from a file or a reference layer become compartments of a property, in one step that Undo takes back. Fitted as ＋ Add
+   fits a drawn piece (cgAdd_), so nothing overlaps; the parts of one shape share its name. */
+function compAddShapes_(t, feats, src){
+  t=String(t||"").trim(); if(!t||!feats||!feats.length) return 0;
+  let list=csOf_(t), ha=0; const names=[], why=[], fromHost={}, had={}; list.forEach(c=>{ had[c.id]=1; });
+  const used=n=>list.some(c=>c.name&&propK_(c.name)===propK_(n));
+  feats.forEach(f=>{ let nm=""; try{ nm=fpGuessName_(f.properties||{}).slice(0,60); }catch(e){} if(!nm||used(nm)) nm=csNextName_(t, list.map(c=>c.name).filter(Boolean)); let got=false;
+    featPolys_(f).forEach(pg=>{ const rs=pg.map(r=>cgDedupe_(r.map(cgLL_))).filter(r=>r.length>=3); if(!rs.length) return;
+      const r=cgAdd_(list, rs[0], rs.slice(1)); if(r.err){ why.push(r.err); return; }
+      list=r.pieces.map(c=>c.id||c.name?c:Object.assign({},c,{name:c.from?csNextName_(t, list.map(x=>x.name).concat(nm).filter(Boolean)):nm})); got=true; if(r.host) fromHost[r.host]=1; });
+    if(got) names.push(nm); });
+  if(!names.length){ toast("Not added: "+(why[0]||"no usable shape"),true); return 0; }
+  addTract(t); propSetActive_(t); csCommit_(t, list, "added from "+(src||"a file"));
+  try{ lioRender_(); }catch(e){} try{ findPropFill_(); }catch(e){}
+  const b=[]; feats.forEach(f=>featPolys_(f).forEach(pg=>pg[0].forEach(q=>b.push(q)))); try{ if(b.length) fmap.fitBounds(b,{padding:[50,50],maxZoom:18}); }catch(e){}
+  ha=csOf_(t).filter(c=>!had[c.id]&&names.some(n=>propK_(n)===propK_(c.name))).reduce((a,c)=>a+cgPieceHa_(c.rings),0);
+  const hosts=Object.keys(fromHost).filter(h=>names.indexOf(h)<0);
+  toast((names.length===1?names[0]+" is now a compartment":names.length+" compartments added ("+names.slice(0,6).join(", ")+(names.length>6?" …":"")+")")+" of "+t+" · "+ha.toFixed(2)+" ha"+(hosts.length?", taken from "+hosts.join(", "):"")+(why.length?" · "+why.length+" left out: "+why[0]:""), !!why.length);
+  if(names.length===1){ const pc=csOf_(t).find(c=>!had[c.id]&&propK_(c.name)===propK_(names[0])); if(pc) setTimeout(()=>{ try{ csAttrOpen_(pc.id); }catch(e){} },900); }      /* its name, age and class next */
+  return names.length; }
 /* v408 — the Sheet is where compartments live (Chris, 2026-10-12): a file's compartments become pieces of the compartment
    layer for their tract as soon as the file is loaded, so every device that syncs the property gets them. A tract that
    already has pieces on the Sheet is asked: replace them with the file's, or keep them. A file with no tract field goes
@@ -9071,11 +9107,32 @@ function mapFileAsk_(file){ const nm=String(file&&file.name||"");
   if(/\.(gpx|kml|kmz|csv)$/i.test(nm)){ importRefFile(file); return; }
   _mapFile=file;
   showInfoSheet_("What is "+(nm||"this file")+"?",
-    `<button type="button" class="btn submit" style="width:100%;min-height:52px;text-align:left;margin-bottom:8px" onclick="mapFileUse_('bound')">▧ <b>Compartments</b> (stand boundaries)<div style="font-size:12px;font-weight:normal;opacity:.85;margin-top:2px">They become the property's compartments — saved to the Sheet; plots inside them get the compartment, area and age.</div></button>`+
+    `<button type="button" class="btn submit" style="width:100%;min-height:52px;text-align:left;margin-bottom:8px" onclick="mapFileUse_('bound')">▧ <b>Compartments</b> (stand boundaries)<div style="font-size:12px;font-weight:normal;opacity:.85;margin-top:2px">Polygons, or lines that close (a CLTIP viewer drawing). They become the property's compartments — saved to the Sheet; plots inside them get the compartment, area and age.</div></button>`+
     `<button type="button" class="btn ghost" style="width:100%;min-height:52px;text-align:left" onclick="mapFileUse_('ref')">📍 <b>A reference layer</b> — points, lines or polygons<div style="font-size:12px;opacity:.85;margin-top:2px">Drawn to look at (stakes, a neighbour's layout…), each file with its own look — or add the ones you pick to the property's map points and lines (trails, buildings, wetlands…), which go to the Sheet.</div></button>`+
     `<div style="color:#8fae95;font-size:11px;margin-top:8px;line-height:1.4">Either way you choose which features of the file to bring in.</div>`); }
 let _mapFile=null;
 function mapFileUse_(w){ const f=_mapFile; _mapFile=null; try{ closeInfoSheet_(); }catch(e){} if(!f) return; if(w==="bound") loadBoundaries(f); else importRefFile(f); }
+/* v595 (Chris, 2026-12-23: a shape drawn in the CLTIP viewer exports as a LINE, its last corner about 2 m short of its first — "No
+   polygons found"): a line that closes, or stops short of its start by no more than 50 m and a tenth of its length, is the shape it goes
+   round. → a Polygon/MultiPolygon geometry (a part inside another is its hole), or null for a line that stays a line. */
+function lineShape_(g){
+  if(!g||!g.coordinates) return null; const ls=g.type==="LineString"?[g.coordinates]:g.type==="MultiLineString"?g.coordinates:[]; const rings=[];
+  for(const l of ls){ const c=(l||[]).filter(q=>q&&isFinite(q[0])&&isFinite(q[1])).map(q=>[+q[0],+q[1]]); if(c.length<3) return null;
+    const P=cgProj_(c[0][1],c[0][0]), X=c.map(q=>P.xy([q[1],q[0]])); let len=0; for(let i=1;i<X.length;i++) len+=Math.hypot(X[i][0]-X[i-1][0],X[i][1]-X[i-1][1]);
+    const e=X[X.length-1], gap=Math.hypot(e[0]-X[0][0],e[1]-X[0][1]); if(gap>50||gap>len*0.1) return null;
+    if(gap<0.05) c.pop();
+    if(c.length<3||Math.abs(cgArea_(c.map(q=>P.xy([q[1],q[0]]))))<10) return null;
+    rings.push(c.concat([c[0].slice()])); }
+  if(!rings.length) return null;
+  const depth=rings.map((x,i)=>rings.filter((o,j)=>j!==i&&pointInRing_(x[0][0],x[0][1],o)).length), out=[];
+  rings.forEach((x,i)=>{ if(depth[i]%2===0) out.push({i,p:[x]}); });
+  rings.forEach((x,i)=>{ if(depth[i]%2===0) return; const h=out.find(o=>depth[o.i]===depth[i]-1&&pointInRing_(x[0][0],x[0][1],rings[o.i])); if(h) h.p.push(x); });
+  return out.length===1?{type:"Polygon",coordinates:out[0].p}:{type:"MultiPolygon",coordinates:out.map(o=>o.p)}; }
+/* the polygons of a map file; when it has none, its closed lines as polygons. .lines = lines closed, .open = lines that do not close */
+function fileShapes_(gj){ const fc=normalizeFC(gj); fc.lines=0; fc.open=0; if(fc.features.length) return fc;
+  (Array.isArray(gj)?gj:[gj]).forEach(c=>((c&&c.features)||(c&&c.type==="Feature"?[c]:[])).forEach(f=>{ if(!f||!f.geometry||!/LineString$/.test(f.geometry.type||"")) return;
+    const g=lineShape_(f.geometry); if(g){ fc.lines++; fc.features.push({type:"Feature",properties:Object.assign({},f.properties),geometry:g}); } else fc.open++; }));
+  return fc; }
 function normalizeFC(gj){
   let feats=[]; const cols=Array.isArray(gj)?gj:[gj];
   cols.forEach(fc=>{ if(fc&&fc.features) feats=feats.concat(fc.features); else if(fc&&fc.type==="Feature") feats.push(fc); });
@@ -13047,7 +13104,7 @@ async function exportTractMapsPdf(){
 /* ---- import reference points / lines / polygons (shapefile, GeoJSON, GPX) ---- */
 function importRefFile(file){
   toast("Reading…"); const lower=file.name.toLowerCase();
-  const done0=gj=>{ const n=refAddLayers_(gj, file.name); toast(n?`Imported ${n} feature${n>1?"s":""} — Layers → 📍 Reference layers to set its look`:"Nothing to import",!n); };      /* v481 */
+  const done0=gj=>{ const n=refAddLayers_(gj, file.name); toast(n?`Imported ${n} feature${n>1?"s":""} — ${refLines.some(R=>R.parts)||refPolys.length?"tap a shape on the map to make it a compartment, or ":""}Layers → 📍 Reference layers to set its look`:"Nothing to import",!n); };      /* v481 */
   /* v482: choose which points, lines and polygons to bring in first (across every layer in a zip) */
   const done=gj=>{ const cols=(Array.isArray(gj)?gj:[gj]).filter(fc=>fc&&fc.features&&fc.features.length);
     const all=[]; const H=fpHaveCtx_(); cols.forEach((fc,ci)=>fc.features.forEach(f=>{ f.__fpc=ci; all.push({f, have:H(f)}); }));      /* v487: already on the property's points/lines */
@@ -13075,7 +13132,7 @@ function importRefFile(file){
    compete with the field data. Typically a tenth of the space, and the plots get their room back. */
 function trimRefFc_(fc){
   if(!fc || !fc.features) return fc;
-  const round=c=>Array.isArray(c[0]) ? c.map(round) : [ +Number(c[0]).toFixed(5), +Number(c[1]).toFixed(5) ];
+  const round=(c,d)=>Array.isArray(c[0]) ? c.map(x=>round(x,d)) : [ +Number(c[0]).toFixed(d), +Number(c[1]).toFixed(d) ];      /* v595: lines and polygons to the centimetre — they can become compartments */
   /* v481: each layer keeps its own label field (the chosen one if it has it, else its likeliest) */
   const ks=[]; (fc.features||[]).slice(0,200).forEach(f=>Object.keys((f&&f.properties)||{}).forEach(k=>{ if(ks.indexOf(k)<0) ks.push(k); }));
   const keep = (fc._lbl && ks.indexOf(fc._lbl)>=0) ? fc._lbl : (refLabelField && ks.indexOf(refLabelField)>=0) ? refLabelField : (ks.find(k=>/name|^id$|plot|label|wpt|wp|stn|stake|num|comp|stand/i.test(k)) || ks[0] || null);
@@ -13085,7 +13142,7 @@ function trimRefFc_(fc){
       if(keep && f.properties && f.properties[keep]!=null) pr[keep]=f.properties[keep];
       if(f.geometry && /Polygon/.test(f.geometry.type||"") && f.properties){ Object.keys(f.properties).slice(0,40).forEach(k=>{ const v=f.properties[k]; if(v!=null && typeof v!=="object") pr[k]=v; }); }      // v450: a polygon keeps its fields (they are few; points stay trimmed)
       let g=f.geometry;
-      if(g && g.coordinates) g={ type:g.type, coordinates:round(g.coordinates) };
+      if(g && g.coordinates) g={ type:g.type, coordinates:round(g.coordinates, /Point$/.test(g.type||"")?5:7) };
       return { type:"Feature", properties:pr, geometry:g };
     })
   };
@@ -13128,7 +13185,7 @@ function loadCachedRefFiles_(){
 function clearRefFiles(){
   if((refLabels.length||refFeatCount||refPolys.length) && !confirm("Remove all "+(refFeatCount||refLabels.length)+" imported reference points, lines and polygons from the map and this device?"+(refStandField&&refPolys.length?"\n\nPlots already given a sub-compartment from them keep it.":""))) return;
   if(refLayer) refLayer.clearLayers(); if(freflabelLayer) freflabelLayer.clearLayers();
-  refLabels=[]; refFeatCount=0; refLabelField=null; refPolys=[]; REFL=[]; try{ refPolyFields_(); }catch(e){} try{ refListRender_(); }catch(e){}
+  refLabels=[]; refFeatCount=0; refLabelField=null; refPolys=[]; refLines=[]; REFL=[]; try{ refPolyFields_(); }catch(e){} try{ refListRender_(); }catch(e){}
   try{ STORE&&STORE.removeItem("fi_reffiles"); }catch(e){}
   try{ ldbPut("reffiles",[]).catch(()=>{}); }catch(e){}
   updateLayerStatus(); renderLayerVis_(); toast("Reference layers removed");
@@ -13191,20 +13248,46 @@ function refPolyAt_(lat,lon){ if(!refPolys.length) return null; try{ if(typeof l
 function refTapComp_(ll){ try{ if(typeof csPieceAtAny_==="function"&&mapDetail_()){ const pc=csPieceAtAny_(ll.lat,ll.lng); if(pc) return csFeature_(pc); } }catch(e){}
   try{ return boundaryFeatureAt(ll.lat,ll.lng)||null; }catch(e){ return null; } }
 function refTapName_(f){ try{ return bpStandName_(f)||""; }catch(e){ return ""; } }
-function refTapChoose_(ll){ const P=refPolyAt_(ll.lat,ll.lng); if(!P){ _refTapCtx=null; return false; }
+/* v595 (Chris, 2026-12-23: a loaded reference line "would not select and allow me to bring in pieces"): reference lines are found from the
+   tap here — on the line, or inside it when it closes into a shape — and not by the line's own click, which also swallowed the taps of a cut
+   drawn along it. A shape has a button that makes it a compartment. Inside a closed line that lies over a compartment, the compartment
+   opens (a loop trail must not hide the compartments in it), with the link to the shape. */
+var refLines=[];
+function refLineAdd_(fc, i, label, lines){ let w=1/0,s=1/0,e=-1/0,n=-1/0; lines.forEach(l=>l.forEach(q=>{ w=Math.min(w,q[1]); e=Math.max(e,q[1]); s=Math.min(s,q[0]); n=Math.max(n,q[0]); }));
+  let g=null; try{ g=lineShape_({type:"MultiLineString",coordinates:lines.map(l=>l.map(q=>[q[1],q[0]]))}); }catch(x){}
+  const parts=g?featPolys_({geometry:g}):null; refLines.push({line:true, props:(fc.features[i]||{}).properties||{}, label:label==="feature"?"":label, lines, parts, box:[w,s,e,n], a:(e-w)*(n-s), src:[fc._id,i]}); }
+function refLineAt_(ll){ if(!refLines.length||!fmap) return null; try{ if(typeof layerVis!=="undefined"&&layerVis.ref===false) return null; }catch(e){}
+  const px=(a,o)=>fmap.latLngToContainerPoint(L.latLng(a,o)), p=px(ll.lat,ll.lng); let on=null, bd=12, inn=null;
+  refLines.forEach(R=>{ const b=R.box, q0=px(b[3],b[0]), q1=px(b[1],b[2]); if(p.x<q0.x-12||p.x>q1.x+12||p.y<q0.y-12||p.y>q1.y+12) return;
+    R.lines.forEach(l=>{ let a=null; l.forEach(q=>{ const c=px(q[0],q[1]); if(a){ const t=projT_([p.x,p.y],[a.x,a.y],[c.x,c.y]), d=Math.hypot(a.x+(c.x-a.x)*t-p.x,a.y+(c.y-a.y)*t-p.y); if(d<=bd){ bd=d; on=R; } } a=c; }); });
+    if(R.parts&&refPolyIn_(R,ll.lat,ll.lng)&&(!inn||R.a<inn.a)) inn=R; });
+  return on?{R:on,on:true}:inn?{R:inn,on:false}:null; }
+function refTapChoose_(ll){ let P=refPolyAt_(ll.lat,ll.lng); const h=refLineAt_(ll); if(h&&(h.on||!P)) P=h.R; if(!P){ _refTapCtx=null; return false; }
   const comp=refTapComp_(ll); _refTapCtx={ll, P, comp};
-  if(comp && refTapPref==="comp"){ showBoundPopup(ll, comp); return true; }
+  if(comp && (refTapPref==="comp"||(P.line&&!h.on))){ showBoundPopup(ll, comp); return true; }
   refPopupShow_(); return true; }
 function refPopupShow_(){ const c=_refTapCtx; if(!c) return; const nm=c.comp?refTapName_(c.comp):"";
   const alt=c.comp?`<div onclick="refTapSwitch_('comp')" style="cursor:pointer;margin-top:6px;font-size:11px;color:#2f6b3c;text-decoration:underline">🗂 Show the compartment${nm?" "+esc(nm):""} instead</div>`:"";
   try{ fmap.closePopup(); }catch(e){}
-  L.popup(Object.assign({maxWidth:280,autoPan:true,className:"bpop"},popClear_(280))).setLatLng(c.ll).setContent(`<div style="font-family:'Courier New',monospace;color:#16271a;line-height:1.4"><b style="font-size:12px">📍 Reference polygon</b><div style="margin-top:3px">${refPolyPopup_(c.P.props)}</div>${alt}</div>`).openOn(fmap); }
+  L.popup(Object.assign({maxWidth:280,autoPan:true,className:"bpop"},popClear_(280))).setLatLng(c.ll).setContent(`<div style="font-family:'Courier New',monospace;color:#16271a;line-height:1.4"><b style="font-size:12px">📍 Reference ${c.P.line?(c.P.parts?"shape":"line"):"polygon"}</b><div style="margin-top:3px">${refPolyPopup_(c.P.props)}</div>${c.P.src&&c.P.parts?`<button type="button" onclick="refToComp_('${c.P.src[0]}',${c.P.src[1]})" style="display:block;width:100%;margin-top:8px;padding:10px;border:0;border-radius:8px;background:#2f7a44;color:#fff;font:700 13px system-ui;cursor:pointer">▧ Make it a compartment</button>`:c.P.line?`<div style="font-size:11px;margin-top:4px">This line does not close, so it can't be a compartment.</div>`:""}${alt}</div>`).openOn(fmap); }
 function refTapSwitch_(to){ const c=_refTapCtx; if(!c) return; try{ fmap.closePopup(); }catch(e){}
   if(to==="comp"&&c.comp) showBoundPopup(c.ll, c.comp); else refPopupShow_(); }
 /* the link in the compartment's popup, when the tap was also on a reference polygon */
 function refAltHtml_(){ const c=_refTapCtx; if(!c||!c.P||!_bpLatLng||c.ll!==_bpLatLng) return "";
   const v=refStandField?refPolyVal_(c.P,refStandField):(refPolyLblField?refPolyVal_(c.P,refPolyLblField):"");
-  return `<div onclick="refTapSwitch_('ref')" style="cursor:pointer;margin-top:8px;font-size:11px;color:#2f6b3c;text-decoration:underline">📍 Show the reference polygon${v?" "+esc(v):""} instead</div>`; }
+  return `<div onclick="refTapSwitch_('ref')" style="cursor:pointer;margin-top:8px;font-size:11px;color:#2f6b3c;text-decoration:underline">📍 Show the reference ${c.P.line?(c.P.parts?"shape":"line"):"polygon"}${v?" "+esc(v):""} instead</div>`; }
+/* a reference feature as a polygon feature, or null when it is a point or an open line */
+function refShapeF_(f){ const g=f&&f.geometry; if(!g) return null; const G=/Polygon$/.test(g.type||"")?g:lineShape_(g); return G?{type:"Feature",properties:Object.assign({},f.properties),geometry:G}:null; }
+function refToComp_(id,i){ const fc=(REFL||[]).find(x=>x._id===id), F=refShapeF_(fc&&(fc.features||[])[i]); if(!F) return; try{ fmap.closePopup(); }catch(e){}
+  refCompGo_([F], fc._name); }
+/* 📍 the layer's sheet → choose which of its shapes become compartments */
+function refCompAsk_(id){ const fc=(REFL||[]).find(x=>x._id===id), F=((fc&&fc.features)||[]).map(refShapeF_).filter(Boolean);
+  if(!F.length){ toast("Nothing in that layer closes into a shape, so none of it can be a compartment",true); return; }
+  try{ closeInfoSheet_(); }catch(e){} try{ closeLayersMenu(); }catch(e){}
+  featPick_(F.map(f=>({f, have:fpHaveComp_(f)})), {name:fc._name||"the reference layer", kind:"bound"}).then(ch=>{ if(ch&&ch.length) refCompGo_(ch, fc._name); }); }
+function refCompGo_(F, name){ boundAskTract_({name:name||"The reference layer", features:F}, (t,fld,role)=>{ if(!t) return;
+    if(F.length===1&&role!=="comp"){ const rings=[]; featPolys_(F[0]).forEach(pg=>pg.forEach(r=>rings.push(r))); addTract(t); propSetActive_(t); propBndSet_(rings, name||"the reference layer", t); try{ lioRender_(); }catch(e){} return; }
+    compAddShapes_(t, F, name); }, F.length===1); }
 function setRefTapPref_(v){ refTapPref=v==="comp"?"comp":"ref"; try{ STORE&&STORE.setItem("fi_reftap",refTapPref); }catch(e){} }
 /* ============ v482 — choose which features of a file to bring in ============
    Chris, 2026-11-20: "a large zip file of compartments … I just want to select the compartments I'll be visiting …
@@ -13473,12 +13556,12 @@ function refShapeCls_(){ if(_refShapeCls) return _refShapeCls;
   _refShapeCls=L.CircleMarker.extend({ options:{shape:"circle"}, _updatePath(){ const r=this._renderer; if(r&&r._updateRefShape) r._updateRefShape(this); else L.CircleMarker.prototype._updatePath.call(this); } });
   return _refShapeCls; }
 function refRenderAll_(fitIds){
-  if(!refLayer) return 0; refLayer.clearLayers(); refLabels=[]; refPolys=[]; refFeatCount=0;
+  if(!refLayer) return 0; refLayer.clearLayers(); refLabels=[]; refPolys=[]; refLines=[]; refFeatCount=0;
   const b=[]; let n=0; const Shape=refShapeCls_();
   REFL.forEach(fc=>{ if(!fc||!fc.features) return; const st=fc._sty||{}; if(st.hid) return;
     const col=st.c||"#ffffff", dark=/^#(fff|ffffff)$/i.test(col)?"#1c2b1e":"#111", fit=Array.isArray(fitIds)&&fitIds.indexOf(fc._id)>=0;
     const line={color:col, weight:+st.lw||3, opacity:.9, dashArray:REF_DASH[st.ls]||null};
-    fc.features.forEach(f=>{ const g=f.geometry, pr=f.properties||{}; if(!g) return;
+    fc.features.forEach((f,fi)=>{ const g=f.geometry, pr=f.properties||{}; if(!g) return;
       const label=Object.values(pr).filter(v=>v!=null&&v!=="").slice(0,2).join(" — ")||"feature";
       const pn=refPlotNum_(pr).replace(/'/g,"\\'");
       const addPt=(lon,lat)=>{ if(!isFinite(lat)||!isFinite(lon)) return;
@@ -13488,10 +13571,10 @@ function refRenderAll_(fitIds){
         if(fit) b.push([lat,lon]); n++; };
       if(g.type==="Point") addPt(g.coordinates[0],g.coordinates[1]);
       else if(g.type==="MultiPoint") g.coordinates.forEach(c=>addPt(c[0],c[1]));
-      else if(g.type==="LineString"){ const co=g.coordinates.map(c=>[c[1],c[0]]); L.polyline(co,line).addTo(refLayer).bindPopup(esc(label)); if(fit) co.forEach(c=>b.push(c)); n++; }
-      else if(g.type==="MultiLineString") g.coordinates.forEach(l=>{ const co=l.map(c=>[c[1],c[0]]); L.polyline(co,line).addTo(refLayer); if(fit) co.forEach(c=>b.push(c)); n++; });
+      else if(g.type==="LineString"){ const co=g.coordinates.map(c=>[c[1],c[0]]); L.polyline(co,Object.assign({interactive:false},line)).addTo(refLayer); refLineAdd_(fc,fi,label,[co]); if(fit) co.forEach(c=>b.push(c)); n++; }
+      else if(g.type==="MultiLineString"){ const all=[]; g.coordinates.forEach(l=>{ const co=l.map(c=>[c[1],c[0]]); all.push(co); L.polyline(co,Object.assign({interactive:false},line)).addTo(refLayer); if(fit) co.forEach(c=>b.push(c)); n++; }); refLineAdd_(fc,fi,label,all); }
       else if(g.type==="Polygon"||g.type==="MultiPolygon"){ const parts=(g.type==="Polygon"?[g.coordinates]:g.coordinates).map(p=>p.map(r=>r.map(c=>[c[1],c[0]]))).filter(p=>p[0]&&p[0].length>=3);
-        if(!parts.length) return; refPolyAdd_(pr, parts);
+        if(!parts.length) return; refPolyAdd_(pr, parts); refPolys[refPolys.length-1].src=[fc._id,fi];
         parts.forEach(co=>{ L.polygon(co,{color:col,weight:Math.max(1,(+st.lw||3)-1),dashArray:REF_DASH[st.ls]||null,fillOpacity:.12,smoothFactor:2,interactive:false}).addTo(refLayer); if(fit) co[0].forEach(c=>b.push(c)); }); n++; }
     }); });
   pickRefField(); try{ refPolyFields_(); }catch(e){} try{ renderRefLabels(); }catch(e){}
@@ -13531,6 +13614,7 @@ function refStyleOpen_(id){ const fc=REFL.find(x=>x._id===id); if(!fc) return; c
     h+=row("Point size", [["s","Small"],["m","Medium"],["l","Large"]].map(([k,t])=>B((st.sz||"m")===k, s(`{sz:'${k}'}`), t)).join("")); }
   if(kinds.ln||kinds.pg){ h+=row("Line width", [[2,"Thin"],[3,"Medium"],[5,"Thick"]].map(([k,t])=>B((+st.lw||3)===k, s(`{lw:${k}}`), t)).join(""));
     h+=row("Line style", [["solid","━━ Solid"],["dashed","╍╍ Dashed"],["dotted","┈┈ Dotted"]].map(([k,t])=>B((st.ls||"solid")===k, s(`{ls:'${k}'}`), t)).join("")); }
+  if(kinds.ln||kinds.pg) h+=`<button type="button" class="btn ghost" style="width:100%;margin-top:14px;text-align:left" onclick="refCompAsk_('${id}')">▧ <b>Make compartments from it…</b><div style="font-size:11px;opacity:.85;margin-top:2px">Choose which polygons or closed lines become compartments of a property. You can also tap one on the map.</div></button>`;      /* v595 */
   h+=`<button type="button" class="btn ghost" style="width:100%;margin-top:14px;text-align:left" onclick="refCopyAsk_('${id}')">➕ <b>Add some to the property's map points or lines…</b><div style="font-size:11px;opacity:.85;margin-top:2px">Lines as trails or streams, points as buildings or gates, polygons as ponds or wetlands — shared with the crew and printed on the maps.</div></button>`;      /* v487 */
   h+=`<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn ghost" style="flex:1" onclick="${s(`{hid:${st.hid?"false":"true"}}`)}">${st.hid?"👁 Show it":"🚫 Hide it"}</button><button type="button" class="btn ghost" style="flex:1;color:#ff8a80" onclick="refRemove_('${id}')">✕ Remove layer</button></div></div>`;
   showInfoSheet_("📍 "+(fc._name||"Reference layer"), h); }
@@ -14750,9 +14834,9 @@ function cltipLoad_(file, tract){
   const lower=(file.name||"").toLowerCase();
   const done=gj=>{ const fcs=Array.isArray(gj)?gj:[gj]; const rings=[];
     for(const fc of fcs){ if(!fc||!fc.features) continue;
-      if(looksProjected_(fc)){ toast("That export has no readable projection (.prj) — export it again as a shapefile with its projection, or as GeoJSON",true); return; }
-      fc.features.forEach(ft=>featPolys_(ft).forEach(pg=>pg.forEach(r=>{ if(r&&r.length>=3) rings.push(r.map(q=>[q[0],q[1]])); }))); }
-    if(!rings.length){ toast("The export has no polygon — trace the parcel as a closed shape, not a line",true); return; }
+      if(looksProjected_(fc)){ toast("That export has no readable projection (.prj) — export it again as a shapefile with its projection, or as GeoJSON",true); return; } }
+    { fileShapes_(fcs).features.forEach(ft=>featPolys_(ft).forEach(pg=>pg.forEach(r=>{ if(r&&r.length>=3) rings.push(r.map(q=>[q[0],q[1]])); }))); }
+    if(!rings.length){ toast("The export has no closed shape — trace right round the parcel, back to where you started",true); return; }
     const bad=rings.some(r=>r.some(q=>!(q[0]>41&&q[0]<57&&q[1]>-96&&q[1]<-74)));
     if(bad){ toast("The export landed outside Ontario — its projection was not read. Export it again with the projection.",true); return; }
     closeInfoSheet_(); propBndSet_(rings, "the CLTIP viewer export", t);
@@ -20879,13 +20963,13 @@ function csSelNameSave_(){
 /* v497 — a piece where there is none yet (Chris, 2026-11-24: an area north of C-2 on 1600 Bethesda SDRD was in no piece,
    so ✂ Cut had nothing to cut and Apply cut only said so). ＋ Add: tap corners around it; whatever overlaps existing pieces
    is trimmed off, so the new piece shares their edges exactly; it gets the next C-n name and can be named like any piece. */
-function cgAdd_(pieces, ring){
+function cgAdd_(pieces, ring, holes){      /* holes: v595, a shape from a file may have them */
   if(!ring||ring.length<3) return {err:"Tap at least three corners around the new piece"};
   if(typeof polygonClipping==="undefined") return {err:"This device can't do that yet — reload the app"};
   const P=cgProj_(ring[0][0],ring[0][1]), R=ring.map(P.xy);
   if(cgSelfCross_(ring,P) || Math.abs(cgArea_(R))<1) return {err:"The corners cross over or enclose no area — tap them in order around the piece"};
   const close=a=>{ const b=a.slice(); const f=b[0], l=b[b.length-1]; if(f[0]!==l[0]||f[1]!==l[1]) b.push(f); return b; };
-  const polyOf=pc=>pc.rings.map(r=>close(r.map(cgLL_).map(P.xy))), Rp=[close(R)];
+  const polyOf=pc=>pc.rings.map(r=>close(r.map(cgLL_).map(P.xy))), Rp=[close(R)].concat((holes||[]).map(h=>close(h.map(P.xy))));
   const area=rs=>Math.abs(cgArea_(rs[0].slice(0,-1)))-rs.slice(1).reduce((t,h)=>t+Math.abs(cgArea_(h.slice(0,-1))),0);
   const mArea=mp=>(mp||[]).reduce((t,rs)=>t+area(rs),0), keep=mp=>(mp||[]).filter(rs=>rs&&rs[0]&&rs[0].length>=4&&area(rs)>=10);
   pieces=pieces||[];
