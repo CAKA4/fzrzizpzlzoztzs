@@ -1590,7 +1590,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-24 · v602";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-24 · v603";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -16260,13 +16260,30 @@ function wlRename_(id){ const s=WL_LIST.find(x=>x.id===id), c=s&&wlClean_(Object
 function wlDelete_(id){ const s=WL_LIST.find(x=>x.id===id); if(!s||!confirm("Remove “"+s.name+"”"+(s._local?" from this device?":" from everyone's list?"))) return;
   _wlMut++; WL_LIST=WL_LIST.filter(x=>x.id!==id); if(!s._local) imgLsSet_("fi_weblayerdel",wlDels_().filter(x=>x!==id).concat(id)); wlPersist_(); wlApply_(); wlSend_(); closeInfoSheet_(); toast("Removed “"+s.name+"”"); }
 /* ---- adding a map layer ---- */
-function wlSay_(t,bad){ showInfoSheet_("Add a map layer",`<div style="font-size:14px;line-height:1.5;color:${bad?"#ffd6a0":"#e8f0e6"}">${t}</div>`); }
+function wlSay_(t,bad){ showInfoSheet_("Add a map layer",`<div style="font-size:14px;line-height:1.5;color:${bad?"#ffd6a0":"#e8f0e6"}">${t}</div>`+(bad?`<button type="button" class="btn ghost" style="width:100%;margin-top:12px" onclick="wlAddLayer_()">← Back to the address</button>`:"")); }
+/* v603 (Chris, 2026-12-24: "a web link to the provincial layers that the user can search, that could be put as a link in the app"): the address is
+   typed on a sheet with the province's own search page, what to copy there, and a real address as an example. GEOHUB_URL opens on data only. */
+const GEOHUB_URL="https://geohub.lio.gov.on.ca/search?collection=dataset", WL_EG=LIO_BASE+"LIO_Open01/MapServer/11";
+let _wlTyped="";
+function wlAsk_(){ showInfoSheet_("Add a map layer",
+  `<label for="wlUrl" style="display:block;font-size:14px;color:#a9c9b0;margin-bottom:4px">Paste the web address of the layer</label>`+
+  `<input id="wlUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…" value="${esc(_wlTyped)}" onkeydown="if(event.key==='Enter') wlAddTyped_()" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
+  `<div style="font-size:13px;color:#a9c9b0;line-height:1.45;margin:6px 0 10px">It looks like this one, for tile drainage:<br><span style="word-break:break-all;color:#e8f0e6">${esc(WL_EG)}</span></div>`+
+  `<button type="button" class="btn submit" style="width:100%" onclick="wlAddTyped_()">➕ Add this layer</button>`+
+  `<div style="border-top:1px solid #33623a;margin:16px 0 0;padding-top:12px;font-size:14px;line-height:1.5"><b>Looking for a provincial layer?</b>`+
+  `<a class="btn ghost" href="${GEOHUB_URL}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin:8px 0">🔎 Search Ontario's map layers</a>`+
+  `<ol style="margin:0;padding-left:20px"><li>Search, and open the layer you want.</li><li>Tap <b>I want to use this</b>, then <b>View API Resources</b>.</li><li>Copy the address under <b>GeoService</b>.</li><li>Come back here and paste it above.</li></ol></div>`); }
+function wlAddTyped_(){ _wlTyped=String(($("wlUrl")||{}).value||"").trim(); if(!_wlTyped){ toast("Paste the address first",true); return; } return wlAddLayer_(_wlTyped); }
+/* ---- the address, from the sheet above or pasted as a photo ---- */
 async function wlAddLayer_(given){
-  const url=given||prompt("Paste the address of the map layer — the one ArcGIS Pro uses, for example:\nhttps://…/arcgis/rest/services/…/FeatureServer/0\n\n(An address ending in MapServer or FeatureServer also works.)",""); if(url===null) return;
-  const u=String(url).trim().replace(/[?#].*$/,"").replace(/\/+$/,"").replace(/\/query$/i,"");
+  if(!given){ wlAsk_(); return; }
+  _wlTyped=String(given).trim();
+  const u=_wlTyped.replace(/[?#].*$/,"").replace(/\/+$/,"").replace(/\/query$/i,"")
+    .replace(/\/(?:rest\/)?services\/(.+)\/(MapServer|FeatureServer)\/(?:WMS|WFS)Server$/i,"/rest/services/$1/$2");      /* the WMS address of an ArcGIS service: the same service has its layers at this one */
   if(!/^https:\/\//i.test(u)){ wlSay_("That isn't a web address starting with <b>https://</b>. Copy the layer's address from ArcGIS Pro (Properties → Source) or from the service's web page, and paste it again.",true); return; }
+  if(/^https:\/\/geohub\.lio\.gov\.on\.ca(\/|$)/i.test(u)){ wlSay_("That is the address of the web page about the layer. On that page, tap <b>I want to use this</b>, then <b>View API Resources</b>, and copy the address under <b>GeoService</b>.",true); return; }
   const m=u.match(/\/rest\/services\/(.+)\/(MapServer|FeatureServer)(\/\d+)?$/i);
-  if(!m){ wlSay_("This takes an ArcGIS address that ends in <b>/FeatureServer</b> or <b>/MapServer</b>, with or without a layer number after it. A photo service goes under 🛰 Aerial photo instead.",true); return; }
+  if(!m){ wlSay_("This takes an ArcGIS address that ends in <b>/FeatureServer</b> or <b>/MapServer</b>, with or without a layer number after it. WMS addresses of other kinds do not work here. A photo service goes under 🛰 Aerial photo instead.",true); return; }
   if(isOffline()){ wlSay_("This needs signal — the service is asked what it holds.",true); return; }
   if(m[3]) return wlTakeLayer_(u);
   let j=null, why=""; try{ j=await lioFetchJson_(u+"?f=json"); }catch(e){ why=String(e&&e.message||e); }
@@ -16279,9 +16296,12 @@ async function wlAddLayer_(given){
 function wlNoAnswer_(name,why){ return `<b>${esc(String(name).split("/").pop().replace(/_/g," "))}</b> didn't answer this device${why?` (${esc(why.slice(0,100))})`:""}. Some services only open inside their own office network or with a sign-in; those can't be shown here.`; }
 async function wlTakeLayer_(u){
   const svc=(u.match(/\/services\/(.+)\/(?:Map|Feature)Server\/\d+$/i)||["",u])[1], old=wlFind_("layer",u);
-  if(old){ wlOn_(old); wlSay_(`<b>${esc(old.name)}</b> is already in the list. It is turned on now.`); return; }
+  if(old){ _wlTyped=""; wlOn_(old); wlSay_(`<b>${esc(old.name)}</b> is already in the list. It is turned on now.`); return; }
   wlSay_("Asking the service…");
   let j=null; try{ j=await lioFetchJson_(u+"?f=json"); }catch(e){ wlSay_(wlNoAnswer_(svc,String(e&&e.message||e)),true); return; }
+  /* one of the province's that the app has already: that one is turned on, rather than the same layer listed twice */
+  const own=LIO_LAYERS.find(L_=>L_.svc&&L_.name===j.name&&u.toLowerCase().indexOf((LIO_BASE+L_.svc+"/MapServer/").toLowerCase())===0);
+  if(own){ if(!lioVis[own.k]) lioToggle_(own.k); _wlTyped=""; wlSay_(`The app has this one already: it is <b>${esc(own.label)}</b> in ◫ Layers. It is turned on now.`); return; }
   if(/raster|group/i.test(j.type||"")||(j.capabilities!=null&&!/query/i.test(j.capabilities))){ wlSay_("That one can only be looked at as a picture; the service does not hand out its points, lines or areas.",true); return; }
   const o={}; if(j.advancedQueryCapabilities&&j.advancedQueryCapabilities.supportsPagination===false) o.nopage=true;
   if(j.displayField&&/polygon/i.test(j.geometryType||"")&&!/^(objectid|fid|shape.*|globalid)$/i.test(j.displayField)) o.lbl=j.displayField;
@@ -16289,7 +16309,7 @@ async function wlTakeLayer_(u){
   try{ await lioFetchLayer_({url:u,fields:"*",nopage:o.nopage},[c.lng-0.0005,c.lat-0.0005,c.lng+0.0005,c.lat+0.0005].map(x=>+x.toFixed(6))); }      /* the very question the map will ask, for a small box */
   catch(e){ wlSay_(wlNoAnswer_(svc,String(e&&e.message||e)),true); return; }
   const again=wlFind_("layer",u), s=again||wlAdd_({kind:"layer", name:j.name||svc.split("/").pop().replace(/_/g," "), url:u, opts:o}); if(!s){ wlSay_("That address could not be kept.",true); return; }
-  wlOn_(s); wlSay_(`<b>${esc(s.name)}</b> is on the map now, and is listed in ◫ Layers under “Layers added by your crew”. ${wlSharedTxt_(s)}`+wlEditBtn_(s.id)); }
+  _wlTyped=""; wlOn_(s); wlSay_(`<b>${esc(s.name)}</b> is on the map now, and is listed in ◫ Layers under “Layers added by your crew”. ${wlSharedTxt_(s)}`+wlEditBtn_(s.id)); }
 function wlOn_(s){ const k="u_"+s.id; if(!lioVis[k]) lioToggle_(k); }
 /* the added layers' own section, under the provincial ones */
 function wlLayersHtml_(row){ const ls=LIO_LAYERS.filter(L_=>L_.shared);
