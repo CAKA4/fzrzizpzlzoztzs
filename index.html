@@ -434,7 +434,10 @@ try{ (function(){
      section heads up to 13 / 11 px (the inline 10–11 px notes too, as sunlight mode does) */
   #layersMenu .ltabs button{ font-size:14px; }
   #layersMenu .lgroup>summary{ font-family:system-ui,-apple-system,sans-serif; letter-spacing:0; font-size:15px; }
-  #layersMenu .lgroup-body>button{ font-size:15px; }
+  #layersMenu .lgroup-body>button, #layersMenu .wlRow>button{ font-size:15px; }
+  .wlRow{ display:flex; gap:6px; align-items:stretch; }      /* v602: a photo someone added, and its ⋯ */
+  .wlRow>button{ text-align:left; padding:11px 12px; border-radius:8px; border:1px solid var(--line2,#33623a); background:#16271a; color:#e8f0e6; font:inherit; cursor:pointer; flex:1; min-width:0; }
+  .wlRow>button.wlMore{ flex:none; min-width:48px; text-align:center; }
   #layersMenu .layer-hd{ font-size:11px; }
   /* v562 (Chris, 2026-12-12: "Layers – tap to zoom" and "On the map" were small grey words that did not read as the heading of
      the items under them): the two section heads of the Layers tab are big, bright and underlined */
@@ -1587,7 +1590,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-24 · v601";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-24 · v602";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -1871,7 +1874,7 @@ function apiPost_(o, ms){
    Until a readable answer has been seen, saves go the old way (no-cors), so nothing here can make a
    phone that syncs today stop syncing. */
 const POST_REFUSED={};
-const POST_LABEL={exsetsave:"Saving a client export setup", exsetdel:"Deleting a client export setup", proprename:"Renaming a property", compfields:"Saving compartment fields", compfollow:"Moving plots to their compartments", linesave:"Saving map lines", linedel:"Deleting map lines", actsave:"Saving planned activities", actdel:"Deleting planned activities", featsave:"Saving map points", featdel:"Deleting map points", shapesave:"Saving the compartment layer", shapedel:"Deleting compartment pieces",notesave:"Saving map notes", notedel:"Deleting map notes", mapverput:"Saving a map version", photo:"Photo upload", mapfile:"Saving files to Drive", layerput:"Adding a shared layer", propsave:"Saving property details", compsave:"Saving compartment details", compmove:"Moving compartments to another tract", propdel:"Deleting a property", lioput:"Keeping provincial layers in Drive", liolog:"Reporting a provincial-layer problem"};
+const POST_LABEL={weblayersave:"Saving a shared layer", weblayerdel:"Removing a shared layer", exsetsave:"Saving a client export setup", exsetdel:"Deleting a client export setup", proprename:"Renaming a property", compfields:"Saving compartment fields", compfollow:"Moving plots to their compartments", linesave:"Saving map lines", linedel:"Deleting map lines", actsave:"Saving planned activities", actdel:"Deleting planned activities", featsave:"Saving map points", featdel:"Deleting map points", shapesave:"Saving the compartment layer", shapedel:"Deleting compartment pieces",notesave:"Saving map notes", notedel:"Deleting map notes", mapverput:"Saving a map version", photo:"Photo upload", mapfile:"Saving files to Drive", layerput:"Adding a shared layer", propsave:"Saving property details", compsave:"Saving compartment details", compmove:"Moving compartments to another tract", propdel:"Deleting a property", lioput:"Keeping provincial layers in Drive", liolog:"Reporting a provincial-layer problem"};
 let authLimited=false;       // an account other than the administrator's: summaries, emails, exports and AI are not open to it yet
 function isLimited_(){ return !!((authToken&&authLimited) || (!authToken&&limitedPhone_())); }
 /* v379: on an account other than the office's, mail from the app goes to the address on the user's
@@ -11099,7 +11102,7 @@ function exportTrackShp(){
 }
 
 function toggleLayersMenu(){ const m=$("layersMenu"); const show=m.style.display==="none"; if(show){ try{ propBarClose_(); findClose_(); }catch(e){} try{ closeMore(); }catch(e){}      /* v565: one panel at a time — Layers and the 🏠 Property panel were open together, one over the other */
-    try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
+    try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} try{ wlFetch_(false); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
 /* v560 — one button per thing (track, route, area) and one question: which kind of file. Was six buttons named by format. */
 function fmtAsk_(k){ const F={track:["The track you walked",exportTrackShp,exportTrack],route:["The cruise route",exportRouteShp,exportRoute],poly:["The area you drew",exportPolyShp,exportPoly]}[k]; if(!F) return;
   window.__fmt=F; const B=(i,t,sub)=>`<button type="button" onclick="closeInfoSheet_();window.__fmt[${i}]()" style="display:block;width:100%;text-align:left;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:16px">${t}<div style="font-size:13px;color:#a9c9b0;margin-top:3px">${sub}</div></button>`;
@@ -15120,7 +15123,7 @@ async function lioFetchLayer_(L_, bbox){
       "outFields="+L_.fields,"returnGeometry=true","outSR=4326","geometryPrecision=6"].concat(L_.url?[]:["orderByFields=OBJECTID"]).concat([
       "resultOffset="+(page*LIO_PAGE),"resultRecordCount="+LIO_PAGE,"f=geojson"]);
     if(L_.off) q.push("maxAllowableOffset="+L_.off);
-    const j=await lioFetchJson_(base+"/query?"+q.join("&"));
+    const j=await lioFetchJson_(base+"/query?"+(L_.nopage?q.filter(x=>!/^result(Offset|RecordCount)=/.test(x)):q).join("&"));
     const fs=(j&&Array.isArray(j.features))?j.features:null;
     if(!fs) throw new Error("no features in the reply");
     if(!fs.length){ ended=true; break; }
@@ -15128,6 +15131,7 @@ async function lioFetchLayer_(L_, bbox){
     fs.forEach(f=>{ const pr=f&&f.properties||{}; const key=pr.OGF_ID!=null?"o"+pr.OGF_ID:(f.id!=null?"i"+f.id:"g"+JSON.stringify(f.geometry).slice(0,200));
       if(seen[key]) return; seen[key]=1; fresh++; feats.push({type:"Feature",properties:pr,geometry:f.geometry}); });
     if(!fresh){ ended=true; break; }                    // a server that ignores the offset would loop forever
+    if(L_.nopage){ ended=!(j.exceededTransferLimit||(j.properties&&j.properties.exceededTransferLimit)); break; }      /* v602: an older service that gives its answer in one go */
   }
   const out={type:"FeatureCollection",features:feats,cut:!ended};      // cut: stopped at the page limit with more to come
   if(L_.k==="soils") try{ await soilsUrbLoad_(); soilsAug_({layers:{soils:{fc:out}}}, bbox); }catch(e){}      /* v581 */
@@ -15216,7 +15220,8 @@ async function lioEnsure_(tract, force, quiet){
     else if(failedOpt.length && !quiet) toast("Not fetched this time: "+failedOpt.map(x=>x.split(":")[0]).join(", ")+" — Refresh later",true);
     else if(!quiet || force) toast("Provincial layers saved for "+tract);
     if(propBackendOk && !failed.length){
-      const text=JSON.stringify(out);
+      const ly={}; Object.keys(out.layers).forEach(x=>{ if(!/^u_/.test(x)) ly[x]=out.layers[x]; });      /* v602: the province's only — an added layer is asked from its own service */
+      const text=JSON.stringify(Object.assign({},out,{layers:ly}));
       sheetPost_({_action:"lioput", tract:tract, data:text}).then(j=>{ if(j&&j.ok){ PROPS.lio[k]={kb:j.kb,when:out.at}; propPersist_(); } }).catch(()=>{});
     }
   } finally { delete _lioBusy[k]; }
@@ -15231,7 +15236,7 @@ function lioUse_(tract,cache){ lioCache=cache; lioCacheTract=tract; try{ const t
   const cut=LIO_LAYERS.filter(L_=>cache.layers[L_.k]&&cache.layers[L_.k].cut).map(L_=>L_.label);
   lioStatus_(`<b>${esc(tract)}</b>: ${n} provincial features, saved ${esc(lioWhen_(cache.at))}${cache.partial?" (some layers from an older copy)":""}.`+
     (cut.length?` ${esc(cut.join(", "))}: too many to fetch — only part of the area is shown.`:""));
-  lioRender_(); }
+  lioRender_(); try{ wlFill_(tract,cache); }catch(e){} }
 /* ---- on the map ---- */
 const LIO_STYLE={
   lots:     {color:"#f5f5f5", weight:1, opacity:0.75, dashArray:"6 4", fill:false},
@@ -15308,7 +15313,7 @@ async function lioFetchOne_(L_){ const t=propActiveTract_(); if(!t){ toast("Choo
     cache=cache||{v:1, tract:t, bbox:lioPad_(ext,LIO_MARGIN_M), at:new Date().toISOString(), layers:{}}; cache.layers=cache.layers||{};
     cache.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:new Date().toISOString(), cut:!!fc.cut};
     try{ Promise.resolve(ldbPut(lioKey_(t),cache)).catch(()=>{}); }catch(e){} if(propK_(propActiveTract_())===propK_(t)){ lioUse_(t,cache); lioRender_(); }
-    toast(L_.label+": "+fc.features.length+" area"+(fc.features.length===1?"":"s")+" around "+t); }
+    toast(L_.label+": "+fc.features.length+(L_.shared?" feature":" area")+(fc.features.length===1?"":"s")+" around "+t); }
   catch(e){ lioStatus_(""); toast("Couldn't fetch "+L_.label+": "+String(e&&e.message||e).slice(0,80),true); } }
 /* v553 — provincial layers wherever the map is (Chris, 2026-12-10: "The provincial layers only showing for a selected property. How do I
    clear that so I see provincial layers when I zoom to an area" — "Yes" to a switch). With 🌐 on, the layers that are turned on are fetched
@@ -15357,12 +15362,12 @@ function lioTogglesHtml_(){
        never behind Show all tools now — they sit in "➕ More provincial layers", folded, one tap away */
     const adv="";
     return (L_.grp?`<div class="layer-hd lsec lsub" style="margin-top:14px">${esc(L_.grp)} <small>— fetched when turned on</small></div>`:"")+`<div class="visrow"${adv}><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)} <small>(${n})</small></span>`+lb+
-      `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span></div>`+
+      `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span>`+(L_.shared?`<span class="visdot" role="button" title="Rename or remove" aria-label="Rename or remove ${esc(L_.label)}" onclick="wlEdit_('${L_.shared}')" style="cursor:pointer;margin-left:6px;background:#16271a;color:#e8f0e6;border-color:#33623a">⋯</span>`:"")+`</div>`+
       /* v545: how many contour heights on the screen (the printed maps have their own choice in the map options) */
       (L_.k==="contour"&&on&&lioLbl.contour!==false?`<div class="visrow" style="padding-left:14px"><span style="flex:1;font-size:12px">Contour height labels</span><select id="lioCtSel" onchange="lioCtSet_(this.value)" style="width:auto;flex:none;font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
         [["fewer","Fewer"],["normal","Normal"],["more","More"]].map(x=>`<option value="${x[0]}"${lioCtLbl===x[0]?" selected":""}>${x[1]}</option>`).join("")+`</select></div>`:""); };
-      const all=LIO_LAYERS.filter(L_=>L_.k!=="towns"), base=all.filter(L_=>!L_.lazy), more=all.filter(L_=>L_.lazy), anyOn=more.some(L_=>lioVis[L_.k]);
-      return base.map(row).join("")+(more.length?`<details id="lioMore" class="lgroup" style="margin:12px 0 4px"${(_lioMoreOpen||anyOn)?" open":""} ontoggle="_lioMoreOpen=this.open"><summary>➕ More provincial layers — soils, ecology, heritage &amp; planning</summary><div class="lgroup-body">`+more.map(row).join("")+`</div></details>`:""); })()+
+      const all=LIO_LAYERS.filter(L_=>L_.k!=="towns"&&!L_.shared), base=all.filter(L_=>!L_.lazy), more=all.filter(L_=>L_.lazy), anyOn=more.some(L_=>lioVis[L_.k]);
+      return base.map(row).join("")+(more.length?`<details id="lioMore" class="lgroup" style="margin:12px 0 4px"${(_lioMoreOpen||anyOn)?" open":""} ontoggle="_lioMoreOpen=this.open"><summary>➕ More provincial layers — soils, ecology, heritage &amp; planning</summary><div class="lgroup-body">`+more.map(row).join("")+`</div></details>`:"")+wlLayersHtml_(row); })()+
     `<div class="ls-muted" style="font-size:11px;padding:2px 2px 6px">“Names” shows or hides the names on the map (roads, rivers, lakes, wetlands, lots, contour heights). Tap the map for what's there.</div>`+
     "";
 }
@@ -15571,10 +15576,10 @@ function lioRender_(){
   lioLayer.clearLayers(); propLineLayer.clearLayers();
   const t=propActiveTract_(), SRC=lioSrc_();      /* v553: the property's copy, or the map view's */
   let any=false;
-  if(SRC) LIO_LAYERS.forEach(L_=>{ const d=SRC.layers[L_.k]; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc||!d.fc.features.length) return; any=true;      /* v442: towns are names on the zoomed-out map now (twMapRender_), gone when zoomed in */
+  if(SRC) LIO_LAYERS.forEach(L_=>{ const d=SRC.layers[L_.k]; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc||!d.fc.features.length) return; if(!L_.shared) any=true;      /* v442: towns are names on the zoomed-out map now (twMapRender_), gone when zoomed in */
     const st=Object.assign({pane:"lioPane",renderer:lioRenderer,interactive:false}, LIO_STYLE[L_.k]);
     L.geoJSON(d.fc,{renderer:lioRenderer, filter:L_.k==="building"?lioBldgShown_:undefined, style:f=>{ if(L_.k==="water"&&/intermit/i.test(String(f.properties&&f.properties.PERMANENCY||""))) return Object.assign({},st,{dashArray:"5 4"}); return st; },
-      pointToLayer:(f,ll)=>{ if(L_.k==="towns"){ const m=L.circleMarker(ll,Object.assign({radius:6},st)); try{ m.bindTooltip(String((f.properties||{}).NAME||""),{permanent:true,direction:"right",offset:[6,0],className:"town-tip"}); }catch(e){} return m; } return L.circleMarker(ll,Object.assign({radius:3},st)); }, interactive:false, pane:"lioPane"}).addTo(lioLayer); });
+      pointToLayer:(f,ll)=>{ if(L_.k==="towns"){ const m=L.circleMarker(ll,Object.assign({radius:6},st)); try{ m.bindTooltip(String((f.properties||{}).NAME||""),{permanent:true,direction:"right",offset:[6,0],className:"town-tip"}); }catch(e){} return m; } return L.circleMarker(ll,L_.shared?Object.assign({},st,{radius:5,fillOpacity:0.9}):Object.assign({radius:3},st)); }, interactive:false, pane:"lioPane"}).addTo(lioLayer); });
   const p=propGet_(t);
   if(p&&Array.isArray(p.boundary)&&p.boundary.length) bndShow_(p.tract||propActiveTract_(),p.boundary).forEach(r=>L.polygon(r,{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,fill:false,interactive:false}).addTo(propLineLayer));
   else if(t) ovAutoOutline_(t).forEach(r=>L.polygon(r,{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,fill:false,interactive:false}).addTo(propLineLayer));      // v432
@@ -15671,21 +15676,23 @@ function lioHits_(ll){ const out=[]; const SRC=lioSrc_(); if(!SRC||!fmap) return
   const segD=(p,a,b)=>{ const dx=b.x-a.x, dy=b.y-a.y, L2=dx*dx+dy*dy; let t=L2?((p.x-a.x)*dx+(p.y-a.y)*dy)/L2:0; t=Math.max(0,Math.min(1,t)); const x=a.x+t*dx-p.x, y=a.y+t*dy-p.y; return Math.sqrt(x*x+y*y); };
   LIO_LAYERS.forEach(L_=>{ const d=SRC.layers[L_.k]; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc) return; let best=null;
     d.fc.features.forEach(f=>{ const g=f.geometry||{};
+      if(g.type==="Point"){ const q=fmap.latLngToContainerPoint([g.coordinates[1],g.coordinates[0]]), dd=Math.hypot(q.x-tp.x,q.y-tp.y); if(dd<=TOL&&(!best||dd<best.dist)) best={f,dist:dd}; return; }      /* v602 */
       if(/Polygon/.test(g.type||"")){ if(featPolys_(f).some(pg=>lioInPoly_(ll.lat,ll.lng,pg))&&!best) best={f, dist:0}; return; }
       lioLines_(f).forEach(l=>{ for(let i=1;i<l.length;i++){ const dd=segD(tp,fmap.latLngToContainerPoint(l[i-1]),fmap.latLngToContainerPoint(l[i])); if(dd<=TOL&&(!best||dd<best.dist)) best={f,dist:dd}; } }); });
     if(best){ const pr=best.f.properties||{}, rows=lioPlainRows_(L_.k, pr);
       if(L_.k==="roads"){ const nm=rnNameAt_(tp,TOL+8); if(nm) rows.unshift(["Name",nm]); else if(nm===null && !isOffline()) rows.unshift(["Name","looking it up — tap again in a moment"]); }      /* v568 */
-      out.push({label:L_.label, rows}); } });
+      out.push({label:L_.label, rows, shared:!!L_.shared}); } });
   return out; }
-function lioHereHtml_(ll, folded){ const hits=lioHits_(ll); if(!hits.length) return "";
+let _lioHere={prov:true, own:false};      /* v602: whose layers the last tap found — the heading and the province's credit follow it */
+function lioHereHtml_(ll, folded){ const hits=lioHits_(ll); if(!hits.length) return ""; _lioHere={prov:hits.some(h=>!h.shared), own:hits.some(h=>h.shared)};
   const body=hits.map(h=>`<div style="margin-top:6px"><b style="font-size:11px">${esc(h.label)}</b>`+(h.rows.length?`<table style="border-collapse:collapse;font-size:11px;width:100%">`+h.rows.map(([k,v])=>`<tr><td style="color:#5a7a62;padding:0 8px 0 0;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="vertical-align:top">${esc(v)}</td></tr>`).join("")+`</table>`:`<div style="font-size:11px;color:#5a7a62">no details</div>`)+`</div>`).join("");
-  return folded?`<details style="margin-top:10px;border-top:1px solid #cfe0d2;padding-top:4px"><summary style="cursor:pointer;font-size:11px;color:#5a7a62">Provincial layers here (${hits.length})</summary>${body}</details>`:body; }
+  return folded?`<details style="margin-top:10px;border-top:1px solid #cfe0d2;padding-top:4px"><summary style="cursor:pointer;font-size:11px;color:#5a7a62">${_lioHere.own?"Map layers":"Provincial layers"} here (${hits.length})</summary>${body}</details>`:body; }
 /* a tap that only closes the popup open at the time does not open the provincial one (lots cover all the land) */
 let _lioPopOpenAt=0;
 function lioTapPopup_(ll){ if(!mapDetail_()) return false;
   if(Date.now()-_lioPopOpenAt<700) return false; try{ if(fmap._popup&&fmap.hasLayer(fmap._popup)){ fmap.closePopup(); return false; } }catch(e){}
   const h=lioHereHtml_(ll,false); if(!h) return false;
-  L.popup(Object.assign({maxWidth:280,autoPan:true,className:"bpop"},popClear_(280))).setLatLng(ll).setContent(`<div style="font-family:system-ui;color:#16271a;line-height:1.35"><b style="font-size:12px">Provincial layers here</b>${h}<div style="font-size:9px;color:#7a8a7e;margin-top:6px">${esc(LIO_ATTRIB)}</div></div>`).openOn(fmap); return true; }
+  L.popup(Object.assign({maxWidth:280,autoPan:true,className:"bpop"},popClear_(280))).setLatLng(ll).setContent(`<div style="font-family:system-ui;color:#16271a;line-height:1.35"><b style="font-size:12px">${_lioHere.own?"Map layers":"Provincial layers"} here</b>${h}${_lioHere.prov?`<div style="font-size:9px;color:#7a8a7e;margin-top:6px">${esc(LIO_ATTRIB)}</div>`:""}</div>`).openOn(fmap); return true; }
 /* ============ v506 — labels that keep out of each other's way ============
    Chris, 2026-11-25 (screenshot): wetland names repeated for every piece of one complex, names over names, cut off at the edge
    — "ensure that the label feature looks professional, avoids duplicate names for nearby features". Every label placed in the
@@ -16127,7 +16134,7 @@ const IMAGERY=[
    url:"https://maps.simcoe.ca/arcgis/rest/services/Public/Ortho_2026_Cache/MapServer/tile/{z}/{y}/{x}", note:"Simcoe's newest public photography.", cors:false},
   {id:"durham", name:"Durham Region", zOff:0, maxNative:19, credit:"Regional Municipality of Durham", cover:[43.78,-79.34,44.53,-78.41],
    url:"https://maps.durham.ca/arcgis/rest/services/Cached_Basemaps/DurhamImage_WebMercator/MapServer/tile/{z}/{y}/{x}", note:"Durham Region's aerial photo (Pickering to Brock). Year not published.", cors:true},
-  {id:"custom", name:"Another service…", zOff:0, maxNative:21, credit:"", url:"", note:"Paste the address of an ArcGIS MapServer or ImageServer — the same one ArcGIS Pro uses."}
+  {id:"custom", name:"Another service…", zOff:0, maxNative:21, credit:"", url:"", note:"Paste the address of an ArcGIS MapServer or ImageServer — the same one ArcGIS Pro uses. It is then listed for everyone."}      /* v602: only the button that adds one; those added are entries of their own (wlApply_) */
 ];
 let imageryId="esri", imgBase=null, imgUnder=null, _imgFails=0, _imgFellBack=false, _imgNotLoading="";
 /* v557 (Chris, 2026-12-11: "The aerial photos for Esri take a little bit to load and the others don't appear. I just see a black
@@ -16169,10 +16176,137 @@ function mapAlphaSet_(k,v){ v=Math.max(0,Math.min(100,parseInt(v,10)||0)); MAP_A
 function imgLs_(k){ try{ return JSON.parse((STORE&&STORE.getItem(k))||"null"); }catch(e){ return null; } }
 function imgLsSet_(k,v){ try{ STORE&&STORE.setItem(k,typeof v==="string"?v:JSON.stringify(v)); }catch(e){} }
 try{ imageryId=(STORE&&STORE.getItem("fi_imagery"))||"esri"; }catch(e){}
-(function(){ const c=imgLs_("fi_imgcustom"); if(c&&c.url){ const s=IMAGERY.find(x=>x.id==="custom"); s.url=c.url; s.zOff=(c.zOff!=null?c.zOff:(c.off||0)); s.credit="Custom source";
-    ["type","cached","kind","maxNative","cover","cors","origin","res0"].forEach(k=>{ if(c[k]!=null) s[k]=c[k]; }); if(c.name) s.name=c.name; }
+(function(){
   const l=imgLs_("fi_imgoff"); if(l) IMAGERY.forEach(s=>{ if(l[s.id]!==undefined && s.id!=="esri") s.zOff=l[s.id]; });
   const d=imgLs_("fi_imglayer"); if(d) IMAGERY.forEach(s=>{ if(d[s.id]!=null) s.drawLayer=d[s.id]; }); })();
+/* ============ v602 — photo services and map layers a user adds are shared ============
+   Chris, 2026-12-24: "if a user adds another aerial photo or other web service for a layer, this should be saved and available for others to
+   use." A pasted photo service was kept in one slot on one device, so a second one replaced it and nobody else saw it. Each is now its
+   own entry, kept on the Sheet ("Shared Layers" tab; weblayersave / weblayerdel / weblayerlist) and listed on every device of the account:
+     kind "photo" — an aerial photo service, listed under ◫ Layers → 🛰 Aerial photo;
+     kind "layer" — one layer of an ArcGIS map or feature service (points, lines or areas), listed with the provincial layers. It is
+                    fetched, drawn, tapped, kept for use without signal and exported by the same code as the province's (LIO_LAYERS).
+   An address that carries a key or sign-in (wlSecret_) works on the device it was typed on and is never sent; Code.gs refuses one too.
+   Nothing is posted until weblayerlist has said weblayers:true (an older Code.gs files an unknown post as a plot row). */
+const WL_COL_=["#ff4081","#00e5ff","#ffea00","#b388ff","#ff9100","#76ff03","#ff8a80","#82b1ff"];
+let WL_LIST=[], _wlFetchedAt=0, _wlBusy=false, _wlMut=0, _wlAsked={}, _wlPick=null;
+let _wlOk=(function(){ try{ return STORE&&STORE.getItem("fi_wlok")==="1"; }catch(e){ return false; } })();
+/* true when an address holds something that lets its reader in: a name and password, a key or token after the ?, or a long random code
+   in its path (what stands after /rest/services/ is only the service's own name). The same function is in Code.gs — keep them alike. */
+function wlSecret_(u) {
+  u = String(u == null ? "" : u); if (/^[a-z]+:\/\/[^\/?#]*@/i.test(u)) return true;
+  const opaque = function (t) { t = t.replace(/-/g, ""); return t.length >= 20 && (t.match(/[a-z][0-9]|[0-9][a-z]/gi) || []).length >= 5; };
+  const cut = u.split("#")[0].split("?"), q = cut.slice(1).join("&");
+  if (q.split(/[&;]/).some(function (p) { const i = p.indexOf("="), k = i < 0 ? "" : p.slice(0, i), v = i < 0 ? p : p.slice(i + 1); return /token|key|sig|secret|pass|pwd|auth|cred|login|user|session|ticket|^code$|^sas$/i.test(k) || v.split(/[_.%,\/]/).some(opaque); })) return true;
+  return cut[0].replace(/^[a-z]+:\/\/[^\/]*/i, "").replace(/\/rest\/services\/.*$/i, "").split(/[\/_.;=,]/).some(opaque);
+}
+function wlClean_(s){ if(!s||typeof s!=="object"||!/^W[A-Z0-9]{4,30}$/.test(String(s.id||""))||(s.kind!=="photo"&&s.kind!=="layer")) return null;
+  const url=String(s.url||""), name=String(s.name||"").replace(/[<>\u0000-\u001f]/g," ").replace(/\s+/g," ").trim().slice(0,80); if(!name||url.length>1000||!/^https:\/\/[^\s"'<>\\]+$/i.test(url)) return null;
+  const i=(s.opts&&typeof s.opts==="object")?s.opts:{}, o={}, num=(k,a,b)=>{ if(i[k]!=null&&isFinite(+i[k])) o[k]=Math.max(a,Math.min(b,+i[k])); }, nums=(k,n)=>{ if(Array.isArray(i[k])&&i[k].length===n&&i[k].every(x=>typeof x==="number"&&isFinite(x))) o[k]=i[k].slice(); };
+  if(s.kind==="photo"){ if(i.type==="grid"||i.type==="export") o.type=i.type; if(i.kind==="image") o.kind="image"; if(i.cached) o.cached=true; num("zOff",-23,23); num("maxNative",1,23); num("res0",0.0001,200000); num("drawLayer",0,9999); nums("cover",4); nums("origin",2);
+    if(o.type==="grid"&&!(o.origin&&o.res0)) return null; }
+  else { if(i.nopage) o.nopage=true; if(i.lbl&&/^[\w.$\u00c0-\u024f]{1,128}$/.test(String(i.lbl))) o.lbl=String(i.lbl); }
+  const out={id:String(s.id), kind:s.kind, name, url, opts:o, by:String(s.by||"").slice(0,80), at:String(s.at||"")}; ["_pending","_local"].forEach(k=>{ if(s[k]) out[k]=s[k]; }); return out; }
+function wlNewId_(){ return "W"+Date.now().toString(36).toUpperCase()+Math.floor(Math.random()*46656).toString(36).toUpperCase(); }
+function wlPersist_(){ imgLsSet_("fi_weblayers",WL_LIST.slice(0,300)); }
+function wlDels_(){ const d=imgLs_("fi_weblayerdel"); return Array.isArray(d)?d:[]; }
+function wlFind_(kind,url){ const n=u=>String(u).replace(/\/+$/,"").toLowerCase(); return WL_LIST.find(x=>x.kind===kind&&n(x.url)===n(url)); }
+const wlByName_=(a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true});
+function wlWho_(s){ const w=String(s.by||"").replace(/@.*$/,""); return s._local?"Only on this device — its address holds a sign-in key":(w?"Added by "+w:"Added")+(s._pending?" — not on the Sheet yet":""); }
+/* Put the list into the photo list and the map layers. boot = the page is loading: there is no map to redraw yet. */
+function wlApply_(boot){
+  const sig=s=>s?JSON.stringify([s.url,s.type,s.kind,s.cached,s.zOff,s.maxNative,s.cover,s.origin,s.res0]):"", was=IMAGERY.find(s=>s.id===imageryId), wasSig=sig(was), wasName=was?was.name:"", off=imgLs_("fi_imgoff")||{};
+  for(let i=IMAGERY.length-1;i>=0;i--) if(IMAGERY[i].shared) IMAGERY.splice(i,1);
+  const ph=WL_LIST.filter(s=>s.kind==="photo").sort(wlByName_).map(s=>Object.assign({zOff:0,maxNative:21},s.opts,{id:s.id, name:s.name, url:s.url, credit:s.name, cors:false, shared:true, note:wlWho_(s)}, off[s.id]!==undefined?{zOff:off[s.id]}:{}));
+  const at=IMAGERY.findIndex(s=>s.id==="custom"); IMAGERY.splice(at<0?IMAGERY.length:at,0,...ph);
+  for(let i=LIO_LAYERS.length-1;i>=0;i--) if(LIO_LAYERS[i].shared) LIO_LAYERS.splice(i,1);
+  WL_LIST.filter(s=>s.kind==="layer").sort(wlByName_).forEach(s=>{ const k="u_"+s.id; let h=0; for(const c of s.id) h=(h*31+c.charCodeAt(0))>>>0; const col=WL_COL_[h%WL_COL_.length];
+    LIO_LAYERS.push(Object.assign({k, label:s.name, url:s.url, fields:"*", off:0.00002, on:false, opt:true, lazy:true, shared:s.id, nopage:!!s.opts.nopage}, s.opts.lbl?{lbl:[s.opts.lbl]}:{}));
+    LIO_STYLE[k]={color:col, weight:2, opacity:0.95, fillColor:col, fillOpacity:0.15}; if(s.opts.lbl) LIO_LBL_KEYS[k]="Names"; else delete LIO_LBL_KEYS[k]; });
+  if(boot) return;
+  const now=IMAGERY.find(s=>s.id===imageryId);
+  if(!now&&/^W/.test(imageryId)){ imageryId="esri"; imgLsSet_("fi_imagery","esri"); imgDraw_(); toast((wasName||"The photo you had chosen")+" was taken off the shared list — showing Esri",true); }
+  else if(now&&sig(now)!==wasSig) imgDraw_();
+  try{ imgRender_(); }catch(e){} try{ lioRender_(); }catch(e){} }
+function wlFetch_(force){ if(!connected||isOffline()||_wlBusy||(!force&&Date.now()-_wlFetchedAt<60000)) return; _wlBusy=true;
+  const mut=_wlMut;
+  try{ jsonp_("action=weblayerlist", r=>{ _wlBusy=false; if(mut!==_wlMut){ wlFetch_(true); return; }      /* something was added, changed or removed here meanwhile: this answer is out of date */
+    _wlFetchedAt=Date.now(); if(!r||!r.ok||r.weblayers!==true||!Array.isArray(r.items)) return;
+    if(!_wlOk){ _wlOk=true; imgLsSet_("fi_wlok","1"); }
+    const dels=wlDels_(), got=r.items.map(wlClean_).filter(x=>x&&dels.indexOf(x.id)<0), before=JSON.stringify(WL_LIST);
+    /* what is waiting to go up stays as it is here */
+    const keep=WL_LIST.filter(s=>{ if(s._local) return true; const g=got.find(x=>x.id===s.id); return !!s._pending&&!(g&&g.name===s.name&&g.url===s.url&&JSON.stringify(g.opts)===JSON.stringify(s.opts)); });
+    WL_LIST=got.filter(x=>!keep.some(k=>k.id===x.id)).concat(keep); if(JSON.stringify(WL_LIST)!==before){ wlPersist_(); wlApply_(); } wlPush_(); }, 30000); }catch(e){ _wlBusy=false; } }
+function wlPush_(){ if(!_wlOk||!connected||isOffline()) return; const pend=WL_LIST.filter(s=>s._pending&&!s._local).slice(0,50).map(s=>({id:s.id,kind:s.kind,name:s.name,url:s.url,opts:s.opts,at:s.at})), dels=wlDels_();
+  if(pend.length) sheetPost_({_action:"weblayersave", email:String(cruiserEmail||""), layers:pend}).then(j=>{ _wlMut++; const ok=(j&&Array.isArray(j.savedIds))?j.savedIds:[], no=(j&&Array.isArray(j.privateIds))?j.privateIds:[];
+    WL_LIST.forEach(s=>{ const p=pend.find(x=>x.id===s.id); if(!p) return; if(no.indexOf(s.id)>=0){ delete s._pending; s._local=true; } else if(ok.indexOf(s.id)>=0&&p.at===s.at)delete s._pending; });      /* changed again since: still waiting */
+    if(ok.length||no.length){ wlPersist_(); wlApply_(); } if(j&&j.ok===false&&j.error) toast("The Sheet did not keep the layer: "+j.error,true); }).catch(()=>{});
+  if(dels.length) sheetPost_({_action:"weblayerdel", ids:dels}).then(j=>{ _wlMut++; if(j&&j.ok) imgLsSet_("fi_weblayerdel",wlDels_().filter(x=>dels.indexOf(x)<0)); }).catch(()=>{}); }
+/* hold: more is still to be worked out before it goes up */
+function wlAdd_(o,hold){ const s=wlClean_(Object.assign({id:wlNewId_(), by:String(cruiserEmail||cruiser||""), at:new Date().toISOString()},o)); if(!s) return null;
+  if(wlSecret_(s.url)) s._local=true; else s._pending=true;
+  _wlMut++; WL_LIST.push(s); wlPersist_(); wlApply_(); if(!hold) wlSend_(); return s; }
+function wlSend_(){ if(_wlOk) wlPush_(); else wlFetch_(true); }
+function wlSharedTxt_(s){ return s._local?"Its address holds a sign-in key, so it is <b>kept on this device only</b> and is not shared with the others.":_wlOk&&!isOffline()?"It is saved for everyone: the others find it in the same list on their own device.":"It is kept on this device for now, and goes to everyone's list when the Sheet can be reached."; }
+function wlEditBtn_(id){ return `<button type="button" class="btn ghost" style="width:100%;margin-top:10px" onclick="wlEdit_('${id}')">✎ Change its name</button>`; }
+function wlEdit_(id){ const s=WL_LIST.find(x=>x.id===id); if(!s) return;
+  showInfoSheet_(s.kind==="photo"?"Aerial photo service":"Map layer",
+    `<div style="font-size:14px;color:#a9c9b0;margin-bottom:4px">Name</div><input id="wlName" type="text" maxlength="80" value="${esc(s.name)}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
+    `<div style="font-size:13px;color:#a9c9b0;line-height:1.45;margin:8px 0 12px">${esc(wlWho_(s))}.${s._local?"":" A change here is a change for everyone."}<br><span style="word-break:break-all">${esc(s.url)}</span></div>`+
+    `<button type="button" class="btn submit" style="width:100%" onclick="wlRename_('${id}')">💾 Save the name</button>`+
+    `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="wlDelete_('${id}')">🗑 Remove it${s._local?"":" for everyone"}</button>`); }
+function wlRename_(id){ const s=WL_LIST.find(x=>x.id===id), c=s&&wlClean_(Object.assign({},s,{name:($("wlName")||{}).value})); if(!s) return; if(!c){ toast("Give it a name",true); return; }
+  _wlMut++; s.name=c.name; s.at=new Date().toISOString(); if(!s._local) s._pending=true; wlPersist_(); wlApply_(); wlSend_(); closeInfoSheet_(); toast("Renamed"); }
+function wlDelete_(id){ const s=WL_LIST.find(x=>x.id===id); if(!s||!confirm("Remove “"+s.name+"”"+(s._local?" from this device?":" from everyone's list?"))) return;
+  _wlMut++; WL_LIST=WL_LIST.filter(x=>x.id!==id); if(!s._local) imgLsSet_("fi_weblayerdel",wlDels_().filter(x=>x!==id).concat(id)); wlPersist_(); wlApply_(); wlSend_(); closeInfoSheet_(); toast("Removed “"+s.name+"”"); }
+/* ---- adding a map layer ---- */
+function wlSay_(t,bad){ showInfoSheet_("Add a map layer",`<div style="font-size:14px;line-height:1.5;color:${bad?"#ffd6a0":"#e8f0e6"}">${t}</div>`); }
+async function wlAddLayer_(given){
+  const url=given||prompt("Paste the address of the map layer — the one ArcGIS Pro uses, for example:\nhttps://…/arcgis/rest/services/…/FeatureServer/0\n\n(An address ending in MapServer or FeatureServer also works.)",""); if(url===null) return;
+  const u=String(url).trim().replace(/[?#].*$/,"").replace(/\/+$/,"").replace(/\/query$/i,"");
+  if(!/^https:\/\//i.test(u)){ wlSay_("That isn't a web address starting with <b>https://</b>. Copy the layer's address from ArcGIS Pro (Properties → Source) or from the service's web page, and paste it again.",true); return; }
+  const m=u.match(/\/rest\/services\/(.+)\/(MapServer|FeatureServer)(\/\d+)?$/i);
+  if(!m){ wlSay_("This takes an ArcGIS address that ends in <b>/FeatureServer</b> or <b>/MapServer</b>, with or without a layer number after it. A photo service goes under 🛰 Aerial photo instead.",true); return; }
+  if(isOffline()){ wlSay_("This needs signal — the service is asked what it holds.",true); return; }
+  if(m[3]) return wlTakeLayer_(u);
+  let j=null, why=""; try{ j=await lioFetchJson_(u+"?f=json"); }catch(e){ why=String(e&&e.message||e); }
+  if(!j){ wlSay_(wlNoAnswer_(m[1],why),true); return; }
+  const ls=(Array.isArray(j.layers)?j.layers:[]).filter(x=>x&&isFinite(+x.id)&&!(x.subLayerIds&&x.subLayerIds.length)&&!/group|raster|annotation/i.test(x.type||""));
+  if(!ls.length){ wlSay_("That service has no points, lines or areas in it. If it is a photo, add it under 🛰 Aerial photo.",true); return; }
+  if(ls.length===1) return wlTakeLayer_(u+"/"+(+ls[0].id));
+  _wlPick=ls.map(x=>u+"/"+(+x.id));
+  showInfoSheet_("Which layer?", ls.map((x,i)=>`<button type="button" onclick="wlTakeLayer_(_wlPick[${i}])" style="display:block;width:100%;text-align:left;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:16px">${esc(x.name||("Layer "+x.id))}</button>`).join("")); }
+function wlNoAnswer_(name,why){ return `<b>${esc(String(name).split("/").pop().replace(/_/g," "))}</b> didn't answer this device${why?` (${esc(why.slice(0,100))})`:""}. Some services only open inside their own office network or with a sign-in; those can't be shown here.`; }
+async function wlTakeLayer_(u){
+  const svc=(u.match(/\/services\/(.+)\/(?:Map|Feature)Server\/\d+$/i)||["",u])[1], old=wlFind_("layer",u);
+  if(old){ wlOn_(old); wlSay_(`<b>${esc(old.name)}</b> is already in the list. It is turned on now.`); return; }
+  wlSay_("Asking the service…");
+  let j=null; try{ j=await lioFetchJson_(u+"?f=json"); }catch(e){ wlSay_(wlNoAnswer_(svc,String(e&&e.message||e)),true); return; }
+  if(/raster|group/i.test(j.type||"")||(j.capabilities!=null&&!/query/i.test(j.capabilities))){ wlSay_("That one can only be looked at as a picture; the service does not hand out its points, lines or areas.",true); return; }
+  const o={}; if(j.advancedQueryCapabilities&&j.advancedQueryCapabilities.supportsPagination===false) o.nopage=true;
+  if(j.displayField&&/polygon/i.test(j.geometryType||"")&&!/^(objectid|fid|shape.*|globalid)$/i.test(j.displayField)) o.lbl=j.displayField;
+  let c={lat:44,lng:-79.3}; try{ c=fmap.getCenter(); }catch(e){}
+  try{ await lioFetchLayer_({url:u,fields:"*",nopage:o.nopage},[c.lng-0.0005,c.lat-0.0005,c.lng+0.0005,c.lat+0.0005].map(x=>+x.toFixed(6))); }      /* the very question the map will ask, for a small box */
+  catch(e){ wlSay_(wlNoAnswer_(svc,String(e&&e.message||e)),true); return; }
+  const again=wlFind_("layer",u), s=again||wlAdd_({kind:"layer", name:j.name||svc.split("/").pop().replace(/_/g," "), url:u, opts:o}); if(!s){ wlSay_("That address could not be kept.",true); return; }
+  wlOn_(s); wlSay_(`<b>${esc(s.name)}</b> is on the map now, and is listed in ◫ Layers under “Layers added by your crew”. ${wlSharedTxt_(s)}`+wlEditBtn_(s.id)); }
+function wlOn_(s){ const k="u_"+s.id; if(!lioVis[k]) lioToggle_(k); }
+/* the added layers' own section, under the provincial ones */
+function wlLayersHtml_(row){ const ls=LIO_LAYERS.filter(L_=>L_.shared);
+  return (ls.length?`<div class="layer-hd lsec lsub" style="margin-top:14px">Layers added by your crew</div>`:"")+ls.map(row).join("")+
+    `<button type="button" data-adv="1" onclick="wlAddLayer_()">➕ Add a map layer from a web address</button>`; }
+/* a layer that is on, but not in the copy this property's layers came from: fetched once */
+function wlFill_(tract,cache){ if(isOffline()||lioViewOn||propK_(propActiveTract_())!==propK_(tract)) return;
+  LIO_LAYERS.filter(L_=>L_.shared&&lioVis[L_.k]&&!(cache.layers[L_.k]&&cache.layers[L_.k].fc)).forEach(L_=>{ const k=L_.k+"|"+propK_(tract); if(_wlAsked[k]) return; _wlAsked[k]=1; setTimeout(()=>lioFetchOne_(L_),0); }); }
+/* on loading: this device's copy of the list, and the one pasted photo service kept here before v602 (it joins the list) */
+(function(){ const l=imgLs_("fi_weblayers"); if(Array.isArray(l)) WL_LIST=l.map(wlClean_).filter(Boolean);
+  const c=imgLs_("fi_imgcustom"); if(c&&c.url){ const off=(imgLs_("fi_imgoff")||{}).custom; let host=""; try{ host=new URL(c.url.replace(/[{}]/g,"")).hostname; }catch(e){}
+    const o=Object.assign({},c,{zOff:off!==undefined?off:(c.zOff!=null?c.zOff:(c.off||0))}), s=wlFind_("photo",c.url)||wlClean_({id:wlNewId_(), kind:"photo", name:(c.name&&c.name!=="Another service")?c.name:"Photo from "+host, url:c.url, opts:o, at:new Date().toISOString()});
+    if(s){ if(WL_LIST.indexOf(s)<0){ if(wlSecret_(s.url)) s._local=true; else s._pending=true; WL_LIST.push(s); wlPersist_(); }
+      if(imageryId==="custom"){ imageryId=s.id; imgLsSet_("fi_imagery",s.id); } }
+    try{ STORE&&STORE.removeItem("fi_imgcustom"); }catch(e){} }
+  wlApply_(true); })();
+try{ window.addEventListener("online",()=>setTimeout(()=>wlFetch_(true),4500)); setTimeout(()=>{ try{ wlFetch_(true); }catch(e){} },9000); }catch(e){}
 function imgSource_(){ const s=IMAGERY.find(x=>x.id===imageryId); return (s && s.url) ? s : IMAGERY[0]; }
 const MERC_HALF_=20037508.342789244;
 function imgBBox3857_(x,y,z){ const span=(MERC_HALF_*2)/Math.pow(2,z), xmin=-MERC_HALF_+x*span, ymax=MERC_HALF_-y*span; return [xmin,ymax-span,xmin+span,ymax].join(","); }
@@ -16219,7 +16353,7 @@ function imgGridClass_(){ if(!ImgGridLayer_) ImgGridLayer_=L.GridLayer.extend({
   createTile:function(c,done){ const t=document.createElement("canvas"); t.width=t.height=256;
     imgGridTile_(this._src,c.x,c.y,c.z).then(cv=>{ if(cv){ t.getContext("2d").drawImage(cv,0,0); t._friPart=cv._friPart; } else t._friMiss=true; done(null,t); }); return t; } }); return ImgGridLayer_; }
 function setImagery_(id, first){
-  if(id==="custom" && !(IMAGERY.find(s=>s.id==="custom")||{}).url){ imgCustom_(); return; }
+  if(id==="custom"){ imgCustom_(); return; }
   imageryId=IMAGERY.some(s=>s.id===id)?id:"esri"; if(!first) imgLsSet_("fi_imagery",imageryId);
   const src=imgSource_();
   if(src.type==="export" && src.drawLayer==null && !src.cached && src.kind!=="image"){ imgResolveExport_(src).then(()=>{ if(imageryId===src.id) imgDraw_(); }); }
@@ -16336,10 +16470,11 @@ function imgRender_(){
   try{ ["photo","fill"].forEach(k=>{ const el=$("alpha_"+k), lab=$("alpha_"+k+"_v"); if(el) el.value=MAP_ALPHA[k]; if(lab) lab.textContent=MAP_ALPHA[k]+"%"; }); }catch(e){}
   const nm=$("imgName"); if(nm) nm.textContent=imgSource_().name;
   const box=$("imgList"); if(!box) return;
-  const ORD=["esri","york2026","york2025","york2022","durham","simcoe2026","simcoe2022","simcoe2018","custom"], ord=s=>{ const i=ORD.indexOf(s.id); return i<0?50:i; };      /* v566: newest first within each region */
-  box.innerHTML=IMAGERY.slice().sort((a,b)=>ord(a)-ord(b)).map(s=>`<button type="button"${s.id==="custom"?' data-adv="1"':""} onclick="${s.id==="custom"&&!s.url?"imgCustom_()":`setImagery_('${s.id}')`}">${s.id===imageryId?"✓ ":""}${esc(s.name)}`+
-      `<div style="color:#8fae95;font-size:11px;margin-top:2px">${esc(s.note)}</div></button>`).join("")+
-    `<button type="button" data-adv="1" onclick="imgCustom_()">✎ Set up another service</button>`+
+  const ORD=["esri","york2026","york2025","york2022","durham","simcoe2026","simcoe2022","simcoe2018"], ord=s=>{ const i=ORD.indexOf(s.id); return s.id==="custom"?99:i<0?50:i; };      /* v566: newest first within each region */
+  let hd=false;      /* v602: the ones people added, under their own heading, each with ⋯ to rename or remove it */
+  box.innerHTML=IMAGERY.slice().sort((a,b)=>ord(a)-ord(b)).map(s=>{ const h=s.shared&&!hd?`<div class="layer-hd lsec lsub" style="margin-top:12px">Photos added by your crew</div>`:""; if(s.shared) hd=true;
+    const b=`<button type="button"${s.id==="custom"?' data-adv="1"':""} onclick="setImagery_('${s.id}')">${s.id===imageryId?"✓ ":""}${esc(s.name)}<div style="color:#8fae95;font-size:11px;margin-top:2px">${esc(s.note)}</div></button>`;
+    return h+(s.shared?`<div class="wlRow">${b}<button type="button" class="wlMore" title="Rename or remove" aria-label="Rename or remove ${esc(s.name)}" onclick="wlEdit_('${s.id}')">⋯</button></div>`:b); }).join("")+
     `<button type="button" id="imgTestBtn" onclick="imgTest_()">🔎 Test these over this view</button>`+
     `<div id="imgTestLine" class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px">Pan to the property first, then test — it asks each service for one real tile there and keeps the setting that works. Outside York Region, Durham Region or Simcoe County their photos are blank, and the map shows Esri.</div>`;
 }
@@ -16350,17 +16485,19 @@ function imgRender_(){
    Every outcome is said on the screen, not in a passing toast. */
 function imgCustomSay_(t,bad){ showInfoSheet_("Another aerial photo service",`<div style="font-size:14px;line-height:1.5;color:${bad?"#ffd6a0":"#e8f0e6"}">${t}</div>`); }
 async function imgCustom_(){
-  const src=IMAGERY.find(s=>s.id==="custom"), saved=imgLs_("fi_imgcustom")||{};
-  const url=prompt("Paste the address of the aerial photo service — the one ArcGIS Pro uses, for example:\nhttps://…/arcgis/rest/services/…/MapServer\n\n(A tile address with {z}, {y} and {x} also works.)", saved.src||saved.url||"");
+  const url=prompt("Paste the address of the aerial photo service — the one ArcGIS Pro uses, for example:\nhttps://…/arcgis/rest/services/…/MapServer\n\n(A tile address with {z}, {y} and {x} also works.)", "");
   if(url===null) return;
-  let u=String(url).trim().replace(/[?#].*$/,"").replace(/\/+$/,"");
+  const typed=String(url).trim().replace(/#.*$/,""); let u=typed.replace(/\?.*$/,"").replace(/\/+$/,"");
   if(!/^https:\/\//i.test(u)){ imgCustomSay_("That isn't a web address starting with <b>https://</b>. Copy the service address from ArcGIS Pro (Properties → Source) or from the service's web page, and paste it again.",true); return; }
-  const setUse=(o)=>{ o.cors=false; Object.keys(o).forEach(k=>{ src[k]=o[k]; }); src.credit="Custom source"; src.drawLayer=null;
-    imgLsSet_("fi_imgcustom",Object.assign({src:u},o)); setImagery_("custom"); };
-  if(u.indexOf("{z}")>=0 && u.indexOf("{x}")>=0 && u.indexOf("{y}")>=0){
-    const o={url:u, zOff:0, type:undefined, cached:undefined, kind:undefined, cover:undefined, maxNative:21, name:"Another service"};
-    setUse(o); try{ const off=await imgProbe_(src); if(off!==null && off!==src.zOff){ src.zOff=off; imgLsSet_("fi_imgcustom",Object.assign({src:u},o,{zOff:off,off})); imgDraw_(); } }catch(e){}
-    imgCustomSay_(`Using <b>${esc(u)}</b>. If the map stays empty, pan to where the service has photos.`); return; }
+  /* v602: each one added is an entry of its own, saved for everyone (wlAdd_). Pasted again: the one already there is chosen. */
+  const setUse=(name,o,hold)=>{ const url=o.url, old=wlFind_("photo",url); const s=old||wlAdd_({kind:"photo", name, url, opts:o},hold); if(!s){ imgCustomSay_("That address could not be kept — check it for spaces or quotation marks.",true); return null; }
+    setImagery_(s.id); return s; };
+  if(["{z}","{x}","{y}"].every(k=>typed.indexOf(k)>=0)){
+    let host=""; try{ host=new URL(typed.replace(/[{}]/g,"")).hostname; }catch(e){}      /* v602: what follows a ? is part of a tile address, so it is kept */
+    const s=setUse("Photo from "+host,{url:typed, zOff:0, maxNative:21},true); if(!s) return;
+    if(s._pending||s._local){ try{ const src=IMAGERY.find(x=>x.id===s.id), off=await imgProbe_(src), cur=WL_LIST.find(x=>x.id===s.id); if(cur&&off!==null&&off!==src.zOff){ cur.opts.zOff=off; cur.at=new Date().toISOString(); wlPersist_(); wlApply_(); } }catch(e){} wlSend_(); }
+    imgCustomSay_(`Using <b>${esc(s.name)}</b>. If the map stays empty, pan to where the service has photos. ${wlSharedTxt_(s)}`+wlEditBtn_(s.id)); return; }
+  if(/\/(FeatureServer(\/\d+)?|MapServer\/\d+)$/i.test(u)) return wlAddLayer_(u);      /* v602: points, lines or areas, not a photo */
   u=u.replace(/\/(tile|export|exportImage)(\/.*)?$/i,"");
   const m=u.match(/\/rest\/services\/(.+)\/(MapServer|ImageServer)$/i);
   if(!m){ imgCustomSay_("That address doesn't end in <b>/MapServer</b> or <b>/ImageServer</b>. In ArcGIS Pro it is under the layer's Properties → Source; it looks like<br><span style=\"word-break:break-all\">https://…/arcgis/rest/services/…/MapServer</span>",true); return; }
@@ -16371,14 +16508,16 @@ async function imgCustom_(){
   const merc=sr=>sr&&[3857,102100,102113,900913].indexOf(+(sr.latestWkid||sr.wkid))>=0;
   let cover; try{ const e=j.fullExtent||j.extent; if(e&&merc(e.spatialReference)){ const ll=(x,y)=>[Math.atan(Math.sinh(y/6378137))*180/Math.PI, x/6378137*180/Math.PI]; const a=ll(e.xmin,e.ymin), b=ll(e.xmax,e.ymax); if(isFinite(a[0])&&isFinite(b[0])) cover=[a[0],a[1],b[0],b[1]]; } }catch(e){}
   const ti=j.tileInfo, std=ti && merc(ti.spatialReference) && ti.origin && Math.abs(ti.origin.x+20037508.3428)<1 && Math.abs(ti.origin.y-20037508.3428)<1 && ti.rows===256 && ti.lods && ti.lods.length && /MapServer$/i.test(u);
+  let S_=null;
   if(std){ const off=-Math.round(Math.log2(156543.03392804097/ti.lods[0].resolution))+0, last=ti.lods[ti.lods.length-1].level;
-    setUse({url:u+"/tile/{z}/{y}/{x}", zOff:-off===0?0:off, type:undefined, cached:undefined, kind:undefined, cover, maxNative:Math.min(22,last-off), name}); }
+    S_=setUse(name,{url:u+"/tile/{z}/{y}/{x}", zOff:-off===0?0:off, cover, maxNative:Math.min(22,last-off)}); }
   else if(ti && merc(ti.spatialReference) && ti.origin && ti.rows===256 && ti.cols===256 && ti.lods && ti.lods.length && /MapServer$/i.test(u) && Math.abs(Math.log2(156543.03392804097/ti.lods[0].resolution)%1)<1e-6){
     /* v568: a cache on its own grid (as York's): read its tiles and piece them together — export can't be trusted there */
     const off=Math.round(Math.log2(156543.03392804097/ti.lods[0].resolution)), last=ti.lods[ti.lods.length-1].level;
-    setUse({url:u, zOff:0, type:"grid", origin:[ti.origin.x,ti.origin.y], res0:ti.lods[0].resolution, cached:undefined, kind:undefined, cover, maxNative:Math.min(22,last+off), name}); }
-  else setUse({url:u, zOff:0, type:"export", cached:!(j.singleFusedMapCache===false), drawLayer:undefined, kind:/ImageServer$/i.test(u)?"image":undefined, cover, maxNative:22, name});
-  imgCustomSay_(`Now showing <b>${esc(name)}</b>${cover?" — pan to where it has photos (outside its area the map shows Esri)":""}. It is kept on this device as “${esc(name)}” in ◫ Layers → 🛰 Aerial photo.`);
+    S_=setUse(name,{url:u, zOff:0, type:"grid", origin:[ti.origin.x,ti.origin.y], res0:ti.lods[0].resolution, cover, maxNative:Math.min(22,last+off)}); }
+  else S_=setUse(name,{url:u, zOff:0, type:"export", cached:!(j.singleFusedMapCache===false), kind:/ImageServer$/i.test(u)?"image":undefined, cover, maxNative:22});
+  if(!S_) return;
+  imgCustomSay_(`Now showing <b>${esc(S_.name)}</b>${cover?" — pan to where it has photos (outside its area the map shows Esri)":""}. It is in ◫ Layers → 🛰 Aerial photo. ${wlSharedTxt_(S_)}`+wlEditBtn_(S_.id));
 }
 function imgTryTile_(url){ return new Promise(res=>{ const im=new Image(); let done=false; const end=ok=>{ if(!done){ done=true; res(ok); } };
   im.onload=()=>end(im.width>4); im.onerror=()=>end(false); setTimeout(()=>end(false),6000); im.src=url; }); }
@@ -18205,7 +18344,7 @@ function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{
       if(!G) return; if(!gt) gt=G.t; if(G.t!==gt) return;
       const v=gxScalar_(f.properties||{}); if(k==="roads"&&v.STREET_NAME===undefined) v.STREET_NAME="";      /* v545: always there, for the label */
       Object.keys(v).forEach(c=>{ if(cols.indexOf(c)<0) cols.push(c); }); rows.push({g:G, v}); });
-    if(rows.length) L.push({name:"prov_"+k, title:def.label, gtype:gt, cols, rows, desc:def.label+" — "+(def.src==="pc"?"Statistics Canada":"Ontario GeoHub (LIO)")}); });
+    if(rows.length) L.push({name:"prov_"+k, title:def.label, gtype:gt, cols, rows, desc:def.label+" — "+(def.shared?"map layer added in the app":def.src==="pc"?"Statistics Canada":"Ontario GeoHub (LIO)")}); });
   return L; }
 /* v510 — what ArcGIS Pro needs to draw the map (fri_map.json, read by FRI_to_Geodatabase.pyt).
    v511 — it is the property's MFTIP Map 6 as the app prints it (Chris, 2026-11-26: asked which differences to close — dashes and
