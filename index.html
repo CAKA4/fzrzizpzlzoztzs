@@ -1299,7 +1299,7 @@ try{ (function(){
         <div class="ls-muted mnote">The analysed results, as files to print or send to the client. Each one can be downloaded or emailed to you. <b>Not sure which? Send the 📦 Client package.</b></div>
         <button type="button" onclick="closeMore();cpOpen_()">📦 Client package — maps, tables, photos in one PDF<span class="msub">One PDF with any of: maps (or MFTIP Maps 4, 6 and 7), a compartment table, a plot table and a book of the plot photos. Or the maps as JPEG pictures, alone or with the PDF.</span><span class="muse">For: the landowner or client. The one to send — anyone can open a PDF.</span></button>
         <button type="button" onclick="closeMore();openCompRpt()">📄 Compartment reports — one page per stand<span class="msub">A PDF page for each compartment, with its map and a photo — one compartment, a property, or all</span><span class="muse">For: walking a stand with the owner, or the forester's file — one printed page per stand.</span></button>
-        <button type="button" onclick="closeMore();openReportModal()">📊 Inventory report — tables, Excel or PDF<span class="msub">Compartment and plot summaries, species, regeneration and more, for one property or all. You choose the worksheets.</span><span class="muse">For: a client who wants the numbers, and your own analysis. Opens in Excel.</span></button>
+        <button type="button" onclick="closeMore();openReportModal()">📊 Download Excel workbook and photos<span class="msub">Compartment and plot summaries, species, regeneration and more, for one property or all. You choose the worksheets, with or without the photos. It can be made as a PDF too.</span><span class="muse">For: a client who wants the numbers, and your own analysis. Opens in Excel.</span></button>
         <button type="button" data-adv="1" onclick="closeMore();csetOpen_()">💼 Saved client setups — make an export again<span class="msub">A client project's properties and its exports kept under a name — one tap to make them again</span><span class="muse">For: repeat clients — the same set of files again.</span></button>
       </details>
 
@@ -1451,8 +1451,8 @@ try{ (function(){
 
 <div class="modal" id="reportModal" style="display:none">
   <div class="modal-card">
-    <div class="modal-title">📊 Inventory report — tables, Excel or PDF</div>
-    <div class="hint" style="margin-bottom:8px">The analysed results for a property: compartment and plot summaries, species, regeneration and the rest — the report for the client. Built fresh from the plots in the Sheet. Choose the worksheets below.</div>
+    <div class="modal-title">📊 Download Excel workbook and photos</div>
+    <div class="hint" style="margin-bottom:8px">The analysed results for a property: compartment and plot summaries, species, regeneration and the rest — for the client. Built fresh from the plots in the Sheet. Choose the worksheets below, and tick <b>Include the photos</b> if you want them. <b>📄 Make PDF</b> gives the same tables as a PDF, without the photos.</div>
     <div><label class="n">Property / tract</label><select id="reportTractSel" onchange="repOptsLoad_();var d=document.getElementById('repMore'); if(d) d.open=false;"></select>
       <details id="repMore" ontoggle="repMoreToggle_(this)" style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">＋ More properties in the same report <span style="color:#8fae95;font-size:12px">(with All properties above: only the ticked ones)</span></summary><div id="repMoreList" style="max-height:180px;overflow:auto;padding:4px 2px"></div><div style="font-size:11px;color:#8fae95">Ticked properties are summarised together with the one chosen above (a survival report needs one property).</div></details></div>
     <div id="reportOpts" style="max-height:46vh;overflow:auto;margin-top:6px"></div>
@@ -1587,7 +1587,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-24 · v600";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-24 · v601";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -1949,8 +1949,18 @@ function baseH_(s){ let h=0x811c9dc5; for(let i=0;i<s.length;i++){ h^=s.charCode
 const BASE_SIG_=baseH_(HEADER.join(","));
 function baseOf_(p){ return BASE_SIG_+HEADER.map(f=>BASE_SKIP_[f]?"----":baseH_(baseCanon_(f,p[f]))).join(""); }
 function baseOk_(p){ return !!p && typeof p._base==="string" && p._base.length===HEADER.length*4+4 && p._base.slice(0,4)===BASE_SIG_; }
-function editedOf_(p){ if(!baseOk_(p)) return null; const b=p._base;
-  return HEADER.filter((f,i)=>!BASE_SKIP_[f] && b.substr(4+i*4,4)!==baseH_(baseCanon_(f,p[f]))); }
+/* v601 (Chris, 2026-12-24: "i clicked on a few plots … now they show that i edited them … keep them as David Puttock"):
+   the collector belongs to the plot, not to whoever holds the device. Updating a plot keeps the name and email it had;
+   the person here is only filled in where there was none. PERSON_ never counts as a change to a plot that has a
+   collector on the Sheet, so a copy stamped by an older build does not overwrite the Sheet's name either. */
+const PERSON_={CRUISER:1,CRUISER_EMAIL:1};
+const hasPerson_=p=>!!p && (baseNorm_(p.CRUISER)!=="" || baseNorm_(p.CRUISER_EMAIL)!=="");
+function keepPerson_(was,d){ if(!hasPerson_(was)) return; d.CRUISER=was.CRUISER||""; d.CRUISER_EMAIL=was.CRUISER_EMAIL||""; }
+function basePerson_(p){ return baseOk_(p) && Object.keys(PERSON_).some(f=>p._base.substr(4+HEADER.indexOf(f)*4,4)!==baseH_("")); }
+/* the Sheet's collector, taken by a device copy that another name was stamped on */
+function adoptPerson_(p,row){ if(basePerson_(p) && hasPerson_(row)) keepPerson_(row,p); }
+function editedOf_(p){ if(!baseOk_(p)) return null; const b=p._base, who=basePerson_(p);
+  return HEADER.filter((f,i)=>!BASE_SKIP_[f] && !(who && PERSON_[f]) && b.substr(4+i*4,4)!==baseH_(baseCanon_(f,p[f]))); }
 function baseSet_(p,f,v){ if(!baseOk_(p)) return; const i=HEADER.indexOf(f); if(i<0||BASE_SKIP_[f]) return; p._base=p._base.slice(0,4+i*4)+baseH_(baseCanon_(f,v))+p._base.slice(4+i*4+4); }
 /* What goes over the wire: `_edited` instead of the base itself. */
 function outPlot_(p){ if(!p || typeof p!=="object" || !("_base" in p)) return p; const q=Object.assign({},p); const ed=editedOf_(p); delete q._base; if(ed) q._edited=ed; return q; }
@@ -3283,6 +3293,7 @@ function plotArchived_(p, r){ if(!(r && r.ok && r.archived)) return false; p._se
 function plotJudge_(p, r){
   if(plotArchived_(p, r)) return true;
   if(!(r && r.ok && r.plot)) return false;
+  adoptPerson_(p, r.plot);
   const mm=plotMismatch_(p, r.plot, r.hasDateText ? String(r.dateText||"") : undefined);
   if(!mm.length){ p._sent=true; p._base=baseOf_(p); delete p._mismatch; delete p._mmN; delete p._mmSig; delete p._batchRetry; return true; }
   const sig=plotSig_(p);
@@ -3320,6 +3331,7 @@ function plotConfirm1_(list, then){
     const judge=r=>{
       if(plotArchived_(p, r)){ okN++; return; }
       if(!(r && r.ok && r.plot)) return;
+      adoptPerson_(p, r.plot);
       const mm=plotMismatch_(p, r.plot, r.hasDateText ? String(r.dateText||"") : undefined);
       if(!mm.length){ p._sent=true; p._base=baseOf_(p); delete p._mismatch; delete p._mmN; delete p._mmSig; delete p._batchRetry; okN++; }
       else {
@@ -3435,11 +3447,13 @@ function tsReset_(){ if(!TS_ON) return; _ts=tsNew_(); tsSave_(); }
 /* ===== end TIME STUDY ===== */
 function finalizeSubmit(d){
   d._sent=false; d._ts=nowStr();
+  const me_=d.CRUISER||"";
   // Editing an imported audit plot: keep it in the audit set (push to Sheet later, deliberately).
   if(editingAudit!=null){
     d._audit=true; d._id=(auditPlots[editingAudit]&&auditPlots[editingAudit]._id)||genId();
     d._src=(auditPlots[editingAudit]||{})._src; d._dup=(auditPlots[editingAudit]||{})._dup||false; d._trees=treeCount();
-    d._done=true; d._doneAt=nowStr(); d._doneBy=(cruiser&&cruiser.name)||d.CRUISER||"";   // edited = field-checked/completed
+    keepPerson_(auditPlots[editingAudit], d);      // v601
+    d._done=true; d._doneAt=nowStr(); d._doneBy=(cruiser&&cruiser.name)||me_;   // edited = field-checked/completed
     auditPlots[editingAudit]=d; persistAudit(); editingAudit=null; setEditMode(false);
     clearDraft(); nextPlot(); renderSaved();
     window.scrollTo({top:0,behavior:"smooth"}); toast("Imported plot marked complete ✓");
@@ -3449,7 +3463,7 @@ function finalizeSubmit(d){
   const isUpdate = editingIndex!=null;
   if(editingIndex!=null && saved[editingIndex] && String(saved[editingIndex].PLOTSRC||"").trim()) d.PLOTSRC=saved[editingIndex].PLOTSRC;   // v377: editing never changes where a plot came from
   if(!String(d.PLOTSRC||"").trim()) d.PLOTSRC="FIELD";   // note the source of a field-collected plot (imported plots use "IMPORTED")
-  if(isUpdate){ const was_=saved[editingIndex]; d._id = was_._id || genId(); clearedNote_(was_, d);
+  if(isUpdate){ const was_=saved[editingIndex]; d._id = was_._id || genId(); clearedNote_(was_, d); keepPerson_(was_, d);
     if(baseOk_(was_)) d._base=was_._base;   // v377: the edit is measured against the plot as last confirmed in step with the Sheet
     if(was_._tstudy && !d._tstudy) d._tstudy=was_._tstudy;      /* v476: an edit keeps the plot's timings (sent again unchanged) */
     saved[editingIndex]=d; }
@@ -3952,32 +3966,47 @@ function openAnalysisPage(){
   window.open(url,"_blank");
 }
 // Build a landscape, fit-to-width PDF of the summary tabs on the server and email it (printable / shareable).
-function emailSummaryPdf(tract, extra){ if(_analysisSet==="audit" && limitedNo_()) return;
+let _xpNext=null;      /* v601: a PDF asked for while the workbook is being made (a client setup with both) waits for it — one panel, one job at a time */
+function emailSummaryPdf(tract, extra, fromSet){ if(_analysisSet==="audit" && limitedNo_()) return;
   if(!connected){ toast("Connect to a Sheet first",true); return; }
   if(isOffline()){ toast("Need internet to build the PDF",true); return; }
   const t=String(tract||"").trim();
   const to=String(cruiserEmail||"").trim();
-  const dl=/&dl=1/.test(extra||"");      /* v547 */
-  toast(dl?`Building ${t?`“${t}” `:""}PDF… it downloads when ready (may take a minute)`:`Building ${t?`“${t}” `:""}PDF and emailing… (may take a minute)`);
-  fetchJson_("summarypdf&set="+encodeURIComponent(_analysisSet||"main")+(t?"&tract="+encodeURIComponent(t):"")+(to?"&to="+encodeURIComponent(to):"")+(extra||""), (r,err)=>{
-    if(r&&r.ok&&r.dl&&r.data){ try{ dl_(b64Blob_(r.data,r.mime||"application/pdf"),r.name||"FRI Summary.pdf"); toast(`✓ Summary PDF downloaded${r.tract?` — ${r.tract}`:""}`); }catch(e){ toast("The PDF came back but couldn't be saved",true); } return; }
-    if(r&&r.ok){ toast(`✓ Summary PDF emailed to ${r.to}${r.tract?` — ${r.tract}`:""} · ${r.count} table${r.count>1?"s":""}`); }
-    else if((""+err).indexOf("timeout")>=0){ toast("Still building — the PDF email should arrive shortly"); }
-    else { toast("PDF failed: "+((r&&r.error)||err||"unknown"),true); }
-  });
+  const dl=/&dl=1/.test(extra||""), tShow=t.replace(/\n/g,", ");      /* v547 */
+  if(!dl && mailNeedsEmail_()){ toast("Add your email in “Entered by” first — that's where the PDF goes",true); openCruiser(); return; }
+  if(_xp&&!_xp.finished){ _xpNext=()=>emailSummaryPdf(tract, extra, fromSet); toast("The PDF starts when the report before it is finished"); return; }
+  toast(dl?`Building ${t?`“${tShow}” `:""}PDF… it downloads when ready (may take a minute)`:`Building ${t?`“${tShow}” `:""}PDF and emailing… (may take a minute)`);
+  /* v601: the PDF is followed in the same panel as the workbook, with ✕ Cancel. It was given up on after 20 s, with a message about an
+     email, and a PDF to download that took longer never arrived. */
+  const job=xpJob_(); xpOpen_(job, t, {dl, pdf:true}); _xp.stage="Building the PDF"; xpRender_();
+  let over=false;
+  const finish=r=>{ if(over) return; over=true;
+    if(r&&r.ok&&r.dl) xpDrop_(job);
+    if(r&&r.ok&&r.dl&&r.data){ try{ dl_(b64Blob_(r.data,r.mime||"application/pdf"),r.name||"FRI Summary.pdf"); toast(`✓ Summary PDF downloaded${r.tract?` — ${String(r.tract).replace(/\n/g,", ")}`:""}`); }catch(e){ r={ok:false,error:"The PDF came back but couldn't be saved"}; toast(r.error,true); } }
+    else if(r&&r.ok) toast(`✓ Summary PDF emailed to ${r.to}${r.tract?` — ${String(r.tract).replace(/\n/g,", ")}`:""} · ${r.count} table${r.count>1?"s":""}`);
+    else toast("PDF failed: "+((r&&r.error)||"unknown"),true);
+    xpDone_(job, r||{ok:false,error:"The PDF could not be made"}); };
+  _xp.deliver=finish; _xp.again=!fromSet&&tract!==undefined; _xp.drop=()=>{ over=true; };
+  const t0=Date.now();
+  fetchJson_("summarypdf&set="+encodeURIComponent(_analysisSet||"main")+(t?"&tract="+encodeURIComponent(t):"")+(to?"&to="+encodeURIComponent(to):"")+(extra||"")+"&job="+job, (r,err)=>{
+    if(over){ if(r&&r.ok&&r.dl) xpDrop_(job); return; }
+    if(r){ finish(r); return; }
+    if(Date.now()-t0>15000&&_xp&&_xp.job===job){ xpLost_(job); return; }      /* the phone slept: the panel collects it from the Sheet */
+    finish({ok:false,error:"Couldn't reach the Sheet — check your connection"});
+  }, 400000);
 }
 function refreshAuditState_(){ if(!connected) return; if(isLimited_()) return; jsonpAction_("auditstate", r=>{ if(r&&r.ok){ _auditIncluded=!!r.included; const b=$("includeAuditBtn"); if(b) b.textContent=_auditIncluded?"🔀 Imported in main: ON (tap for separate)":"🔀 Imported in main: OFF (tap to include)"; } }); }
 // Small JSONP helper for GET actions that return a result.
 // For LARGE data endpoints (full analysis), fetch the JSON directly instead of JSONP <script> injection —
 // script injection breaks if any Sheet cell contains a character that isn't valid mid-script. A normal
 // fetch()+JSON.parse is robust. Apps Script /exec allows cross-origin GET reads.
-function fetchJson_(action, cb){
+function fetchJson_(action, cb, ms){
   const amp=action.indexOf("&");
   const name=amp>=0?action.slice(0,amp):action;         // the action itself
   const rest=amp>=0?action.slice(amp):"";               // any "&set=…" params, kept intact
   const sep=SCRIPT_URL.includes("?")?"&":"?";
   const url=SCRIPT_URL+sep+tokQ_()+"action="+encodeURIComponent(name)+rest;
-  let done=false; const to=setTimeout(()=>{ if(done)return; done=true; cb(null,"timeout"); }, 20000);
+  let done=false; const to=setTimeout(()=>{ if(done)return; done=true; cb(null,"timeout"); }, ms||20000);
   fetch(url,{method:"GET"}).then(r=>r.text()).then(t=>{ if(done)return; done=true; clearTimeout(to);
     let j; try{ j=JSON.parse(t); }catch(err){ cb(null, "parse: "+(t||"").slice(0,80)); return; } try{ netOk_(); }catch(e){} cb(j, null); })
     .catch(err=>{ if(done)return; done=true; clearTimeout(to); cb(null, String(err)); });
@@ -4953,6 +4982,7 @@ function openMore(){ const mm=$("moreMenu");
   try{ const pbm=$("pushAuditBtnMore"); if(pbm) pbm.style.display=auditPlots.length?"block":"none"; }catch(e){}
   try{ const ag=$("auditGroup"); if(ag) ag.style.display=(auditPlots&&auditPlots.length)?"":"none"; }catch(e){}      /* v489: only when there are imported plots */
   try{ const sb=$("signInBtn"); if(sb) sb.style.display=(authNeeded||authToken)?"":"none"; }catch(e){}      /* v565: only when sign-in is on, or this device is signed in */
+  try{ csetMenu_(); }catch(e){}
   try{ menuFullApply_(); }catch(e){}      /* v560: the simple menu unless "Show all tools" was chosen on this device */
   try{ const groups=mm.querySelectorAll("details.mgroup");
     groups.forEach(d=>{ d.open=false;
@@ -7079,7 +7109,7 @@ function archRender_(){
       `<button type="button" class="btn ghost" style="width:100%;padding:8px" onclick="archBack_(${gi},null)">↩ Bring back all ${g.n} as current plots</button>`+
       (ss.length>1?`<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12.5px;color:#a9c9b0">Bring back one compartment only</summary>`+ss.map((s,si)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(s)} <small>(${g.stands[s]})</small></span><button type="button" class="btn ghost" style="flex:none;padding:5px 10px" onclick="archBack_(${gi},${si})">↩ Bring back</button></div>`).join("")+`</details>`:"")+
     `</div>`; }).join("");
-  h+=`<div class="hint" style="margin-top:10px;line-height:1.5">To <b>compare</b>: 📗 Reports → 📊 Inventory report → Worksheets → tick <b>Past inventory comparison</b>. To <b>see them on the map</b>: ◫ Layers → <b>🗄 Past inventory plots</b>.</div>`;
+  h+=`<div class="hint" style="margin-top:10px;line-height:1.5">To <b>compare</b>: 📗 Reports → 📊 Download Excel workbook and photos → Worksheets → tick <b>Past inventory comparison</b>. To <b>see them on the map</b>: ◫ Layers → <b>🗄 Past inventory plots</b>.</div>`;
   box.innerHTML=h; sheetGoPin_(); archYearsRender_();
 }
 function archAllTick_(on){ document.querySelectorAll("#archStands .archS").forEach(x=>{ x.checked=on; }); archYearsRender_(); }
@@ -7199,11 +7229,12 @@ function archMapDraw_(list){
       .bindPopup(`<b>Past inventory ${esc(p.year)}</b><br>${esc(p.stand)} · plot ${esc(p.plot||"—")}<br><small>Archived — not in the current results</small>`).addTo(archLayer); });
 }
 function archMapCount_(){ return propK_(_archMap.t)===propK_(propActiveTract_()||"")?(_archMap.plots||[]).length:0; }
-function openReportModal(){
+let _repAgain=null;      /* v601: properties to tick again after ✕ Cancel */
+function openReportModal(again){ _repAgain=(Array.isArray(again)&&again.length)?again.slice():null;
   if(!connected){ toast("Connect to a Sheet first",true); return; }
   if(isOffline()){ toast("Need internet to build the report",true); return; }
-  try{ const dv=$("reportDlv"); if(dv) dv.innerHTML=deliverPick_("","mail"); }catch(e){}      /* v547: download or email, asked here */
-  const sel=$("reportTractSel"), cur=$("TRACT").value, curT=(cur&&cur!==ADD_TRACT)?cur:"";
+  try{ const dv=$("reportDlv"); if(dv) dv.innerHTML=deliverPick_(); }catch(e){}      /* v547: download or email, asked here. v601: download unless email was chosen before */
+  const sel=$("reportTractSel"), cur=$("TRACT").value, curT=_repAgain?_repAgain[0]:Array.isArray(again)?"":(cur&&cur!==ADD_TRACT)?cur:"";
   // Only list tracts that still have plots in the Sheet — filled by fetchTractList_ below. (A tract whose
   // plots were all deleted drops off the list until plots exist for it again.)
   sel.innerHTML=`<option value="">All properties</option>`;
@@ -7436,20 +7467,21 @@ function fetchTractList_(preselect){
       /* v523: a property with plots after all is listed as such, not as "compartment areas only" */
       try{ const has=new Set(((resp&&resp.tracts)||[]).map(t=>propK_(t))); [...sel.options].forEach(o=>{ if(String(o.value).indexOf(AREA_ONLY_)===0&&has.has(propK_(o.value.slice(AREA_ONLY_.length)))) o.remove(); }); }catch(e){}
       try{ repSelGroup_(); }catch(e){}      /* v590: by place, A–Z within each place */
-      if(keep && [...sel.options].some(o=>o.value.toLowerCase()===String(keep).toLowerCase())){ setSel(sel,keep); repOptsLoad_(); } }catch(e){} cleanup(); };
+      if(keep && [...sel.options].some(o=>o.value.toLowerCase()===String(keep).toLowerCase())){ setSel(sel,keep); repOptsLoad_(); }
+      if(_repAgain&&_repAgain.length>1){ const want=new Set(_repAgain.map(propK_)), d=$("repMore"), b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); document.querySelectorAll(".repMt").forEach(i=>{ i.checked=want.has(propK_(i.value)); }); if(d){ d._keep=true; d.open=true; } } _repAgain=null; }catch(e){} cleanup(); };
   sc.onerror=cleanup; sc.src=SCRIPT_URL+sep+tokQ_()+"action=tractlist&callback="+cb; document.body.appendChild(sc);
 }
 /* v551 — the report for several properties: the chosen one plus those ticked under "＋ More properties", one per line */
 function repMoreHtml_(){ const sel=$("reportTractSel"); if(!sel) return ""; const cur=sel.value; const ts=[...sel.options].map(o=>o.value).filter(v=>v&&String(v).indexOf(AREA_ONLY_)!==0&&v!==cur);
   return ts.length?propChecksHtml_(ts, t=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" class="repMt" value="${esc(t)}"><span>${esc(t)}</span></label>`):`<div style="font-size:12px;color:#8fae95">No other properties with plots.</div>`; }
-function repMoreToggle_(d){ if(d&&d.open){ const b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); } }
+function repMoreToggle_(d){ if(d&&d.open&&d._keep){ d._keep=false; return; } if(d&&d.open){ const b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); } }
 /* v591 (Chris, 2026-12-17: "The box at the top said all properties, and I selected the Mississauga properties with the checkbox, I thought that
    they would be the only ones selected"): with All properties at the top, the ticked ones ARE the report; nothing ticked = every property. */
 function repTracts_(){ const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0) return t; const more=[...document.querySelectorAll(".repMt")].filter(i=>i.checked).map(i=>i.value).filter(v=>v&&v!==t);
   if(!t) return more.join("\n");
   return more.length?[t].concat(more).join("\n"):t; }
-function runReport(){ const how=deliverChosen_("mail"); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q+(how==="dl"?"&dl=1":"")); }
-function runReportPdf(){ const how=deliverChosen_("mail"); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q0=repOptsParams_(); if(q0===null) return;
+function runReport(){ const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q+(how==="dl"?"&dl=1":"")); }
+function runReportPdf(){ const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q0=repOptsParams_(); if(q0===null) return;
   /* v561: the PDF is made from the client workbook, so it takes the same worksheets and columns as the Excel (none ticked: the usual ones) */
   const q=q0+(repTabsParam_()||"")+repCsParam_()+repPsParam_(); closeReportModal(); emailSummaryPdf(t,q+(how==="dl"?"&dl=1":"")); }
 // Email the workbook (data + all summary tabs) to the person's own address. A tract analyses that property alone.
@@ -7459,23 +7491,36 @@ function runReportPdf(){ const how=deliverChosen_("mail"); const t=repTracts_();
    3 s): the step, "compartment notes 3 of 6", the time so far; ✉ Send as is stops the notes — the rest keep what they
    have — skips writing a new property description, and the file goes. Hide keeps it running out of sight. */
 let _xp=null;
-function xpOpen_(job, tract){ xpClose_(true); let el=$("xpPanel");
+function xpOpen_(job, tract, what){ xpClose_(true); let el=$("xpPanel");
   if(!el){ el=document.createElement("div"); el.id="xpPanel"; document.body.appendChild(el); }
   el.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:99000;background:#10241a;border:1px solid #2f7a44;border-radius:14px;padding:12px 14px;color:#e8f0e6;font:14px system-ui;box-shadow:0 8px 30px rgba(0,0,0,.5)";
-  _xp={job, tract:tract||"", t0:Date.now(), stage:"Starting", done:null, total:null, stopping:false, finished:false, timer:null, hidden:false};
+  _xp={job, tract:tract||"", pdf:!!(what&&what.pdf), want:(what&&what.dl)?"dl":"mail", t0:Date.now(), stage:"Starting", done:null, total:null, stopping:false, finished:false, timer:null, hidden:false};
   xpRender_(); _xp.timer=setInterval(xpPoll_, 3000); setTimeout(xpPoll_, 1200); }
 function xpFmt_(ms){ const s=Math.max(0,Math.round(ms/1000)); return s<60?s+" s":Math.floor(s/60)+" min "+String(s%60).padStart(2,"0")+" s"; }
 function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; if(_xp.hidden){ el.style.display="none"; return; } el.style.display="block";
   const X=_xp, notes=X.stage==="Writing compartment notes"&&X.total, pct=notes?Math.round(100*(X.done||0)/X.total):null;
-  const title=X.finished?(X.ok?(X.dl?"✓ Workbook downloaded":"✓ Workbook emailed"):"✗ Export stopped"):"📗 Preparing "+(X.tract?"“"+esc(X.tract)+"”":"all properties")+"…";
-  const line=X.finished?esc(X.msg||""):esc(X.stage)+(notes?" — "+(X.done||0)+" of "+X.total:"")+(X.stopping&&!X.finished?" · sending as is…":"");
+  const thing=X.pdf?"PDF":"Workbook", asIs=X.want==="dl"?"⬇ Download as is now":"✉ Send as is now", asIsOn=X.want==="dl"?"Finishing as is…":"Sending as is…";
+  const title=X.finished?(X.cancelled?"✕ Cancelled":X.ok?(X.dl?"✓ "+thing+" downloaded":"✓ "+thing+" emailed"):"✗ Export stopped"):"📗 Preparing "+(X.tract?"“"+esc(X.tract)+"”":"all properties")+"…";
+  const line=X.finished?esc(X.msg||""):esc(X.stage)+(notes?" — "+(X.done||0)+" of "+X.total:"")+(X.stopping&&!X.finished?" · "+asIsOn.toLowerCase():"");
   el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${title}</b><span style="color:#8fae95;font-size:12px">${xpFmt_((X.endAt||Date.now())-X.t0)}</span></div>`+
     `<div style="margin-top:4px;color:#cfe6d3;font-size:13px">${line}</div>`+
     (!X.finished?`<div style="height:6px;background:#203a28;border-radius:4px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct==null?100:Math.max(4,pct)}%;background:#4cc274;${pct==null?"opacity:.45;animation:xpPulse 1.4s ease-in-out infinite":""}"></div></div>`:"")+
     `<div style="display:flex;gap:8px;margin-top:10px">`+
-      (!X.finished?`<button type="button" class="btn ${X.stopping?"ghost":"submit"}" style="flex:2;padding:8px" ${X.stopping?"disabled":""} onclick="xpStop_()">${X.stopping?"Sending as is…":"✉ Send as is now"}</button>`:"")+
+      (!X.finished&&!X.pdf?`<button type="button" class="btn ${X.stopping?"ghost":"submit"}" style="flex:2;padding:8px" ${X.stopping?"disabled":""} onclick="xpStop_()">${X.stopping?asIsOn:asIs}</button>`:"")+
+      (!X.finished?`<button type="button" class="btn ghost" id="xpCancel" style="flex:1;padding:8px;color:#ff8a80;border-color:#7a3a34" onclick="xpCancel_()">✕ Cancel</button>`:"")+
+      (X.finished&&!X.ok&&X.again?`<button type="button" class="btn submit" style="flex:2;padding:8px" onclick="xpAgain_()">Change and start again</button>`:"")+
       `<button type="button" class="btn ghost" style="flex:1;padding:8px" onclick="${X.finished?"xpClose_()":"xpHide_()"}">${X.finished?"Close":"Hide"}</button></div>`+
-    (!X.finished&&!X.stopping?`<div style="color:#8fae95;font-size:11px;margin-top:6px">Send as is stops writing the remaining compartment notes (they keep their last summary or a short digest) and uses the saved property description.</div>`:""); }
+    (!X.finished&&!X.stopping&&!X.pdf?`<div style="color:#8fae95;font-size:11px;margin-top:6px">${asIs.slice(2).replace(" now","")} stops writing the remaining compartment notes (they keep their last summary or a short digest) and uses the saved property description. Cancel stops the whole thing: nothing is ${X.want==="dl"?"downloaded":"sent"}.</div>`:""); }
+/* v601 (Chris, 2026-12-24: "we should have a cancel button after make excel is selected otherwise app must be closed to start again"):
+   ✕ Cancel lets go of the export at once — an answer that still comes back is thrown away — and tells the Sheet, which stops at its
+   next step and sends nothing. "Change and start again" opens the same page with the same properties. */
+function xpCancel_(){ const X=_xp; if(!X||X.finished) return; const job=X.job; _xpNext=null; try{ if(X.drop) X.drop(); }catch(e){}
+  clearInterval(X.timer); X.finished=true; X.cancelled=true; X.ok=false; X.endAt=Date.now(); X.hidden=false;
+  X.msg=X.want==="dl"?"Nothing was downloaded.":"Stopped. If it was already on its way, the email may still arrive."; xpRender_();
+  try{ jsonp_("action=exportstop&cancel=1&job="+encodeURIComponent(job), ()=>{}, 15000); }catch(e){} }
+function xpAgain_(){ const t=(_xp&&_xp.tract)||""; xpClose_(); openReportModal(String(t).split("\n").filter(Boolean)); }
+/* a finished report nobody wants any more: the Sheet's waiting copy goes */
+function xpDrop_(job){ try{ jsonp_("action=exportget&drop=1&job="+encodeURIComponent(job), ()=>{}, 30000); }catch(e){} }
 function xpPoll_(){ if(!_xp||_xp.finished||_xp.polling) return; const job=_xp.job, X=_xp; X.polling=true;
   jsonp_("action=exportprog&job="+encodeURIComponent(job), r=>{ X.polling=false; if(!_xp||_xp.job!==job||_xp.finished) return; const p=r&&r.prog;
     if(p){ _xp.stage=p.stage||_xp.stage; _xp.done=p.done; _xp.total=p.total; if(p.stopped) _xp.stopping=true; _xp.srvT=p.t; _xp.seenAt=Date.now(); }
@@ -7502,11 +7547,13 @@ function xpCollect_(job, done){ const X=_xp; if(!X||X.job!==job||X.finished||X.c
 try{ document.addEventListener("visibilitychange",()=>{ try{ if(!document.hidden&&_xp&&!_xp.finished) setTimeout(xpPoll_,800); }catch(e){} }); }catch(e){}
 function xpStop_(){ if(!_xp||_xp.finished||_xp.stopping) return; const job=_xp.job; _xp.stopping=true; xpRender_();
   jsonp_("action=exportstop&job="+encodeURIComponent(job), r=>{ if(!(r&&r.ok)&&_xp&&_xp.job===job){ _xp.stopping=false; xpRender_(); toast("Couldn't reach the Sheet to stop the notes — the export carries on",true); } }, 15000); }
-function xpHide_(){ if(!_xp) return; _xp.hidden=true; xpRender_(); toast("The export carries on — you'll get a message when it's emailed"); }
+function xpHide_(){ if(!_xp) return; _xp.hidden=true; xpRender_(); toast("The export carries on — you'll get a message when it's "+(_xp.want==="dl"?"downloaded":"emailed")); }
 function xpDone_(job, resp){ if(!_xp||_xp.job!==job) return; clearInterval(_xp.timer); _xp.finished=true; _xp.endAt=Date.now(); _xp.ok=!!(resp&&resp.ok);
-  const n=resp&&resp.notes; _xp.dl=!!(resp&&resp.dl); _xp.msg=_xp.ok&&_xp.dl?("Saved to this device"+(resp.photosDone!=null?" with "+resp.photosDone+" photo"+(resp.photosDone===1?"":"s")+" (one zip)":"")):_xp.ok?("Sent to "+(resp.to||"you")+(n&&n.total?" · compartment notes "+n.written+" of "+n.total+(n.stopped?" (sent as is — export again to finish them)":""):"")):((resp&&resp.error)||"Couldn't email the report");
-  if(_xp.hidden&&!_xp.ok) _xp.hidden=false; xpRender_(); if(_xp.ok) setTimeout(()=>{ if(_xp&&_xp.job===job) xpClose_(); }, 12000); }
+  const n=resp&&resp.notes; _xp.dl=!!(resp&&resp.dl); _xp.msg=_xp.ok&&_xp.dl?("Saved to this device"+(resp.photosDone!=null?" with "+resp.photosDone+" photo"+(resp.photosDone===1?"":"s")+" (one zip)":"")):_xp.ok?("Sent to "+(resp.to||"you")+(n&&n.total?" · compartment notes "+n.written+" of "+n.total+(n.stopped?" (sent as is — export again to finish them)":""):"")):((resp&&resp.error)||"Couldn't make the report");
+  if(_xp.hidden&&!_xp.ok) _xp.hidden=false; xpRender_(); if(_xp.ok) setTimeout(()=>{ if(_xp&&_xp.job===job) xpClose_(); }, 12000);
+  if(_xpNext) setTimeout(()=>{ const f=_xpNext; _xpNext=null; if(f) f(); }, 2500); }
 function xpClose_(quiet){ if(_xp){ clearInterval(_xp.timer); } _xp=null; const el=$("xpPanel"); if(el) el.style.display="none"; }
+function xpJob_(){ return "x"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function emailReport(tract, extra, onDone){      /* v579: onDone(ok, error) — the client setup's list says how it went */
   if(!connected){ toast("Connect to a Sheet first",true); return; }
   const dl=/&dl=1/.test(extra||"");      /* v547: ⬇ Download to this device */
@@ -7516,8 +7563,8 @@ function emailReport(tract, extra, onDone){      /* v579: onDone(ok, error) — 
   if(isOffline()){ toast("Need internet to make the report",true); return; }
   const t=String(tract||"").trim(), tShow=t.replace(/\n/g,", ");      // v551: several properties
   toast(dl?`Analyzing ${t?`“${tShow}”`:"all plots"} — the workbook downloads when it's ready; the panel below follows it`:`Analyzing ${t?`“${tShow}”`:"all plots"} and emailing to ${mailToWords_()} — the panel below follows it`);      /* says where it goes (other accounts: the address on the login) */
-  const job="x"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);      /* v496: so the device can follow it and stop the notes */
-  xpOpen_(job, t);
+  const job=xpJob_();      /* v496: so the device can follow it and stop the notes */
+  xpOpen_(job, t, {dl});
   const cb="__mail"+Date.now(), sep=SCRIPT_URL.includes("?")?"&":"?";
   const sc=document.createElement("script");
   const cleanup=()=>{ try{ delete window[cb]; }catch(e){ window[cb]=undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); };
@@ -7529,8 +7576,10 @@ function emailReport(tract, extra, onDone){      /* v579: onDone(ok, error) — 
                      told(!!(resp&&resp.ok), resp&&resp.error); if(resp&&resp.ok&&resp.dl&&resp.data&&Array.isArray(resp.photos)){ cleanup(); repPhotoZip_(job, resp); return; }      /* v570 */
                      xpDone_(job, resp); if(resp&&resp.ok&&resp.dl&&resp.data){ try{ dl_(b64Blob_(resp.data,resp.mime),resp.name||"FRI workbook.xlsx"); if(resp.docx&&resp.docx.data) setTimeout(()=>dl_(b64Blob_(resp.docx.data,resp.docx.mime),resp.docx.name||"Compartment Summary.docx"),900); toast(`✓ Report downloaded${resp.tract?` — ${resp.tract}`:""}`); }catch(e){ toast("The workbook came back but couldn't be saved",true); } cleanup(); return; }
                      if(resp&&resp.ok) toast(`✓ Report emailed to ${resp.to}${resp.tract?` — ${resp.tract}`:""} — check your inbox`);
-                     else toast("Couldn't email the report"+((resp&&resp.error)?": "+resp.error:""),true); cleanup(); };
-  if(_xp&&_xp.job===job) _xp.deliver=(r,v)=>deliver(r,v!==false);
+                     else toast("Couldn't "+(dl?"make":"email")+" the report"+((resp&&resp.error)?": "+resp.error:""),true); cleanup(); };
+  if(_xp&&_xp.job===job){ _xp.deliver=(r,v)=>deliver(r,v!==false); _xp.again=!onDone;
+    /* v601: cancelled — the page's request can't be called back, so its answer, if one comes, only clears the Sheet's copy */
+    _xp.drop=()=>{ if(delivered) return; delivered=true; if(sc.parentNode) sc.parentNode.removeChild(sc); window[cb]=resp=>{ if(resp&&resp.ok&&resp.dl) xpDrop_(job); try{ delete window[cb]; }catch(e){} }; told(false,"cancelled"); }; }
   window[cb]=resp=>deliver(resp,false);
   /* v579: a run past Google's 6-minute limit is cut off with no answer. v591: but an answer also goes missing when the phone sleeps
      or the connection drops while the Sheet carries on — so after the first seconds the panel asks the Sheet how it ended. */
@@ -7553,16 +7602,17 @@ const REP_PH_README_=(n,miss)=>"HOW TO OPEN THE PHOTOS FROM THE EXCEL FILE\r\n\r
   (miss.length?"\r\nNot found (no copy on the device or in Drive), so their links will not open: "+miss.length+"\r\n"+miss.slice(0,300).map(x=>"  "+x).join("\r\n")+"\r\n":"");
 async function repPhotoZip_(job, resp){
   const L=resp.photos||[], files=[], miss=[]; let i=0, done=0;
-  const say=t=>{ if(_xp&&_xp.job===job){ _xp.stage=t; _xp.done=null; _xp.total=null; xpRender_(); } };
+  const say=t=>{ if(_xp&&_xp.job===job&&!_xp.cancelled){ _xp.stage=t; _xp.done=null; _xp.total=null; xpRender_(); } };
   say(L.length?"Adding the photos — 0 of "+L.length:"Putting the zip together");
   const one=async w=>{ let data=null;
     try{ const rec=await ftPhotoRec_(w.n); if(rec&&rec.data){ const m=String(rec.data).match(/^data:[^;]+;base64,(.*)$/); if(m) data=gxB64_(m[1]); } }catch(e){}
     if(!data&&w.id){ try{ const r=await gxPhotoGet_(w.id); if(r) data=gxB64_(r.data); }catch(e){} }
     if(data) files.push({name:w.p, data}); else miss.push(w.n);
     done++; say("Adding the photos — "+done+" of "+L.length); };
-  const lane=async()=>{ while(i<L.length){ await one(L[i++]); } };
+  const gone=()=>!_xp||_xp.job!==job||_xp.cancelled;      /* v601: ✕ Cancel while the photos are added */
+  const lane=async()=>{ while(i<L.length&&!gone()){ await one(L[i++]); } };
   try{
-    await Promise.all([lane(),lane(),lane()]);
+    await Promise.all([lane(),lane(),lane()]); if(gone()) return;
     const xn=resp.name||"FRI workbook.xlsx", parts=[{name:xn, data:gxB64_(resp.data)}];
     if(resp.docx&&resp.docx.data) parts.push({name:resp.docx.name||"Compartment Summary.docx", data:gxB64_(resp.docx.data)});
     parts.push({name:"How to open the photos.txt", data:new TextEncoder().encode(REP_PH_README_(files.length, miss))});
@@ -11884,7 +11934,7 @@ function driveSave_(blob,name,kind){
    export asks the same question before it starts: ⬇ Download to this device, or ✉ Email it to me. The answer is kept on the device
    (fi_deliver) and shown again next time. Emailing a file made on the device: it goes to Drive (driveSave_), then the Sheet mails it
    (mailExport_, which waits for it to arrive); one too big to attach is sent as its Drive link (Code.gs mailexport). */
-function deliverHow_(def){ let v=null; try{ v=STORE&&STORE.getItem("fi_deliver"); }catch(e){} return (v==="mail"||v==="dl")?v:(def==="mail"?"mail":"dl"); }      /* nothing chosen yet: the item's own default (the Inventory report: email, as it always was) */
+function deliverHow_(def){ let v=null; try{ v=STORE&&STORE.getItem("fi_deliver"); }catch(e){} return (v==="mail"||v==="dl")?v:(def==="mail"?"mail":"dl"); }      /* nothing chosen yet: download (v601) */
 function deliverSet_(v){ try{ if(STORE) STORE.setItem("fi_deliver", v==="mail"?"mail":"dl"); }catch(e){} }
 /* one framed choice of a list (v599: the photo choices of the geodatabase and the raw plot data use it too) */
 function pickRow_(name,v,on,lab,sub,attr){ return `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;margin:0 0 6px;border:1px solid #33623a;border-radius:9px;background:#10240f;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="radio" name="${name}" value="${v}" ${on?"checked":""} ${attr||""} style="width:20px;height:20px;flex:none;margin-top:1px"><span>${lab}<span style="display:block;font-size:11px;color:#8fae95;margin-top:2px">${sub}</span></span></label>`; }
@@ -16674,6 +16724,8 @@ async function mmInsetGather_(tract, ext, notes, o){
       g.lines.forEach(l=>out.major.push({rank:k+1, name:nm, line:l.map(q=>[+q[0].toFixed(5),+q[1].toFixed(5)])})); }); }catch(e){} })); if(!out.major.length) delete out.major; }
   return out;
 }
+/* v601: does a box touch the property? Its outline and compartment lines (points every 6 px) and its ground. */
+function mmEdgePts_(rings){ const edge=[]; rings.forEach(r=>{ for(let i=0;i<r.length;i++){ const a=r[i], b=r[(i+1)%r.length], n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/6)); for(let k=0;k<n;k++) edge.push([a[0]+(b[0]-a[0])*k/n, a[1]+(b[1]-a[1])*k/n]); } }); return edge; }
 /* The corner the property is not in (top-right first).
    v515 (Chris, 2026-11-26: "The inset map covers the boundary of the property on the main map"): v394 judged a corner by the
    property's bounding box, so a long diagonal boundary could be judged clear when it was not, or a clear corner passed over. With
@@ -16691,12 +16743,13 @@ function mmInsetPlace_(V, ext, sh){
     return corners.slice().sort((p,q)=>ov(p)-ov(q))[0]; }
   const rings=(sh.rings||[]).filter(r=>r&&r.length>=3), outline=sh.outline&&sh.outline.length?sh.outline:null;
   /* edge points every 6 px, and the property's ground on a 14 px grid */
-  const edge=[]; rings.forEach(r=>{ for(let i=0;i<r.length;i++){ const a=r[i], b=r[(i+1)%r.length], n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/6)); for(let k=0;k<n;k++) edge.push([a[0]+(b[0]-a[0])*k/n, a[1]+(b[1]-a[1])*k/n]); } });
+  const edge=mmEdgePts_(rings);
   const cover=b=>{ const M=14; let e=0, g=0; edge.forEach(p=>{ if(p[0]>b.x-M&&p[0]<b.x+b.w+M&&p[1]>b.y-M&&p[1]<b.y+b.h+M) e++; });
     if(outline) for(let x=b.x+7;x<b.x+b.w;x+=14) for(let y=b.y+7;y<b.y+b.h;y+=14) if(mmPtIn_(outline,x,y)) g++;
     return e*4+g; };
   if(sh.pos&&order.indexOf(sh.pos)>=0){ const b=mk(sh.pos,1); b.cover=cover(b); return b; }
   let least=null;
+  if(sh.only){ const b=mk(sh.only,1); b.cover=cover(b); return b; }      /* v601: this corner, for the town arrow's sake */
   for(const s of [1,0.85,0.7]) for(const k of order){ const b=mk(k,s); b.cover=cover(b); if(!b.cover) return b; if(s===1&&(!least||b.cover<least.cover)) least=b; }
   return least; }
 /* v415 — key-map road names: short forms ("Smith Blvd"), the roads nearest the property first, as many as fit without
@@ -16707,36 +16760,46 @@ function mmInsetPlace_(V, ext, sh){
    The nearest population centre (a real town wins over a hamlet up to 15 km further) to the property's centre. When
    it lies on the map it is simply drawn and named; otherwise a bold arrow sits where the line from the property to the
    town leaves the map, 70 px in from the edge, with "Keswick 6.3 km" beside it. Its room is reserved before any
-   label is placed; if a note, the key map or a typed label is already there it slides along the edge. */
-function mmTownArrow_(ctx, V, D, towns, boxes){
+   label is placed.
+   v601 (Chris, 2026-12-24: "ensure this does not cover the property and is positioned in a good spot on the map, considering presence or
+   not of a key map"): the place was judged only against the notes and the key map, never the property. Now it is the clear spot nearest
+   to where the line to the town leaves the map: along the map's edge first, then anywhere on the map, and a little smaller when there
+   is no room at full size. Clear = off the property and its lines, the key map, the notes and the towns, and off the buildings when that
+   can be had. With no clear spot at all it is left off (`{none}`), and the map's notes say so.
+   `hard` = boxes never covered; `soft` = the buildings; `rings` = the outline and every compartment, in page px. */
+function mmTownArrow_(ctx, V, D, towns, hard, soft, rings){
   const ext=D.ext; if(!ext) return null; const lat=(ext[1]+ext[3])/2, lon=(ext[0]+ext[2])/2;
   const T=twNearest_(towns, lat, lon); if(!T) return null;
-  const F_=MM_FRAME, M=70, tp=V.toPx(T.lat,T.lon);
+  const F_=MM_FRAME, M=24, tp=V.toPx(T.lat,T.lon);
   if(tp[0]>F_.x+30&&tp[0]<F_.x+F_.w-30&&tp[1]>F_.y+30&&tp[1]<F_.y+F_.h-30) return null;      // on the map: the point says it
   const pc=V.toPx(lat,lon); let dx=tp[0]-pc[0], dy=tp[1]-pc[1]; const dn=Math.hypot(dx,dy)||1; dx/=dn; dy/=dn;
-  /* where the ray leaves the inner rectangle */
-  const R={x:F_.x+M,y:F_.y+M,w:F_.w-2*M,h:F_.h-2*M}; let t=1/0;
-  if(dx>0) t=Math.min(t,(R.x+R.w-pc[0])/dx); if(dx<0) t=Math.min(t,(R.x-pc[0])/dx); if(dy>0) t=Math.min(t,(R.y+R.h-pc[1])/dy); if(dy<0) t=Math.min(t,(R.y-pc[1])/dy);
-  if(!isFinite(t)||t<=0) return null;
-  const exit0=[pc[0]+dx*t, pc[1]+dy*t], label=T.name+" "+(T.km>=10?Math.round(T.km):T.km.toFixed(1))+" km", F="Arial, Helvetica, sans-serif", fs=30, len=120;
-  ctx.font="bold "+fs+"px "+F; const tw=ctx.measureText(label).width+14, th=fs+8;
-  const onEdge=e=>[Math.max(R.x,Math.min(R.x+R.w,e[0])),Math.max(R.y,Math.min(R.y+R.h,e[1]))];
-  const horiz=Math.abs(dx)<Math.abs(dy);      // the ray leaves through the top/bottom: slide sideways; else slide up/down
-  const freeB=b=>b.x>F_.x+4&&b.y>F_.y+4&&b.x+b.w<F_.x+F_.w-4&&b.y+b.h<F_.y+F_.h-4&&!boxes.some(a=>b.x<a.x+a.w&&b.x+b.w>a.x&&b.y<a.y+a.h&&b.y+b.h>a.y);
-  for(const off of [0,140,-140,280,-280,420,-420]){
-    const e=onEdge(horiz?[exit0[0]+off,exit0[1]]:[exit0[0],exit0[1]+off]);
-    const head=[e[0],e[1]], tail=[e[0]-dx*len,e[1]-dy*len];
-    /* the text sits on the inward side of the arrow's middle, upright */
-    const mid=[(head[0]+tail[0])/2,(head[1]+tail[1])/2], nx=-dy, ny=dx; let tx=mid[0]-dx*20, ty=mid[1]-dy*20;
-    const inward=[(tx-dx*(tw/2+30)),(ty-dy*(th/2+30))]; tx=inward[0]; ty=inward[1];
+  /* where the line to the town leaves the map (the property may lie off the middle of a hand-chosen view) */
+  const mx=Math.max(F_.x+1,Math.min(F_.x+F_.w-1,pc[0])), my=Math.max(F_.y+1,Math.min(F_.y+F_.h-1,pc[1])); let t=1/0;
+  if(dx>0) t=Math.min(t,(F_.x+F_.w-mx)/dx); if(dx<0) t=Math.min(t,(F_.x-mx)/dx); if(dy>0) t=Math.min(t,(F_.y+F_.h-my)/dy); if(dy<0) t=Math.min(t,(F_.y-my)/dy);
+  if(!isFinite(t)) return null; const exit0=[mx+dx*t, my+dy*t];
+  const label=T.name+" "+(T.km>=10?Math.round(T.km):T.km.toFixed(1))+" km", F="Arial, Helvetica, sans-serif", nx=-dy, ny=dx;
+  const R_=(rings||[]).filter(r=>r&&r.length>=3), edge=(()=>{ const seen=new Set(); return mmEdgePts_(R_).filter(p=>{ const k=Math.round(p[0]/8)+","+Math.round(p[1]/8); if(seen.has(k)) return false; seen.add(k); return true; }); })(), GAP=20;
+  const offProp=b=>!edge.some(p=>p[0]>b.x-GAP&&p[0]<b.x+b.w+GAP&&p[1]>b.y-GAP&&p[1]<b.y+b.h+GAP) && !R_.some(r=>mmPtIn_([r],b.x+b.w/2,b.y+b.h/2));
+  const clear=(b,L)=>!L.some(a=>mmOverlap_(a,b));
+  /* the arrow with its name on the side away from the head, as one block; `o` = the block's top-left corner */
+  const shape=s=>{ const fs=Math.round(30*s), len=120*s; ctx.font="bold "+fs+"px "+F; const tw=ctx.measureText(label).width+14, th=fs+8, k=len/2+20*s;
+    const head=[0,0], tail=[-dx*len,-dy*len], tx=-dx*(k+tw/2+30*s), ty=-dy*(k+th/2+30*s);
     const ax=Math.min(head[0],tail[0],tx-tw/2)-16, ay=Math.min(head[1],tail[1],ty-th/2)-16, bx=Math.max(head[0],tail[0],tx+tw/2)+16, by=Math.max(head[1],tail[1],ty+th/2)+16;
-    const box={x:ax,y:ay,w:bx-ax,h:by-ay}; if(!freeB(box)) continue;
-    return {box, town:T, draw:()=>{ ctx.save(); ctx.lineCap="round"; ctx.lineJoin="round";
-        const shaft=()=>{ ctx.beginPath(); ctx.moveTo(tail[0],tail[1]); ctx.lineTo(head[0],head[1]); ctx.stroke(); const hw=22, hl=34; ctx.beginPath(); ctx.moveTo(head[0],head[1]); ctx.lineTo(head[0]-dx*hl+nx*hw,head[1]-dy*hl+ny*hw); ctx.lineTo(head[0]-dx*hl-nx*hw,head[1]-dy*hl-ny*hw); ctx.closePath(); ctx.fill(); };
-        ctx.strokeStyle="#fff"; ctx.fillStyle="#fff"; ctx.lineWidth=14; shaft(); ctx.strokeStyle="#111"; ctx.fillStyle="#111"; ctx.lineWidth=7; shaft();
-        ctx.font="bold "+fs+"px "+F; ctx.textAlign="center"; ctx.textBaseline="middle"; mmHaloText_(ctx,label,tx,ty,"#111","#fff"); ctx.restore(); } };
-  }
-  return null;
+    return {s,fs,len,tx,ty,ax,ay,w:bx-ax,h:by-ay}; };
+  const spots=(S,inner)=>{ const x0=F_.x+M, y0=F_.y+M, x1=F_.x+F_.w-M-S.w, y1=F_.y+F_.h-M-S.h, out=[], N=28; if(x1<x0||y1<y0) return out;
+    const nxs=Math.max(1,Math.ceil((x1-x0)/N)), nys=Math.max(1,Math.ceil((y1-y0)/N));
+    for(let i=0;i<=nxs;i++) for(let j=0;j<=nys;j++){ if((i===0||j===0||i===nxs||j===nys)===!!inner) continue;
+      const x=x0+(x1-x0)*i/nxs, y=y0+(y1-y0)*j/nys, h=[x-S.ax,y-S.ay]; out.push({x,y,w:S.w,h:S.h,head:h,d:Math.hypot(h[0]-exit0[0],h[1]-exit0[1])}); }
+    return out.sort((a,b)=>a.d-b.d); };
+  const at=(S,b)=>{ const head=b.head, tail=[head[0]-dx*S.len,head[1]-dy*S.len], tx=head[0]+S.tx, ty=head[1]+S.ty, s=S.s;
+    return {box:{x:b.x,y:b.y,w:b.w,h:b.h}, town:T, scale:s, draw:()=>{ ctx.save(); ctx.lineCap="round"; ctx.lineJoin="round";
+        const shaft=()=>{ ctx.beginPath(); ctx.moveTo(tail[0],tail[1]); ctx.lineTo(head[0]-dx*20*s,head[1]-dy*20*s); ctx.stroke(); const hw=22*s, hl=34*s; ctx.beginPath(); ctx.moveTo(head[0],head[1]); ctx.lineTo(head[0]-dx*hl+nx*hw,head[1]-dy*hl+ny*hw); ctx.lineTo(head[0]-dx*hl-nx*hw,head[1]-dy*hl-ny*hw); ctx.closePath(); ctx.fill(); };
+        ctx.strokeStyle="#fff"; ctx.fillStyle="#fff"; ctx.lineWidth=14*s; shaft(); ctx.strokeStyle="#111"; ctx.fillStyle="#111"; ctx.lineWidth=7*s; shaft();
+        ctx.font="bold "+S.fs+"px "+F; ctx.textAlign="center"; ctx.textBaseline="middle"; mmHaloText_(ctx,label,tx,ty,"#111","#fff"); ctx.restore(); } }; };
+  const sizes=[1,.85,.7].map(shape);
+  for(const avoid of [hard.concat(soft||[]), hard]) for(const inner of [false,true]) for(const S of sizes)
+    for(const b of spots(S,inner)) if(clear(b,avoid)&&offProp(b)) return at(S,b);
+  return {none:true, town:T};
 }
 const MM_INSET_NAMES={auto:{fs:13,max:12}, more:{fs:11,max:18}, fewer:{fs:15,max:5}, none:{fs:0,max:0}};
 function rnShort_(name){ const ab={ROAD:"Rd",BOULEVARD:"Blvd",AVENUE:"Ave",STREET:"St",DRIVE:"Dr",CRESCENT:"Cres",COURT:"Crt",CONCESSION:"Conc",SIDEROAD:"Sdrd","SIDE ROAD":"Sdrd",HIGHWAY:"Hwy",TRAIL:"Trl",LANE:"Lane",LINE:"Line",PARKWAY:"Pkwy",PLACE:"Pl",CIRCLE:"Cir",TERRACE:"Terr",EXPRESSWAY:"Expy",REGIONAL:"Reg.",COUNTY:"County"};
@@ -16995,12 +17058,20 @@ async function mmRender_(tract, o, onPct, frozen){
   try{ mnBoxes_(ctx, V, D.notes||[]).forEach(b=>boxes.push(b)); }catch(e){}
   /* v515: the key map's corner, judged by the property's real shapes (not its bounding box) */
   const outPx0=(D.outline&&D.outline.length?D.outline:[]).map(r=>r.map(q=>V.toPx(q[0],q[1]))), compPx0=D.comps.map(c=>c.polygons.map(pg=>pg[0]).filter(Boolean)).flat().map(r=>r.map(q=>V.toPx(q[0],q[1])));
-  const insetBox=(o.inset&&D.inset&&D.inset.bbox)?mmInsetPlace_(V, D.ext, {rings:outPx0.concat(compPx0), outline:outPx0.length?outPx0:compPx0, pos:o.insetPos}):null; if(insetBox) boxes.push(insetBox);
+  const inSh={rings:outPx0.concat(compPx0), outline:outPx0.length?outPx0:compPx0, pos:o.insetPos}; let insetBox=(o.inset&&D.inset&&D.inset.bbox)?mmInsetPlace_(V, D.ext, inSh):null;
+  /* v601: the arrow to the nearest town is placed with the key map. When the key map's corner leaves the arrow no room, the key map
+     goes to another corner clear of the property, if the corner was left automatic. */
+  let townArrow=null; try{ if(o.townArrow && o.layers.towns!==false && L.towns){
+      const fixed=boxes.concat(townPts.map(t=>({x:t.p[0]-12,y:t.p[1]-12,w:24,h:24}))), soft=bldPts.map(p=>({x:p[0]-12,y:p[1]-12,w:24,h:24})), put=ib=>mmTownArrow_(ctx, V, D, L.towns, ib?fixed.concat([ib]):fixed, soft, inSh.rings);
+      townArrow=put(insetBox);
+      if(townArrow&&townArrow.none&&insetBox&&!(o.insetPos&&o.insetPos!=="auto")) for(const k of ["tr","tl","br","bl"]){ if(k===insetBox.pos) continue; const ib=mmInsetPlace_(V, D.ext, Object.assign({},inSh,{only:k})); if(ib.cover) continue; const a=put(ib); if(a&&!a.none){ insetBox=ib; townArrow=a; break; } }
+      if(townArrow&&townArrow.none){ notes.push("The arrow to "+townArrow.town.name+" was left off: there is no room for it beside the property"+(insetBox?" and the key map":"")+" — choose a smaller scale, or a map less zoomed in, to make room"); townArrow=null; } } }catch(e){ townArrow=null; notes.push("Town arrow: "+String(e.message||e)); }
+  if(insetBox) boxes.push(insetBox);
   if(insetBox&&insetBox.cover) notes.push("The key map covers part of the property in every corner"+(o.insetPos&&o.insetPos!=="auto"?" (or the corner chosen)":"")+" — choose another corner under 'Key map position', or a smaller scale");
   bldPts.forEach(p=>boxes.push({x:p[0]-12,y:p[1]-12,w:24,h:24}));      // v515: a building's dot keeps its room (a lot label sat on one)      // v394: the locator's corner is kept clear
   /* v416: the arrow to the nearest town takes its room now (it is drawn near the end, over the map, under the notes) */
   townPts.forEach(t=>boxes.push({x:t.p[0]-12,y:t.p[1]-12,w:24,h:24}));      // v416: the town dots keep their room
-  let townArrow=null; try{ if(o.townArrow && o.layers.towns!==false && L.towns){ townArrow=mmTownArrow_(ctx, V, D, L.towns, boxes); if(townArrow) boxes.push(townArrow.box); } }catch(e){ notes.push("Town arrow: "+String(e.message||e)); }
+  if(townArrow) boxes.push(townArrow.box);      // v601: placed with the key map, above
   if(o.layers.roadnames && D.roads) rnTypedBoxes_(ctx, V, tract, D.roads).forEach(b=>boxes.push(b));      // typed road labels are placed by hand too
   _ftOtherCol=(o.otherLeg==="one")?null:ftOtherCols_(D.feats||[]); present._ftOther=_ftOtherCol;      // v535
   try{ ftDrawOn_(ctx, V, D.feats||[], boxes, o.aerial, present, false, "sym"); }catch(e){ notes.push("Points: "+String(e.message||e)); }   // the symbols cannot move either
@@ -18286,7 +18357,7 @@ let INV_PART_MB=250, _inv=null;
 function invOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="function"&&propActiveTract_())||_ppTract||"";
   const opt=t=>`<option value="${esc(t)}"${propK_(t)===propK_(cur)?" selected":""}>${esc(t)}</option>`;
   showInfoSheet_("📋 Raw plot data and photos",
-    `<div style="font-size:13px;line-height:1.45;margin-bottom:10px">The plots exactly as recorded — no summaries or analysis (for those, use 📊 Inventory report). An <b>Excel workbook</b> of the plots from the Sheet — a summary by property, every plot with every column, and a <b>Photos</b> tab with a link to each photo — and the <b>photos</b> in a zip, in a folder for each property and compartment.</div>`+
+    `<div style="font-size:13px;line-height:1.45;margin-bottom:10px">The plots exactly as recorded — no summaries or analysis (for those, use 📊 Download Excel workbook and photos). An <b>Excel workbook</b> of the plots from the Sheet — a summary by property, every plot with every column, and a <b>Photos</b> tab with a link to each photo — and the <b>photos</b> in a zip, in a folder for each property and compartment.</div>`+
     `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="invTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,cur,null)}<option value="*"${cur?"":" selected"}>Every property</option></select>`+
     `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
     pickRow_("invPh","in",true,"The workbook and the photos, zipped",`About 0.6 MB a photo; over ${INV_PART_MB} MB comes in parts. For every property, use a laptop on Wi-Fi`)+
@@ -19463,36 +19534,53 @@ function pkDownload_(how){ const m=_pkLast; if(!m) return; const name=m.base+".p
    Kept on the Sheet ("Export Setups" tab; exsetsave / exsetdel / exsetlist), so every device of the account sees them; on this device
    in fi_exsets. Making it again: the properties can be ticked or unticked for that run (and kept in the setup if wanted).
    The device's own export choices are put back after a setup is edited or made. */
-const CSET_OUTS_=[["xlsx","📊 Inventory report — Excel","the worksheets and columns below"],["pdf","📄 Inventory report — PDF summary",""],
+const CSET_OUTS_=[["xlsx","📊 Excel workbook and photos","the worksheets and columns below"],["pdf","📄 PDF summary",""],
   ["gx","🗂 Geodatabase for ArcGIS Pro","compartment fields and photos below"],["pkg","📦 Client package — one PDF, or JPEG maps","one for each property"],["areas","📐 Compartment areas — Excel","one for each property"]];
 let CSET_LIST=(function(){ try{ return JSON.parse((STORE&&STORE.getItem("fi_exsets"))||"[]")||[]; }catch(e){ return []; } })(), _csetFetchedAt=0, _csetBusy=false, _csetSnap=null;
 let _csetOk=(function(){ try{ return STORE&&STORE.getItem("fi_exok")==="1"; }catch(e){ return false; } })();      /* the Sheet has said it keeps them */
 function csetPersist_(){ try{ STORE&&STORE.setItem("fi_exsets",JSON.stringify(CSET_LIST.slice(0,300))); }catch(e){} }
 function csetNewId_(){ return "X"+Date.now().toString(36).toUpperCase()+Math.floor(Math.random()*1296).toString(36).toUpperCase(); }
 function csetDels_(){ try{ return JSON.parse((STORE&&STORE.getItem("fi_exsetdel"))||"[]")||[]; }catch(e){ return []; } }
-function csetFetch_(force, then){ if(!connected||isOffline()){ if(then) then(); return; } if(!force && Date.now()-_csetFetchedAt<5*60000){ if(then) then(); return; } _csetFetchedAt=Date.now();
-  try{ jsonp_("action=exsetlist", r=>{ if(r&&r.ok&&r.exsets===true&&Array.isArray(r.items)){
+/* v601 (Chris, 2026-12-24: "ensure the saved client setups are passed to all devices"): the list is asked for each time it is opened, or the
+   app is brought back while it is open (it could be 5 minutes old), a setup still waiting is sent again each time, and the line under
+   the list says whether this device and the Sheet agree. */
+let _csetState="", _csetMut=0, _csetPushing=false;      /* _csetMut: a save, a delete or its arrival at the Sheet since the list was asked for makes that answer out of date */
+function csetFetch_(force, then){ const end=st=>{ _csetState=st; if(then) then(); }; if(!connected||isOffline()){ end("off"); return; } if(!force && Date.now()-_csetFetchedAt<5*60000){ if(then) then(); return; } _csetFetchedAt=Date.now(); _csetState="busy"; const mut=_csetMut;
+  try{ jsonp_("action=exsetlist", r=>{ const good=!!(r&&r.ok&&r.exsets===true&&Array.isArray(r.items)); if(good&&mut!==_csetMut){ csetFetch_(true, then); return; } if(good){
       if(!_csetOk){ _csetOk=true; try{ STORE&&STORE.setItem("fi_exok","1"); }catch(e){} }
       const pend=CSET_LIST.filter(s=>s._pending), dels=csetDels_();
       CSET_LIST=r.items.filter(x=>dels.indexOf(x.id)<0).map(x=>{ const p=pend.find(q=>q.id===x.id); return p||x; }).concat(pend.filter(p=>!r.items.some(x=>x.id===p.id)));
-      csetPersist_(); csetPush_(); }
-    if(then) then(); }, 30000); }catch(e){ if(then) then(); } }
+      csetPersist_(); csetMenu_(); csetPush_(); } else _csetFetchedAt=0;
+    end(good?"ok":"fail"); }, 30000); }catch(e){ end("fail"); } }
+function csetFill_(){ try{ const m=$("infoSheet"), L=$("csetList"); if(m&&m.style.display!=="none"&&L) L.innerHTML=csetListHtml_(); }catch(e){} }
+function csetStateHtml_(){ const wait=CSET_LIST.some(s=>s._pending), t=_csetState==="busy"?"Looking for setups saved on other devices…":_csetState==="off"?"No connection: showing what is already on this device."+(wait?" Setups marked “not yet on the Sheet” go to your other devices once you are back online.":""):
+    _csetState==="fail"?"The Sheet did not answer: setups saved on other devices may be missing. Go back and open this again to retry.":(_csetState==="ok"&&!wait&&CSET_LIST.length)?"✓ These are on the Sheet, so your other devices have them too.":"";
+  return t?`<div id="csetState" style="font-size:12px;color:${_csetState==="fail"||_csetState==="off"?"#e8c35a":"#a9c9b0"};margin:4px 2px;line-height:1.4">${t}</div>`:""; }
+/* the menu shows the setups without "Show all tools" once there is one: on another device they were there but out of sight */
+function csetMenu_(){ try{ const b=document.querySelector('#mgReports button[onclick*="csetOpen_"]'); if(!b) return; if(CSET_LIST.length) b.removeAttribute("data-adv"); else b.setAttribute("data-adv","1"); }catch(e){} }
+try{ document.addEventListener("visibilitychange",()=>{ try{ if(!document.hidden&&$("csetList")&&$("infoSheet").style.display!=="none") csetFetch_(true, csetFill_); }catch(e){} }); }catch(e){}
 /* an older backend would file an unknown POST as a plot row: nothing is sent until exsetlist has answered with exsets:true */
-function csetPush_(){ if(!_csetOk||!connected||isOffline()) return; const pend=CSET_LIST.filter(s=>s._pending), dels=csetDels_();
-  if(pend.length) sheetPost_({_action:"exsetsave", email:String(cruiserEmail||""), setups:pend.map(s=>({id:s.id, name:s.name, tracts:s.tracts, opts:s.opts}))}).then(j=>{ const ok=(j&&Array.isArray(j.savedIds))?j.savedIds:[];
-    CSET_LIST.forEach(s=>{ if(ok.indexOf(s.id)>=0) delete s._pending; }); csetPersist_(); if(j&&j.ok===false&&j.error) toast("The Sheet did not keep the setup: "+j.error,true); }).catch(()=>{});
-  if(dels.length) sheetPost_({_action:"exsetdel", ids:dels}).then(j=>{ if(j&&j.ok){ try{ STORE&&STORE.setItem("fi_exsetdel",JSON.stringify(csetDels_().filter(x=>dels.indexOf(x)<0))); }catch(e){} } }).catch(()=>{}); }
+function csetPush_(){ if(!_csetOk||!connected||isOffline()||_csetPushing) return; const pend=CSET_LIST.filter(s=>s._pending), dels=csetDels_(), sent={}; if(!pend.length&&!dels.length) return;
+  _csetPushing=true; const jobs=[]; let again=false;
+  if(pend.length){ pend.forEach(s=>{ sent[s.id]=s; });      /* changed again while it was on its way: the newer one still has to go */
+    jobs.push(sheetPost_({_action:"exsetsave", email:String(cruiserEmail||""), setups:pend.map(s=>({id:s.id, name:s.name, tracts:s.tracts, opts:s.opts}))}).then(j=>{ const ok=(j&&Array.isArray(j.savedIds))?j.savedIds:[];
+      CSET_LIST.forEach(s=>{ if(ok.indexOf(s.id)<0||!s._pending) return; if(sent[s.id]===s&&(s._rev||0)===(sent["r"+s.id]||0)) delete s._pending; else again=true; }); csetPersist_(); if(j&&j.ok===false&&j.error) toast("The Sheet did not keep the setup: "+j.error,true); }).catch(()=>{}));
+    pend.forEach(s=>{ sent["r"+s.id]=s._rev||0; }); }
+  if(dels.length) jobs.push(sheetPost_({_action:"exsetdel", ids:dels}).then(j=>{ if(j&&j.ok){ try{ STORE&&STORE.setItem("fi_exsetdel",JSON.stringify(csetDels_().filter(x=>dels.indexOf(x)<0))); }catch(e){} } }).catch(()=>{}));
+  Promise.all(jobs).then(()=>{ _csetPushing=false; _csetMut++; csetFill_(); if(again||csetDels_().some(x=>dels.indexOf(x)<0)||CSET_LIST.some(s=>s._pending&&!sent[s.id])) csetPush_(); }); }
 try{ window.addEventListener("online",()=>setTimeout(()=>csetFetch_(true),5000)); setTimeout(()=>{ try{ csetFetch_(true); }catch(e){} },15000); }catch(e){}
 
 /* ---- the device's export choices: read into a setup, put from a setup, kept aside and put back ---- */
-const CSET_KEYS_=["fi_repTabs","fi_repCs","fi_repPs","fi_repWord","fi_gxcols","fi_gxcolsV","fi_cpkg","fi_deliver"];
+const CSET_KEYS_=["fi_repTabs","fi_repCs","fi_repPs","fi_repWord","fi_repPh","fi_noQl","fi_gxcols","fi_gxcolsV","fi_cpkg","fi_deliver"];
 function csetSnap_(){ const o={}; CSET_KEYS_.forEach(k=>{ try{ o[k]=STORE?STORE.getItem(k):null; }catch(e){ o[k]=null; } }); return o; }
 function csetRestore_(o){ if(!o) return; CSET_KEYS_.forEach(k=>{ try{ if(!STORE) return; if(o[k]==null) STORE.removeItem(k); else STORE.setItem(k,o[k]); }catch(e){} }); }
 function csetFromDevice_(){ let word=false; try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){}
-  const cp=cpOpts_(); return {tabs:repTabsGet_(), cs:repCsGet_(), ps:repPsGet_(), word, gxCols:gxCfChosen_(), gxV:GX_CF_V_, gxPhotos:"in",
-    pkg:{as:cp.as, title:cp.title, maps:cp.maps, mftip:cp.mftip, saved:cp.saved, compPages:cp.compPages, mapMode:cp.mapMode, comps:cp.comps, plots:cp.plots, photos:cp.photos, per:cp.per, intro:cp.intro||""}, deliver:deliverHow_("mail")}; }
+  const cp=cpOpts_(); return {tabs:repTabsGet_(), cs:repCsGet_(), ps:repPsGet_(), word, photos:repPhOn_(), noql:repNoQlOn_(), gxCols:gxCfChosen_(), gxV:GX_CF_V_, gxPhotos:"in",
+    pkg:{as:cp.as, title:cp.title, maps:cp.maps, mftip:cp.mftip, saved:cp.saved, compPages:cp.compPages, mapMode:cp.mapMode, comps:cp.comps, plots:cp.plots, photos:cp.photos, per:cp.per, intro:cp.intro||""}, deliver:deliverHow_()}; }
 function csetToDevice_(o){ o=o||{}; try{ if(!STORE) return;
   STORE.setItem("fi_repTabs",JSON.stringify(o.tabs||{})); STORE.setItem("fi_repCs",JSON.stringify(o.cs||{})); STORE.setItem("fi_repPs",JSON.stringify(o.ps||{})); STORE.setItem("fi_repWord",o.word?"1":"0");
+  /* v601: the photos and the "leave out quality class" ticks travel with the setup (they stayed on the device it was made on); one saved before leaves them as they are here */
+  if(o.photos!==undefined) STORE.setItem("fi_repPh",o.photos?"1":"0"); if(o.noql!==undefined) STORE.setItem("fi_noQl",o.noql?"1":"0");
   if(Array.isArray(o.gxCols)) gxCfSave_(o.gxV===GX_CF_V_?o.gxCols:gxCfFix_(o.gxCols));      /* v572: a setup saved earlier gets REGNINDX for SITEINDEX */
   const cp=Object.assign({}, cpOpts_(), {as:"pdf"}, o.pkg||{});      /* v600: a setup saved before the JPEG maps is a PDF, whatever this device made last */ cp.cs=REP_CS_.filter(c=>repCsOn_(o.cs||{},c[0])).map(c=>c[0]); cp.ps=REP_PS_.filter(c=>repCsOn_(o.ps||{},c[0])).map(c=>c[0]);      /* v580: the off-until-ticked ones stay off */ cpSaveOpts_(cp);
   if(o.deliver) deliverSet_(o.deliver); }catch(e){} }
@@ -19502,18 +19590,26 @@ function csetAllTracts_(extra){ const s={}; propTracts_().forEach(t=>{ s[propK_(
 function csetKnown_(t){ return propTracts_().some(x=>propK_(x)===propK_(t)); }
 
 /* ---- the list ---- */
-function csetOpen_(){ csetFetch_(false, ()=>{ try{ if(($("infoSheet")||{}).style&&$("infoSheet").style.display!=="none"&&$("csetList")) $("csetList").innerHTML=csetListHtml_(); }catch(e){} });
+/* v601 (Chris: "add a back button in the saved clients setup"): Back on every page of it. The list goes back to the ☰ Menu's reports; a
+   setup goes back to the list, or to the page its 💾 Save as a client setup was tapped on. Changes not saved are asked about first. */
+let _csetBackTo=null, _csetWas="";
+function csetBackBtn_(fn,label){ return `<button type="button" class="btn ghost sheetGo csetBack" style="width:100%;margin-top:8px" onclick="${fn}()">◂ ${label}</button>`; }
+function csetFormKey_(){ try{ return JSON.stringify([String((($("csetName")||{}).value)||""), csetChosen_("csetT"), csetReadForm_()]); }catch(e){ return ""; } }
+function csetBackMenu_(){ closeInfoSheet_(); openMore(); try{ $("mgReports").open=true; }catch(e){} }
+function csetBackEdit_(){ if(_csetWas&&csetFormKey_()!==_csetWas&&!confirm("Leave without saving the changes to this setup?")) return;
+  const to=_csetBackTo; closeInfoSheet_(); _csetBackTo=null; if(to) to(); else csetOpen_(); }
+function csetOpen_(){ csetFetch_(true, csetFill_);
   showInfoSheet_("💼 Saved client setups",
     `<div style="font-size:13px;line-height:1.45;color:#cfe6d4;margin-bottom:10px">A setup keeps a client project's properties and the exports you make for it — the Excel report with its worksheets and columns, the PDF summary, the geodatabase, the client package, the compartment areas — so the next production is one tap. Properties can be added or left out each time. Kept on the Sheet, so every device of the account has them.</div>`+
     `<div id="csetList">${csetListHtml_()}</div>`+
-    `<button type="button" class="btn submit" style="width:100%;margin-top:10px" onclick="csetEdit_(null)">＋ New setup</button>`); }
+    `<button type="button" class="btn submit sheetGo" style="width:100%" onclick="csetEdit_(null)">＋ New setup</button>`+csetBackBtn_("csetBackMenu_","Back to the menu")); }
 function csetListHtml_(){ const L=CSET_LIST.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));
-  if(!L.length) return `<div class="hint" style="padding:6px 0;line-height:1.45">No setups yet. Make one here, or with <b>💾 Save as a client setup</b> in the Inventory report, the geodatabase or the client package.</div>`;
+  if(!L.length) return csetStateHtml_()+`<div class="hint" style="padding:6px 0;line-height:1.45">No setups yet. Make one here, or with <b>💾 Save as a client setup</b> under 📊 Download Excel workbook and photos, the geodatabase or the client package.</div>`;
   return L.map(s=>{ const n=(s.tracts||[]).length, miss=(s.tracts||[]).filter(t=>!csetKnown_(t)).length;
     return `<div style="border:1px solid #2f7a44;border-radius:10px;padding:9px 10px;margin:0 0 8px;background:#10240f">`+
       `<div style="font-size:15px;font-weight:600;color:#eafae8">${esc(s.name)}${s._pending?` <span style="font-size:11px;color:#e9c46a;font-weight:400">· not yet on the Sheet</span>`:""}</div>`+
       `<div style="font-size:12px;color:#a9c9b0;margin:2px 0 6px;line-height:1.4">${n} propert${n===1?"y":"ies"}${miss?` <span style="color:#e9c46a">(${miss} not on this device)</span>`:""} · ${esc(csetOutsTxt_(s))}${s.by?` · by ${esc(String(s.by).replace(/@.*$/,""))}`:""}${s.at?` · ${esc(String(s.at).slice(0,10))}`:""}</div>`+
-      `<div style="display:flex;gap:6px"><button type="button" class="btn submit" style="flex:2;padding:8px" onclick="csetRun_('${s.id}')">▶ Make it again</button><button type="button" class="btn ghost" style="flex:1;padding:8px" onclick="csetEdit_('${s.id}')">✎ Change</button><button type="button" class="btn ghost" style="flex:none;padding:8px 10px" title="Copy" onclick="csetCopy_('${s.id}')">⧉</button><button type="button" class="btn ghost" style="flex:none;padding:8px 10px" title="Delete" onclick="csetDelete_('${s.id}')">🗑</button></div></div>`; }).join(""); }
+      `<div style="display:flex;gap:6px"><button type="button" class="btn submit" style="flex:2;padding:8px" onclick="csetRun_('${s.id}')">▶ Make it again</button><button type="button" class="btn ghost" style="flex:1;padding:8px" onclick="csetEdit_('${s.id}')">✎ Change</button><button type="button" class="btn ghost" style="flex:none;padding:8px 10px" title="Copy" onclick="csetCopy_('${s.id}')">⧉</button><button type="button" class="btn ghost" style="flex:none;padding:8px 10px" title="Delete" onclick="csetDelete_('${s.id}')">🗑</button></div></div>`; }).join("")+csetStateHtml_(); }
 
 /* ---- making or changing one ---- */
 function csetTractsHtml_(chosen, pfx){ const ch=new Set((chosen||[]).map(propK_)), all=csetAllTracts_(chosen);
@@ -19540,9 +19636,10 @@ function csetEdit_(id, preset){ const s=id?CSET_LIST.find(x=>x.id===id):null; if
       `<select id="csetPPer" style="width:100%;padding:7px;border-radius:8px;font-size:14px;margin:4px 0">${[1,2,4,6,9].map(n=>`<option value="${n}"${+pk.per===n?" selected":""}>Photo book: ${n} photo${n===1?"":"s"} a page</option>`).join("")}</select>`+
       `<div style="font-size:11px;color:#8fae95">The tables use the Compartment and Plot Summary columns chosen above.</div></div>`)+
     out("areas")+
-    deliverPick_("", o.deliver||"mail")+
+    deliverPick_("", o.deliver)+
     `<div style="font-size:12px;color:#a9c9b0;margin:6px 0 4px">Note (optional)</div><textarea id="csetNote" rows="2" placeholder="e.g. delivered each March; Gord wants the Word table" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:10px">${esc(o.note||"")}</textarea>`+
-    `<button type="button" class="btn submit" style="width:100%" onclick="csetSave_(${s?`'${s.id}'`:"null"})">💾 Save the setup</button>`, ()=>{ csetRestore_(_csetSnap); _csetSnap=null; }); }
+    `<button type="button" class="btn submit sheetGo" style="width:100%" onclick="csetSave_(${s?`'${s.id}'`:"null"})">💾 Save the setup</button>`+csetBackBtn_("csetBackEdit_","Back"), ()=>{ csetRestore_(_csetSnap); _csetSnap=null; });
+  _csetBackTo=(preset&&preset.back)||null; _csetWas=csetFormKey_(); }
 function csetReadForm_(){ const o=csetFromDevice_(); o.outs={}; CSET_OUTS_.forEach(x=>{ const c=$("csetO_"+x[0]); if(c&&c.checked) o.outs[x[0]]=true; });
   try{ gxFldRead_(); o.gxCols=gxCfChosen_(); }catch(e){}
   o.gxPhotos=((document.querySelector('input[name="csetGxPh"]:checked')||{}).value==="link")?"link":"in";
@@ -19556,12 +19653,12 @@ function csetSave_(id){ const name=String((($("csetName")||{}).value)||"").trim(
   const same=CSET_LIST.find(x=>x.id!==id&&String(x.name).toLowerCase()===name.toLowerCase()); if(same&&!confirm("“"+name+"” exists already. Replace it with this one?")) return;
   const keep=id||(same&&same.id)||csetNewId_();
   const s={id:keep, name, tracts, opts, by:String(cruiserEmail||cruiser||""), at:new Date().toISOString(), _pending:true};
-  CSET_LIST=CSET_LIST.filter(x=>x.id!==keep); CSET_LIST.push(s); csetPersist_(); csetPush_(); if(!_csetOk) csetFetch_(true);
+  CSET_LIST=CSET_LIST.filter(x=>x.id!==keep); CSET_LIST.push(s); _csetMut++; csetPersist_(); csetPush_();
   toast("💾 Saved the setup “"+name+"”"+(_csetOk?"":" on this device — it goes to the Sheet after the office updates it"));
   csetRestore_(_csetSnap); _csetSnap=null; csetOpen_(); }
 function csetCopy_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s) return; csetEdit_(null, {name:s.name+" (copy)", tracts:(s.tracts||[]).slice(), opts:JSON.parse(JSON.stringify(s.opts||{}))}); }
 function csetDelete_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s||!confirm("Delete the setup “"+s.name+"”? Files already made are not affected.")) return;
-  CSET_LIST=CSET_LIST.filter(x=>x.id!==id); csetPersist_(); if(!s._pending||_csetOk){ const d=csetDels_(); if(d.indexOf(id)<0) d.push(id); try{ STORE&&STORE.setItem("fi_exsetdel",JSON.stringify(d)); }catch(e){} }
+  CSET_LIST=CSET_LIST.filter(x=>x.id!==id); _csetMut++; csetPersist_(); if(!s._pending||_csetOk){ const d=csetDels_(); if(d.indexOf(id)<0) d.push(id); try{ STORE&&STORE.setItem("fi_exsetdel",JSON.stringify(d)); }catch(e){} }
   csetPush_(); const L=$("csetList"); if(L) L.innerHTML=csetListHtml_(); toast("Deleted “"+s.name+"”"); }
 
 /* ---- making it again ---- */
@@ -19574,7 +19671,7 @@ function csetRun_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s) return; cons
     `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 4px">What to make</div>`+CSET_OUTS_.map(x=>`<label ${lbl}><input type="checkbox" id="csetRO_${x[0]}" ${outs[x[0]]?"checked":""} ${cb}> ${x[1]}</label>`).join("")+
     `<div style="font-size:12px;color:#8fae95;margin:6px 0 8px">${(s.opts&&s.opts.deliver)==="dl"?"⬇ Each file downloads to this device":"✉ Each file is emailed to "+(mailNeedsEmail_()?"you (add your email in “Entered by” first)":esc(mailToWords_()))} — change it with ✎ Change.</div>`+
     `<div id="csetProg" style="font-size:13px;line-height:1.5;min-height:1.4em;margin:4px 0 6px;color:#e8f0e6"></div><div id="gxProg" style="font-size:12px;color:#a9c9b0"></div><div id="cpProg" style="font-size:12px;color:#a9c9b0;margin-bottom:8px"></div>`+
-    `<button type="button" id="csetGo" class="btn submit" style="width:100%" onclick="csetGo_('${s.id}')">▶ Make them</button>`); }
+    `<button type="button" id="csetGo" class="btn submit sheetGo" style="width:100%" onclick="csetGo_('${s.id}')">▶ Make them</button>`+csetBackBtn_("csetOpen_","Back to the client setups")); }
 function csetSay_(h){ const e=$("csetProg"); if(e) e.innerHTML+=h+"<br>"; }
 /* the Excel report's request from the setup's worksheet and column choices (put on the device just before) */
 function csetXlsxQ_(){ const tb=repTabsParam_(); return (tb||"")+repCsParam_()+repPsParam_(); }
@@ -19582,7 +19679,7 @@ async function csetGo_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s||_csetBu
   const tracts=csetChosen_("csetR"); if(!tracts.length){ toast("Tick at least one property",true); return; }
   const outs={}; CSET_OUTS_.forEach(x=>{ const c=$("csetRO_"+x[0]); if(c&&c.checked) outs[x[0]]=true; }); if(!Object.keys(outs).length){ toast("Tick at least one thing to make",true); return; }
   if(!connected||isOffline()){ if(outs.xlsx||outs.pdf||outs.gx||outs.pkg){ toast("Needs a connection to the Sheet",true); return; } }
-  if(($("csetKeep")||{}).checked){ s.tracts=tracts.slice(); s.at=new Date().toISOString(); s._pending=true; csetPersist_(); csetPush_(); }
+  if(($("csetKeep")||{}).checked){ s.tracts=tracts.slice(); s.at=new Date().toISOString(); s._pending=true; s._rev=(s._rev||0)+1; _csetMut++; csetPersist_(); csetPush_(); }
   const o=s.opts||{}, how=o.deliver==="dl"?"dl":"mail", dl=how==="dl"?"&dl=1":"", joined=tracts.join("\n"), snap=csetSnap_();
   _csetBusy=true; const b=$("csetGo"); if(b) b.disabled=true; const pe=$("csetProg"); if(pe) pe.innerHTML="";
   try{
@@ -19590,7 +19687,7 @@ async function csetGo_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s||_csetBu
     if(outs.xlsx){ if(o.tabs&&repTabsParam_()===null) csetSay_("⚠ Excel report: no worksheet ticked in the setup — left out");
       else { csetSay_("📊 Excel report for "+esc(tracts.join(", "))+" — "+(how==="dl"?"downloads":"emailed")+" when the Sheet has made it");
         emailReport(joined, csetXlsxQ_()+dl, (ok,err)=>csetSay_(ok?"📊 Excel report — "+(how==="dl"?"downloaded":"emailed"):"⚠ 📊 Excel report: "+esc(String(err||"not made")))); } }
-    if(outs.pdf){ csetSay_("📄 PDF summary — "+(how==="dl"?"downloads":"emailed")+" when ready"); emailSummaryPdf(joined, dl); }
+    if(outs.pdf){ csetSay_("📄 PDF summary — "+(how==="dl"?"downloads":"emailed")+" when ready"); emailSummaryPdf(joined, dl, true); }
     if(outs.areas){ for(const t of tracts){ if(!areaTracts_().some(x=>propK_(x)===propK_(t))){ csetSay_("📐 "+esc(t)+": no compartments on this device — left out"); continue; }
         try{ await areaXlsx_(t, how); csetSay_("📐 Compartment areas — "+esc(t)); }catch(e){ csetSay_("⚠ 📐 "+esc(t)+": "+esc(String(e&&e.message||e))); } } }
     if(outs.gx){ csetSay_("🗂 Geodatabase for "+esc(tracts.join(", "))+" — building…");
@@ -19603,16 +19700,16 @@ async function csetGo_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s||_csetBu
 /* ---- 💾 Save as a client setup — from the Inventory report, the geodatabase and the client package ---- */
 function csetSaveFromReport_(){ let t=""; try{ t=repTracts_(); }catch(e){} if(String(t).indexOf(AREA_ONLY_)===0){ toast("A setup needs properties with plots — or tick 📐 Compartment areas in ＋ New setup",true); return; }
   try{ repTabsSave_(); repCsSave_(); repPsSave_(); }catch(e){}
-  const tr=t?String(t).split("\n").filter(Boolean):propTracts_(); try{ closeReportModal(); }catch(e){} csetEdit_(null, {tracts:tr, opts:{outs:{xlsx:true}}}); }
+  const tr=t?String(t).split("\n").filter(Boolean):propTracts_(); try{ closeReportModal(); }catch(e){} csetEdit_(null, {tracts:tr, opts:{outs:{xlsx:true}}, back:()=>openReportModal(t?tr:[])}); }
 function csetSaveFromGx_(){ let tv=(($("gxTract")||{}).value)||"*"; const tr=tv==="~"?[...document.querySelectorAll(".gxMt")].filter(i=>i.checked).map(i=>i.value):(tv==="*"?propTracts_():[tv]);
   try{ gxFldRead_(); }catch(e){} const ph=((document.querySelector('input[name="gxPh"]:checked')||{}).value==="link")?"link":"in";
-  csetEdit_(null, {tracts:tr, opts:{outs:{gx:true}, gxPhotos:ph, gxCols:gxCfChosen_(), gxV:GX_CF_V_}}); }
+  csetEdit_(null, {tracts:tr, opts:{outs:{gx:true}, gxPhotos:ph, gxCols:gxCfChosen_(), gxV:GX_CF_V_}, back:gxOpen_}); }
 function csetSaveFromPkg_(){ const o=cpOpts_(), v=id=>$(id);
   ["title","maps","mftip","saved","comps","compPages","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
   o.mapMode=(v("cpMapMode")||{}).value||o.mapMode; o.per=+((v("cpPer")||{}).value||o.per); o.intro=String((v("cpIntro")||{}).value||o.intro||"").slice(0,600);
   const cs={}, ps={}; const csOn=cpColsRead_("cpC_",REP_CS_), psOn=cpColsRead_("cpP_",REP_PS_); REP_CS_.forEach(c=>{ if(csOn.indexOf(c[0])<0) cs[c[0]]=false; else if(REP_CS_OFF0_.indexOf(c[0])>=0) cs[c[0]]=true; }); REP_PS_.forEach(c=>{ if(psOn.indexOf(c[0])<0) ps[c[0]]=false; else if(REP_CS_OFF0_.indexOf(c[0])>=0) ps[c[0]]=true; });
   const t=((v("cpTract")||{}).value)||"";
-  csetEdit_(null, {tracts:t?[t]:[], opts:{outs:{pkg:true}, cs, ps, pkg:{as:cpAsGet_(), title:o.title, maps:o.maps, mftip:o.mftip, saved:o.saved, compPages:o.compPages, mapMode:o.mapMode, comps:o.comps, plots:o.plots, photos:o.photos, per:o.per, intro:o.intro}}}); }
+  csetEdit_(null, {tracts:t?[t]:[], opts:{outs:{pkg:true}, cs, ps, pkg:{as:cpAsGet_(), title:o.title, maps:o.maps, mftip:o.mftip, saved:o.saved, compPages:o.compPages, mapMode:o.mapMode, comps:o.comps, plots:o.plots, photos:o.photos, per:o.per, intro:o.intro}}, back:cpOpen_}); }
 
 /* ============ v548 — 📦 Client package: maps, compartment table, plot table, photo book — one PDF ============
    Chris, 2026-12-09 19:08: "an option to include a PDF of the plot photos with a user option to select how many photos per page are shown
@@ -20094,7 +20191,7 @@ function bndOnComps_(t, b){ try{ b=(b||[]).filter(r=>r&&r.length>=3); if(!b.leng
     return n>0&&near>=n*0.7; }catch(e){ return false; } }
 /* v430 — what the map draws for a property's outline: its perimeter, cleaned the same way, cached per outline */
 const _bndShowC={};
-function bndShow_(tract, rings){ if(!Array.isArray(rings)||!rings.length) return []; const key=propK_(tract)+"|"+rings.length+"|"+JSON.stringify(rings).length;
+function bndShow_(tract, rings){ if(!Array.isArray(rings)||!rings.length) return []; const js=JSON.stringify(rings), key=propK_(tract)+"|"+rings.length+"|"+js.length+"|"+baseH_(js);      /* v601: and what it says — an outline changed to one of the same length kept its old shape on maps */
   if(_bndShowC[key]) return _bndShowC[key]; let out=rings; try{ const pa=propGet_(tract)||{}, d=bndDissolveWhy_(rings, !!pa.bndAuto||rings===_ovAutoRaw_||bndOnComps_(tract,rings));      /* v520: made from compartments — every part kept */ if(d&&d.rings&&d.rings.length) out=d.rings; }catch(e){} _bndShowC[key]=out; return out; }
 /* v422 — the property sheet's button: dissolve the saved outline to its perimeter now, and say why if it cannot */
 function propDissolveBnd_(){ const t=_ppTract; if(!t) return; const p=propGet_(t)||{}; const b=Array.isArray(p.boundary)?p.boundary:[];
