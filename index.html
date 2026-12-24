@@ -343,6 +343,14 @@ try{ (function(){
   .bpop .leaflet-popup-content{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
   .bpop .bpc{ display:flex; flex-direction:column; min-height:0; flex:1 1 auto; }
   .bpop .bpc > .bpb{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; }
+  /* v599 (Chris, 2026-12-24, screen review, "The 9 faults"): the outdoor-contrast rules above turn the small green text pale, for the dark screens — on
+     this WHITE bubble that made the labels 2.1 to 1. Here they are dark; the Marking table keeps its own dark card (.bpDark). */
+  body .bpop [style*="color:#5a7a62"], body .bpop [style*="color:#7a9a76"], body .bpop [style*="color:#8fae95"], body .bpop [style*="color:#a9c9b0"]{ color:#2f4a36 !important; }
+  body .bpop .bpDark [style*="color:#5a7a62"], body .bpop .bpDark [style*="color:#7a9a76"], body .bpop .bpDark [style*="color:#8fae95"], body .bpop .bpDark [style*="color:#a9c9b0"]{ color:#cfe3d2 !important; }
+  .leaflet-container .bpop a.leaflet-popup-close-button{ width:44px; height:44px; font:700 26px/44px system-ui; color:#16271a; z-index:2; }
+  .bpop .leaflet-popup-content > div > b:first-child{ display:block; padding-right:34px; }
+  .bpop .bpTab{ cursor:pointer; display:inline-flex; align-items:center; min-height:38px; padding:0 9px; border-radius:8px; border:1px solid #7f9c86; background:#eef4ea; color:#14261a; font:700 14px system-ui; }
+  .bpop .bpTab.on{ border-color:#16271a; background:#16271a; color:#fff; }
   /* …and the Live crew box (top left, drawn over the map) no longer covers the bubble's name and tabs while it is open */
   body.pop-open .live-legend{ display:none !important; }
   /* Saved-plot pins carry two label states. "full" is every ticked field, one per line; "min" is the
@@ -404,6 +412,7 @@ try{ (function(){
   /* more menu */
   .more-list{ display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
   .more-list button{ text-align:left; padding:13px 14px; border-radius:9px; border:1px solid var(--line2,#33623a); background:#16271a; color:#e8f0e6; font:inherit; font-size:16px; cursor:pointer; }      /* v560: 14 → 16 px, easier for older eyes */
+  #moreMenu .modal-card{ padding-top:0; }      /* v599: the scrolled items showed in the gap above the sticky Menu title */
   .mgroup{ border:1px solid #24402a; border-radius:10px; overflow:hidden; background:#0f1e0d; transition:border-color .15s, box-shadow .15s; }
   .mgroup[open]{ border-color:#e8b84b; box-shadow:0 0 0 1px rgba(232,184,75,.35); background:#141f10; }
   .mgroup>summary{ list-style:none; cursor:pointer; padding:14px 14px; font:700 16px system-ui; color:#8fe6a0; background:#12251a; display:flex; align-items:center; justify-content:space-between; }
@@ -543,8 +552,9 @@ try{ (function(){
   .st{ font-family:var(--mono); font-size:11px; padding:2px 6px; border-radius:5px }
   .st.sent{ background:#163322; color:#7fd0a0; border:1px solid #2f4a39 }
   .st.queued{ background:#33240f; color:var(--warn); border:1px solid #5a4420 }
-  .tbtn{ border:1px solid var(--line2); background:var(--field); color:var(--text); border-radius:7px; padding:6px 9px; font-size:12px; cursor:pointer; margin-right:5px }
-  .tbtn.del{ color:#f0a085; border-color:#5a3324 }
+  .tbtn{ border:1px solid var(--line2); background:var(--field); color:var(--text); border-radius:7px; padding:0 12px; min-height:44px; font-size:14px; white-space:nowrap; cursor:pointer }
+  .tacts{ display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end }      /* v599: Delete ran out of its button beside a small Edit */
+  .tbtn.del{ width:auto; margin:0; color:#f0a085; border-color:#5a3324 }
 
   .footnote{ font-size:11.5px; color:var(--muted); text-align:center; padding:4px 16px 0; line-height:1.6 }
   .pill{ display:inline-block; font-family:var(--mono); font-size:11px; background:#101714; border:1px solid var(--line2);
@@ -611,16 +621,21 @@ try{ (function(){
   .toast{ position:fixed; left:50%; bottom:98px; transform:translateX(-50%) translateY(20px); opacity:0;
     background:#05221350; background:#0a3320; border:1px solid #2f9d59; color:#dffbe9; padding:11px 18px; border-radius:999px;
     font-size:13.5px; font-weight:600; z-index:5700; transition:opacity .25s,transform .25s; pointer-events:none; box-shadow:0 8px 26px rgba(0,0,0,.5);
-    border-radius:12px; width:max-content; max-width:min(92vw,520px); text-align:center; line-height:1.4; }      /* v470: a bar, not a big oval
+    border-radius:12px; width:max-content; max-width:min(92vw,520px); text-align:center; line-height:1.4; }      /* v470: a bar, not a big oval */      /* v599: this note was never closed, so everything down to the v474 note was ignored — no message at the bottom of the screen has shown since v470 */
   .toast.show{ opacity:1; transform:translateX(-50%) translateY(0) }
+  .toast.up{ bottom:auto; top:calc(12px + env(safe-area-inset-top)); }
   .toast.err{ background:#2a1813; border-color:#5a3324; color:#ffd9c9 }
   @media (max-width:480px){
     .grid.three{ grid-template-columns:1fr 1fr 1fr }
+    /* v599 (Chris, 2026-12-24, screen review, "The 9 faults"): Now ran off the card on a phone, and Lon and Lat were cut short */
+    .grid.three.gpsGrid{ grid-template-columns:1fr } .dateRow{ flex-direction:column } .dateRow input{ min-width:0; width:100% }
     .rep.tree{ grid-template-columns:1.3fr .85fr 1fr } .rep.tree .del{ grid-column:3; justify-self:end; width:42px }
   }
   @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
   /* v474: species · DBH · quality get the row; class and logs only when switched on or already filled */
   #treeRows .rep.tree{ grid-template-columns:1.6fr 1fr 1.15fr auto; }
+  #treeRows .cpnote{ grid-column:1/-1; align-items:center; gap:10px; font:600 13px/1.3 system-ui; color:#ffd7d0; } #treeRows .cpnote span{ flex:1; }      /* v599 */
+  #treeRows .cpok{ flex:none; min-height:44px; padding:0 14px; border-radius:9px; border:1px solid #5fae72; background:#2f6b3a; color:#fff; font:700 14px system-ui; cursor:pointer; }
   #treeRows .rep.tree .tx{ display:none; }
   body.tree-extra #treeRows .rep.tree .tx, #treeRows .rep.tree.has-tx .tx{ display:block; }      /* on a second line, same widths */
   #treeRows .rep.tree .del{ grid-row:1; grid-column:4; width:44px; }
@@ -721,10 +736,10 @@ try{ (function(){
         <div><label>Stand ID <span class="code">STANDID</span></label><select id="STANDID"></select></div>
         <div><label>Plot # <span class="code">PLOTNUM</span></label><select id="PLOTNUM"></select></div>
         <div class="full"><label>Date / time <span class="code">DATE</span></label>
-          <div class="row-inline"><input id="DATE" type="datetime-local" step="1"><button class="btn-mini" type="button" onclick="setNow()">Now</button></div></div>
+          <div class="row-inline dateRow"><input id="DATE" type="datetime-local" step="1"><button class="btn-mini" type="button" onclick="setNow()">Now</button></div></div>
       </div>
       <div class="grouphd">GPS position</div>
-      <div class="grid three">
+      <div class="grid three gpsGrid">
         <div><label>Lon <span class="code">X</span></label><input id="X" type="number" inputmode="decimal" step="any"></div>
         <div><label>Lat <span class="code">Y</span></label><input id="Y" type="number" inputmode="decimal" step="any"></div>
         <div><label>Elev <span class="code">Z</span></label><input id="Z" type="number" inputmode="decimal" step="any"></div>
@@ -1259,7 +1274,7 @@ try{ (function(){
 
 <div class="modal" id="moreMenu" style="display:none" onclick="if(event.target===this)closeMore()">
   <div class="modal-card">
-    <div class="modal-title" style="display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);padding:6px 0 12px;margin:0 0 8px;z-index:2">Menu <button type="button" onclick="closeMore()" style="background:#16271a;border:1px solid #33623a;border-radius:8px;color:#cdebcf;width:40px;height:40px;font-size:20px;line-height:1;cursor:pointer;flex:none" aria-label="Close">✕</button></div>
+    <div class="modal-title" style="display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);padding:14px 0 12px;margin:0 0 8px;z-index:2">Menu <button type="button" onclick="closeMore()" style="background:#16271a;border:1px solid #33623a;border-radius:8px;color:#cdebcf;width:40px;height:40px;font-size:20px;line-height:1;cursor:pointer;flex:none" aria-label="Close">✕</button></div>
       <div class="more-list">      <!-- v489: the wrapper that styles the menu buttons had been lost; restored -->
       <!-- v560 menu review (Chris, 2026-12-12: "I find it somewhat confusing, particularly in the menu, as some things seem to be
            overlapping. This app needs to be user-friendly for a novice, particularly a person who is in their late 70s and does not
@@ -1572,7 +1587,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-24 · v598";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-24 · v599";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -2428,7 +2443,8 @@ function netOk_(){ _netOkAt=Date.now(); if(_netBad && _netBad<_netOkAt){ _netBad
 let toastT; function toast(msg,err){
   if(err && NET_SHEET_RE.test(String(msg))){ netNote_(msg); if(Date.now()-_netToastAt<5*60000) return; _netToastAt=Date.now(); msg="The Sheet isn't answering — check your signal and try again. Your work is safe on this device (tap ● at the top for details)."; }
   else if(err && NET_BG_RE.test(String(msg))){ netNote_(msg); if(Date.now()-_netToastAt<5*60000) return; _netToastAt=Date.now(); msg="No connection to the Sheet or the map service right now — your work is safe on this device"; err=false; }
-  const t=$("toast"); t.textContent=msg; t.className="toast show"+(err?" err":""); clearTimeout(toastT); toastT=setTimeout(()=>t.className="toast",2100); }
+  const t=$("toast"); t.textContent=msg; let up=false; try{ up=["infoSheet","dataSheet"].some(id=>{ const e=$(id); return e&&e.style.display==="flex"; })||[...document.querySelectorAll(".modal")].some(e=>e.style.display==="flex"); }catch(e){}      /* v599: over a sheet, at the top — its buttons are at the bottom */
+  t.className="toast show"+(up?" up":"")+(err?" err":""); clearTimeout(toastT); toastT=setTimeout(()=>t.className="toast",Math.min(9000,Math.max(2500,String(msg).length*60))); }      /* v599: long enough to read — it was 2.1 s for any length */
 
 opts($("TEXTURE"),DOM.TEXTURE); opts($("MOISTURE"),DOM.MOISTURE); opts($("DEPTH"),DOM.DEPTH);
 opts($("TOPOGRAPHY"),DOM.TOPOGRAPHY); opts($("ROCKINESS"),DOM.ROCKINESS);
@@ -2829,7 +2845,7 @@ function addTree(v,scroll){
     `<div><label class="n">qual</label><select class="t_q"></select></div>`+
     `<div class="tx"><label class="n">class</label><select class="t_ql"></select></div>`+
     `<div class="tx"><label class="n">logs (8 ft)</label><select class="t_logs"></select></div>`+      /* v474: shown only when wanted (☰ Class & logs) or already filled */
-    `<button class="del" type="button" aria-label="Remove tree">×</button>`;
+    `<button class="del" type="button" aria-label="Remove tree">×</button><div class="cpnote" style="display:none"><span></span><button type="button" class="cpok">✓ Accept</button></div>`;
   treeRows.appendChild(div);
   sppSelect(div.querySelector(".t_sp"));
   opts(div.querySelector(".t_s"),DOM.DBH); opts(div.querySelector(".t_q"),DOM.TREEQ);
@@ -2855,11 +2871,20 @@ function addTree(v,scroll){
   // species: clear on change, and also on blur — re-picking the SAME species fires no change event
   const clearSp=()=>{ if(spSel.value && spSel.value!==ADD_SENTINEL) spSel.classList.remove("needs-entry"); flagDbh_(); };
   spSel.addEventListener("change",clearSp); spSel.addEventListener("blur",clearSp);
+  /* v599 (Chris, 2026-12-24: "I do not want to have additional steps that must be taken to accept that information … the user has to be
+     aware"; then "include a button … to confirm that acceptance, of the tree that is still highlighted in red. For each of those trees"):
+     a line under the row says what was copied, with one button that accepts both. Optional — Submit does not ask (Chris: "No, that's fine"). */
+  const cpNote_=()=>{ const n=div.querySelector(".cpnote"); if(!n) return; const w=[];
+    if(prev && hasSpp_() && spSel.classList.contains("needs-entry")) w.push("Species"); if(prev && !dbhMissing_() && dbhSel.classList.contains("needs-dbh")) w.push("DBH");
+    n.style.display=w.length?"flex":"none"; n.querySelector("span").textContent=w.length?w.join(" and ")+" copied from the last tree":""; };
+  div.querySelector(".cpok").onclick=()=>{ if(hasSpp_()) spSel.classList.remove("needs-entry"); if(!dbhMissing_()) dbhSel.classList.remove("needs-dbh"); cpNote_(); };
+  [spSel,dbhSel].forEach(e=>{ e.addEventListener("change",cpNote_); e.addEventListener("blur",cpNote_); });
   if(v){ setSel(spSel,v.sp); setSel(dbhSel,v.s); setSel(div.querySelector(".t_q"),v.q);
          setSel(div.querySelector(".t_ql"),v.ql); setSel(div.querySelector(".t_logs"),v.logs);
          treeTxMark_(div); flagDbh_(); }   // a loaded or imported row missing its size is red on sight, not on submit
   else { spSel.value = prevSpp; dbhSel.value = prevDbh;
          dbhSel.classList.add("needs-dbh"); spSel.classList.add("needs-entry");   // set/confirm the species for this tree
+         cpNote_();
          div.querySelector(".t_q").value = "AGS"; }
   [div.querySelector(".t_ql"), div.querySelector(".t_logs")].forEach(el=>el.addEventListener("change",()=>treeTxMark_(div)));
   div.querySelector(".del").onclick=()=>{ div.remove(); renumberTrees(); updateTally(); };
@@ -4182,7 +4207,7 @@ function renderSaved(){
           :p._sent?`<span class="st sent">in Sheet</span>${keepTag_(p)}`
             :(p._posted?`<span class="st queued" title="Posted, but the Sheet has not confirmed it yet — it will be sent again">confirming</span>`
                        :`<span class="st queued">queued</span>`)}</td>
-      <td style="text-align:right"><button class="tbtn" onclick="editPlot(${i})">Edit</button>${p._sent?"":`<button class="tbtn" onclick="resend(${i})">Send</button>`}<button class="tbtn del" onclick="delPlot(${i})" title="Delete this plot">🗑 Delete</button></td></tr>`).join("")+
+      <td><div class="tacts"><button class="tbtn" onclick="editPlot(${i})">Edit</button>${p._sent?"":`<button class="tbtn" onclick="resend(${i})">Send</button>`}<button class="tbtn del" onclick="delPlot(${i})" title="Delete this plot">🗑 Delete</button></div></td></tr>`).join("")+
     `</tbody></table>`;
   // Audit set (imported past plots) — shown separately, editable, with duplicate flags.
   { const pb=$("pushAuditBtn"), cb=$("clearAuditBtn"), lb=$("auditLabelBtn"), asb=$("auditSumBtn"), iab=$("includeAuditBtn");
@@ -4198,7 +4223,7 @@ function renderSaved(){
       auditPlots.map((p,i)=>`<tr><td class="num">${esc(p.STANDID||"—")}</td><td class="num">${esc(p.PLOTNUM||"—")}</td>
         <td class="num">${p._trees||0}</td>
         <td>${p._done?`<span class="st" style="background:#12401f;color:#5fd98a">done ✓</span>`:(p._dup?`<span class="st" style="background:#4a3a12;color:#e8c86a">dup?</span>`:`<span class="st" style="background:#12324a;color:#7ab0d8">imported</span>`)}</td>
-        <td style="text-align:right"><button class="tbtn" onclick="editAudit(${i})">Edit</button><button class="tbtn del" onclick="delAudit(${i})" title="Remove imported plot">🗑</button></td></tr>`).join("")+
+        <td><div class="tacts"><button class="tbtn" onclick="editAudit(${i})">Edit</button><button class="tbtn del" onclick="delAudit(${i})" title="Remove imported plot">🗑 Remove</button></div></td></tr>`).join("")+
       `</tbody></table>`;
   }
 }
@@ -7042,7 +7067,7 @@ function archRender_(){
       `<div id="archMap" style="margin:4px 0 8px"></div>`+
       `<div id="archYears"></div>`+
       (waiting?`<div style="background:#2a2410;border:1px solid #7a6a2a;border-radius:8px;padding:8px;margin:6px 0;font-size:12.5px;color:#f0e2b0">${waiting} plot${waiting===1?"":"s"} of ${esc(t)} on this device ${waiting===1?"is":"are"} not sent yet and will not be archived. Send ${waiting===1?"it":"them"} first if ${waiting===1?"it belongs":"they belong"} to the old inventory.</div>`:"")+
-      `<button type="button" id="archGo" class="btn submit" style="width:100%;margin:6px 0 4px" onclick="archGo_()" disabled>🗄 Archive the plots ticked</button>`;
+      `<button type="button" id="archGo" class="btn submit sheetGo" style="width:100%" onclick="archGo_()" disabled>🗄 Archive the plots ticked</button>`;
   }
   const G=I.groups||[];
   h+=`<div style="font:700 14px system-ui;color:#eafae8;margin:14px 0 6px">2 · Archived inventories</div>`;
@@ -7055,7 +7080,7 @@ function archRender_(){
       (ss.length>1?`<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12.5px;color:#a9c9b0">Bring back one compartment only</summary>`+ss.map((s,si)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(s)} <small>(${g.stands[s]})</small></span><button type="button" class="btn ghost" style="flex:none;padding:5px 10px" onclick="archBack_(${gi},${si})">↩ Bring back</button></div>`).join("")+`</details>`:"")+
     `</div>`; }).join("");
   h+=`<div class="hint" style="margin-top:10px;line-height:1.5">To <b>compare</b>: 📗 Reports → 📊 Inventory report → Worksheets → tick <b>Past inventory comparison</b>. To <b>see them on the map</b>: ◫ Layers → <b>🗄 Past inventory plots</b>.</div>`;
-  box.innerHTML=h; archYearsRender_();
+  box.innerHTML=h; sheetGoPin_(); archYearsRender_();
 }
 function archAllTick_(on){ document.querySelectorAll("#archStands .archS").forEach(x=>{ x.checked=on; }); archYearsRender_(); }
 function archPicked_(){ const out=[]; document.querySelectorAll("#archStands .archS").forEach(x=>{ if(x.checked) out.push(x.getAttribute("data-s")); }); return out; }
@@ -9806,7 +9831,7 @@ function renderBoundPopup_(){
                   : (a.notesSrc==="gemini-stats" ? "Stand summary — from the measured data" : "Crew notes");
         note=`<div style="margin-top:10px;padding:6px 8px;background:#eef4ea;border-left:3px solid #7aa77f;border-radius:4px">`+
           `<div style="font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:#5a7a62">${esc(tag)}</div>`+
-          `<div style="font-size:12px;color:#16271a;margin-top:2px">${esc(a.notes)}</div></div>`;
+          `<div style="font-size:14px;color:#16271a;margin-top:2px">${esc(a.notes)}</div></div>`;
       }
       rows+=row("Plots",a.nplots);
       STAND_AN_OPTS.forEach(([k,label])=>{ if(k==="nplots") return; const v=standAnVal_(a,k); if(v!=="") rows+=row(label,v); });
@@ -9819,7 +9844,7 @@ function renderBoundPopup_(){
         if(connected && !isOffline() && (Date.now()-standAnAt)>20000){ standAnAt=0; try{ standAnFetch_(true); }catch(e){} }
       }
     } else {
-      note=`<div style="color:#5a7a62;margin-top:3px;font-size:11px">No analysed plots in this compartment yet${(!connected||isOffline())?" (or you're offline)":""}.</div>`;
+      note=`<div style="color:#5a7a62;margin-top:3px;font-size:14px">No analysed plots in this compartment yet${(!connected||isOffline())?" (or you're offline)":""}.</div>`;
     }
   } else if(_bpView==="species" || _bpView==="marking"){
     const pick=bpPlotsFor_(f);
@@ -9834,7 +9859,7 @@ function renderBoundPopup_(){
       s=computeStand(pick.plots, summaryInclSmall);
     } else s=computeStand(pick.plots, summaryInclSmall);
     const bpWhy=bpDetailBusy[key]?"busy":(!connected||isOffline())?"offline":(bpDetailFail[key]&&Date.now()-bpDetailFail[key]<60000)?"failed":cached===null?"none":"";      // v533
-    if(_bpView==="species") note=(bpWhy==="busy"&&!(s&&s.nplots)?`<div style="color:#2f4a36;font-size:11px;margin-top:3px">Asking the Sheet for this compartment's plots…</div>`:bpSpeciesHtml_(s))+bpBasis_(f,s.nplots||0,fromSheet,bpWhy);
+    if(_bpView==="species") note=(bpWhy==="busy"&&!(s&&s.nplots)?`<div style="color:#2f4a36;font-size:14px;margin-top:3px">Asking the Sheet for this compartment's plots…</div>`:bpSpeciesHtml_(s))+bpBasis_(f,s.nplots||0,fromSheet,bpWhy);
     else {
       const t=sizeClassHtml_(s, bpAreaFor_(f));
       /* sizeClassHtml_ is written for the dark Stand summary screen (pale greens on near-black) and
@@ -9844,8 +9869,8 @@ function renderBoundPopup_(){
       /* v363: the card now sets its own text colour. Cells with no colour of their own — the band
          totals, the All-species row, the bold headings — were inheriting the popup's dark ink and
          sitting dark-on-dark, unreadable here though fine on the Stand summary screen. */
-      note=(t?`<div style="background:#0f1e0d;color:#e6f2e6;border-radius:8px;padding:8px 9px;margin-top:4px">${t}</div>`
-             :`<div style="color:#5a7a62;font-size:11px;margin-top:3px">No live trees tallied in this compartment yet.</div>`)
+      note=(t?`<div class="bpDark" style="background:#0f1e0d;color:#e6f2e6;border-radius:8px;padding:8px 9px;margin-top:4px">${t}</div>`
+             :`<div style="color:#5a7a62;font-size:14px;margin-top:3px">No live trees tallied in this compartment yet.</div>`)
            +bpBasis_(f,s.nplots||0,fromSheet,bpWhy);
     }
   } else if(f.__piece){
@@ -9856,27 +9881,26 @@ function renderBoundPopup_(){
     popupFields.forEach(k=>{ if(k===standField) return; const v=p[k];
       if(v==null||String(v).trim()==="") return; rows+=row(k,String(v)); });
     try{ const A=propAdjFor_(featTract_(f)||propActiveTract_(), bpStandName_(f)); if(A) rows+=row("Adjusted area",A.txt); }catch(e){}      /* v508 */
-    if(!rows) note=`<div style="color:#5a7a62;margin-top:3px;font-size:11px">No values in the selected field(s) for this stand.</div>`;
+    if(!rows) note=`<div style="color:#5a7a62;margin-top:3px;font-size:14px">No values in the selected field(s) for this stand.</div>`;
   }
   const pcE=csPieceForFeat_(f);      // v421: a file's compartment that is on the Sheet can be edited too
-  const edit = pcE ? `<button type="button" onclick="try{ fmap.closePopup(); }catch(e){} csAttrOpen_('${String(pcE.id).replace(/'/g,"&#39;")}')" style="display:block;width:100%;margin-top:8px;padding:10px;border-radius:8px;border:1px solid #9fb8a4;background:#f4f8f2;color:#16271a;font:inherit;font-size:12px">✎ Edit this compartment — name, class, property, cut, join, remove</button>` : "";
+  const edit = pcE ? `<button type="button" onclick="try{ fmap.closePopup(); }catch(e){} csAttrOpen_('${String(pcE.id).replace(/'/g,"&#39;")}')" style="display:block;width:100%;margin-top:8px;padding:10px;border-radius:8px;border:1px solid #9fb8a4;background:#f4f8f2;color:#16271a;font:inherit;font-size:14px">✎ Edit this compartment — name, class, property, cut, join, remove</button>` : "";
   /* v509: the tabs read as buttons — dark text on a pale fill with an outline; the chosen one dark (Chris, 2026-11-26: "make those darker they're difficult to see") */
-  const seg=(v,lab)=>`<span onclick="setBoundPopupView('${v}')" style="cursor:pointer;display:inline-block;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:700;border:1px solid `+
-    (_bpView===v?`#16271a;background:#16271a;color:#ffffff`:`#7f9c86;background:#eef4ea;color:#14261a`)+`">${lab}</span>`;
-  const table=rows?`<table style="border-collapse:collapse;font-size:12px;width:100%">${rows}</table>`:"";
+  const seg=(v,lab)=>`<span class="bpTab${_bpView===v?" on":""}" role="button" onclick="setBoundPopupView('${v}')">${lab}</span>`;      /* v599: look in the style sheet (.bpTab) */
+  const table=rows?`<table style="border-collapse:collapse;font-size:14px;width:100%">${rows}</table>`:"";
   // a report for the compartment you are looking at, without going via the Tools menu
   const rpt = (_bpView==="analysis" && a && a.nplots)
-    ? `<button type="button" onclick="compRptOne_('${String(a.stand||"").replace(/'/g,"&#39;")}')" style="display:block;width:100%;margin-top:10px;padding:10px;border-radius:8px;border:1px solid #9fb8a4;background:#f4f8f2;color:#16271a;font:inherit;font-size:12px">📄 PDF report for this compartment</button>`
+    ? `<button type="button" onclick="compRptOne_('${String(a.stand||"").replace(/'/g,"&#39;")}')" style="display:block;width:100%;margin-top:10px;padding:10px;border-radius:8px;border:1px solid #9fb8a4;background:#f4f8f2;color:#16271a;font:inherit;font-size:14px">📄 PDF report for this compartment</button>`
     : "";
   /* The species table is five columns and the marking table is four bands plus a removed/kept
      split — both need more room than the two-column Layer view. */
   const wide=(_bpView==="species"||_bpView==="marking");
   const body=`<div class="bpb" style="margin-top:4px">${table}${ageMsg}${note}${rpt}${edit}${(typeof refAltHtml_==="function")?refAltHtml_():""}${(typeof lioHereHtml_==="function")?lioHereHtml_(_bpLatLng,true):""}</div>`;
-  _bpPopup=L.popup(Object.assign({maxWidth:wide?340:280,autoPan:true,className:"bpop"+(wide?" bpop-wide":"")}, popClear_(wide?340:280))).setLatLng(_bpLatLng)
-    .setContent(`<div class="bpc" style="font-family:'Courier New',monospace;color:#16271a;line-height:1.4">`+
-      `<b style="font-size:13px">${esc(title)}</b>`+
+  _bpPopup=L.popup(Object.assign({maxWidth:wide?340:300,autoPan:true,className:"bpop"+(wide?" bpop-wide":"")}, popClear_(wide?340:300))).setLatLng(_bpLatLng)
+    .setContent(`<div class="bpc" style="font-family:system-ui;color:#16271a;line-height:1.4">`+
+      `<b style="font-size:17px">${esc(title)}</b>`+
       `<div style="margin:3px 0 1px;border-top:1px solid #cfe0d2;padding-top:4px;display:flex;flex-wrap:wrap;gap:5px">`+
-        `${seg("attr","Layer")}${seg("analysis","Analysis")}${seg("species","Species")}${seg("marking","Marking")}</div>`+
+        `${seg("attr","Details")}${seg("analysis","Analysis")}${seg("species","Species")}${seg("marking","Marking")}</div>`+
       `${body}</div>`)
     .openOn(fmap);
 }
@@ -11197,10 +11221,9 @@ function startCapture(){
       '<div id="capHint" style="width:100%;font:600 14px system-ui;color:#fff;background:rgba(10,30,14,.92);border:1px solid #2f7a44;border-radius:9px;padding:8px 10px;margin-bottom:6px;line-height:1.35;display:flex;gap:8px;align-items:center"><span style="flex:1">Move the map until the <b style="color:#ff6b6b">red cross</b> is on the plot, then tap <b>Use crosshair here</b>. Or stand on the plot and tap <b>Use my GPS</b>.</span><button type="button" onclick="endCapture_()" style="flex:none;width:auto;margin:0;padding:8px 10px;border-radius:8px;border:1px solid #7a5a2f;background:#2a1f12;color:#f3e2c8;font:600 14px system-ui">✕ Cancel</button></div>'+
       '<div style="display:flex;gap:8px;width:100%">'+
         '<button class="dropbtn" type="button" style="flex:1" onclick="captureAtCrosshair()">✓ Use crosshair here</button>'+
-        '<button class="dropbtn" type="button" style="flex:1;background:#2f6b3a" onclick="captureAtGPS()">📍 Use my GPS</button>'+
+        '<button class="dropbtn" type="button" style="flex:1;background:#2f6b3a;border-color:#5fae72;color:#fff" onclick="captureAtGPS()">📍 Use my GPS</button>'+
       '</div>';
     if(mePos){ try{ fmap.setView([mePos.lat,mePos.lon], Math.max(fmap.getZoom(),17)); }catch(e){} }
-    toast("Pan the map so the crosshair is on the spot, then “Use crosshair” — or tap “Use my GPS”.");
   };
   show();
 }
@@ -11863,8 +11886,10 @@ function driveSave_(blob,name,kind){
    (mailExport_, which waits for it to arrive); one too big to attach is sent as its Drive link (Code.gs mailexport). */
 function deliverHow_(def){ let v=null; try{ v=STORE&&STORE.getItem("fi_deliver"); }catch(e){} return (v==="mail"||v==="dl")?v:(def==="mail"?"mail":"dl"); }      /* nothing chosen yet: the item's own default (the Inventory report: email, as it always was) */
 function deliverSet_(v){ try{ if(STORE) STORE.setItem("fi_deliver", v==="mail"?"mail":"dl"); }catch(e){} }
+/* one framed choice of a list (v599: the photo choices of the geodatabase and the raw plot data use it too) */
+function pickRow_(name,v,on,lab,sub,attr){ return `<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;margin:0 0 6px;border:1px solid #33623a;border-radius:9px;background:#10240f;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="radio" name="${name}" value="${v}" ${on?"checked":""} ${attr||""} style="width:20px;height:20px;flex:none;margin-top:1px"><span>${lab}<span style="display:block;font-size:11px;color:#8fae95;margin-top:2px">${sub}</span></span></label>`; }
 function deliverPick_(note, def){ const h=deliverHow_(def), to=mailNeedsEmail_()?"":mailToWords_();
-  const row=(v,lab,sub)=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;margin:0 0 6px;border:1px solid #33623a;border-radius:9px;background:#10240f;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="radio" name="dlvHow" value="${v}" ${h===v?"checked":""} onchange="deliverSet_(this.value)" style="width:20px;height:20px;flex:none;margin-top:1px"><span>${lab}<span style="display:block;font-size:11px;color:#8fae95;margin-top:2px">${sub}</span></span></label>`;
+  const row=(v,lab,sub)=>pickRow_("dlvHow",v,h===v,lab,sub,'onchange="deliverSet_(this.value)"');
   return `<div class="dlvPick" style="margin:8px 0 10px"><div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">How do you want it?</div>`+
     row("dl","⬇ Download to this device","Saved to this device or computer"+(note?" — "+note:""))+
     row("mail","✉ Email it to me",to?("Sent to "+esc(to)):"Set your email under ☰ Menu → ⚙️ Settings &amp; help → Your name &amp; email first")+`</div>`; }
@@ -12189,12 +12214,18 @@ function showInfoSheet_(title, html, onClose){
     m.innerHTML=`<div style="background:#0f1e0d;border:1px solid #33623a;border-radius:14px;max-width:440px;width:100%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.6)">`+
       `<div id="infoSheetTitle" style="font:700 15px system-ui;color:#eafae8;padding:14px 16px 8px"></div>`+
       `<div id="infoSheetBody" style="overflow:auto;padding:0 16px 4px;flex:1;-webkit-overflow-scrolling:touch;color:#e8f0e6;font-size:13px"></div>`+
+      `<div id="infoSheetGo" style="display:none;padding:10px 16px 0;border-top:2px solid #46a45a"></div>`+
       `<div style="padding:12px 16px;text-align:right"><button class="btn ghost" id="infoSheetClose" type="button" onclick="closeInfoSheet_()">Close</button></div>`+
     `</div>`;
     m.addEventListener("click",e=>{ if(e.target===m) closeInfoSheet_(); });   // tap outside the card to close
     document.body.appendChild(m); }
-  $("infoSheetTitle").textContent=title; $("infoSheetBody").innerHTML=html; m.style.display="flex"; $("infoSheetBody").scrollTop=0; sheetTop_(m);
+  $("infoSheetTitle").textContent=title; $("infoSheetBody").innerHTML=html; sheetGoPin_(); m.style.display="flex"; $("infoSheetBody").scrollTop=0; sheetTop_(m);
 }
+/* v599 (Chris, 2026-12-24, screen review, "The 9 faults"): on a tall sheet the button that makes the file was below the part in view, with only
+   Close showing. Whatever a sheet marks class="sheetGo" (the button, its progress line) sits beside Close, always in view. Called
+   again by a sheet that draws itself later (Past inventories). */
+function sheetGoPin_(){ const ft=$("infoSheetGo"), body=$("infoSheetBody"); if(!ft||!body) return; ft.innerHTML="";
+  const a=body.querySelectorAll?[...body.querySelectorAll(".sheetGo")]:[]; a.forEach(e=>ft.appendChild(e)); ft.style.display=a.length?"block":"none"; }
 function closeInfoSheet_(){ const m=$("infoSheet"); if(m) m.style.display="none"; const cb=_infoSheetOnClose; _infoSheetOnClose=null; if(cb) try{ cb(); }catch(e){} }
 /* v571 (Chris, 2026-12-13: "Ensure the protocol for regeneration stocking and protocol for age estimation and other protocols are prepared
    and available as a download from the app"): the written protocols, as PDFs beside index.html in protocols/ (made by
@@ -12226,27 +12257,29 @@ async function protoSave_(i){ const p=PROTOCOLS_[i]; if(!p) return; const name="
   catch(e){ toast("Couldn't get the protocol — it needs a connection the first time. Try again with signal.",true); } }
 // Form help — explains the top bar, every section, the red-cell prompts, and the shortcuts.
 function showFormHelp(){
-  const row=(ic,t)=>`<div style="display:flex;gap:10px;align-items:flex-start;margin:7px 0"><div style="flex:none;width:30px;text-align:center;font-size:14px;color:#8fe6a0;font-weight:700">${ic}</div><div style="flex:1;color:#dcefe0;font-size:12.5px;line-height:1.35">${t}</div></div>`;
-  const hd=t=>`<div style="font:700 12px system-ui;color:#8fe6a0;letter-spacing:.04em;text-transform:uppercase;margin:14px 0 4px">${t}</div>`;
-  let h=`<div style="color:#cdebcf;font-size:12.5px;line-height:1.4">Fill the sections top to bottom, then <b>Submit</b>. Tap <b>Close</b> or outside to close.</div>`;
+  const row=(ic,t)=>`<div style="display:flex;gap:10px;align-items:flex-start;margin:7px 0"><div style="flex:none;width:42px;text-align:center;font-size:15px;color:#8fe6a0;font-weight:700">${ic}</div><div style="flex:1;color:#dcefe0;font-size:14px;line-height:1.35">${t}</div></div>`;
+  const hd=t=>`<div style="font:700 13px system-ui;color:#8fe6a0;letter-spacing:.04em;text-transform:uppercase;margin:14px 0 4px">${t}</div>`;
+  let h=`<div style="color:#cdebcf;font-size:14px;line-height:1.4">Fill the sections top to bottom, then <b>Submit</b>. Tap <b>Close</b> or outside to close.</div>`;
   h+=hd("Top bar");
-  h+=row("⋯","<b>More</b> — data-entry person, backups, restore, build/email summaries, assign tract, re-attribute plots, start a new project.");
+  /* v599: described as the form is today (it told of a "⋯ More" button and "v82") */
+  h+=row("Map","Opens the <b>map</b>: where you are, the plots, the compartments. Reports, exports and settings are there too, under <b>☰ Menu</b>.");
   h+=row("?","<b>This help.</b>");
-  h+=row("🗺","<b>Map</b> — satellite view: your GPS, plots, boundaries, tools.");
-  h+=row("v82","The small <b>build stamp</b> by the title shows your version — tap it to update to the latest.");
-  h+=hd("Red cells = needs your attention");
-  h+=row("🟥","A cell outlined in <b>red</b> means it's carried over from the last tree/row and you haven't set it yet — e.g. a new tree's <b>species</b> and <b>DBH</b>, or a new regen row. It clears to normal once you set (or confirm) it. Red never blocks submitting; it's just a reminder.");
+  h+=row("●","The <b>sending light</b> — shows whether your plots have gone to the Sheet. Tap it to see what is waiting.");
+  h+=row("v"+((String(APP_BUILD).match(/v(\d+)/)||[])[1]||""),"The small line under the title is the <b>version</b> you have. Tap it to update to the latest.");
+  h+=hd("Red cells");
+  h+=row("🟥","On a new tree, the <b>species</b> and <b>DBH</b> are copied from the last tree to save you time, and show in <b>red</b>. If they are right, tap <b>✓ Accept</b> or carry on; if not, tap the cell and choose. Red never stops you submitting copied values.");
+  h+=row("⛔","A tree with a species but <b>no DBH</b>, or a DBH but no species, does have to be finished or removed before you can submit.");
   h+=hd("The sections");
-  h+=row("01","<b>Plot header</b> — Stand/compartment, Tract/property, plot number, date, and GPS. Stand & tract carry forward to the next plot. Most-used species rise to the top of every species list.");
-  h+=row("02","<b>Tree tally</b> — one row per prism (BAF 2) tree: species, DBH, quality (AGS/UGS), logs. Species & DBH start red on a new tree.");
+  h+=row("01","<b>Plot header</b> — Stand/compartment, Tract/property, plot number, date, and GPS. Stand & tract carry forward to the next plot. <b>Prefill from a saved plot</b> copies a past plot's site fields, or everything. Most-used species rise to the top of every species list.");
+  h+=row("02","<b>Tree tally</b> — one row per prism (BAF 2) tree: species, DBH, quality (AGS/UGS), logs. A new tree starts with the last tree's species and DBH.");
   h+=row("03","<b>Regeneration</b> — Advance (&gt; 1.3 m) and Early (&lt; 1.3 m) in the 10 m² sub-plot. Buckthorn, other shrubs and Manitoba and Norway maple are counted but never toward stocking.");
   h+=row("04","<b>Ground vegetation</b> — recorded inside the 1.79 m regeneration sub-plot (10 m²). Tap plants present; add your own (they're remembered and synced).");
   h+=row("05","<b>SAR &amp; invasives</b> — species at risk and invasive species seen from plot centre, not from searching the stand.");
-  h+=row("06","<b>Sample / site tree</b> — the height/age tree (species, DBH, height, cored age, CAI). Carries over with 'copy site fields'.");
+  h+=row("06","<b>Sample / site tree</b> — the height/age tree (species, DBH, height, cored age, CAI).");
   h+=row("07","<b>Pest / disease</b> — agent, severity and quantity.");
-  h+=row("08","<b>Site, soil &amp; management</b> — texture, moisture, access, canopy, plus a <b>Copy site fields from…</b> a prior plot shortcut.");
+  h+=row("08","<b>Site, soil &amp; management</b> — texture, moisture, access, past management.");
   h+=row("09","<b>Photo &amp; comment</b> — attach geotagged photos and free-text notes.");
-  h+=row("▤","<b>Saved plots</b> — every plot on this device with its send status; edit or resend from here.");
+  h+=row("▤","<b>Saved plots</b> — every plot on this device with its send status; edit, send or delete it here.");
   h+=hd("Submitting");
   h+=row("✓","<b>Submit</b> saves the plot and uploads it to the Sheet (queues if offline). The form then scrolls to the top and opens the map, ready for the next plot.");
   showInfoSheet_("How to use the form", h);
@@ -18237,11 +18270,11 @@ function invOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="fun
     `<div style="font-size:13px;line-height:1.45;margin-bottom:10px">The plots exactly as recorded — no summaries or analysis (for those, use 📊 Inventory report). An <b>Excel workbook</b> of the plots from the Sheet — a summary by property, every plot with every column, and a <b>Photos</b> tab with a link to each photo — and the <b>photos</b> in a zip, in a folder for each property and compartment.</div>`+
     `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="invTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,cur,null)}<option value="*"${cur?"":" selected"}>Every property</option></select>`+
     `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
-    `<label style="display:block;margin:4px 0"><input type="radio" name="invPh" value="in" checked> The workbook and the photos, zipped <span style="color:#8fae95;font-size:12px">(about 0.6 MB a photo; over ${INV_PART_MB} MB comes in parts — every property: use a laptop on Wi-Fi)</span></label>`+
-    `<label style="display:block;margin:4px 0 12px"><input type="radio" name="invPh" value="link"> The workbook only — the photos as links</label>`+
-    `<div id="invProg" style="font-size:13px;min-height:1.4em;margin-bottom:8px"></div>`+
+    pickRow_("invPh","in",true,"The workbook and the photos, zipped",`About 0.6 MB a photo; over ${INV_PART_MB} MB comes in parts. For every property, use a laptop on Wi-Fi`)+
+    pickRow_("invPh","link",false,"The workbook only","The photos are links")+
+    `<div id="invProg" class="sheetGo" style="font-size:14px;margin-bottom:6px"></div>`+
     deliverPick_("big zips are best on a laptop")+
-    `<div style="display:flex;gap:8px"><button type="button" id="invGo" class="btn" style="flex:2" onclick="deliverChosen_();invRun_()">Make it</button><button type="button" id="invStop" class="btn" style="flex:1;display:none" onclick="if(_inv)_inv.stop=true">Stop</button></div>`); }
+    `<div class="sheetGo" style="display:flex;gap:8px"><button type="button" id="invGo" class="btn submit" style="flex:2" onclick="deliverChosen_();invRun_()">Make it</button><button type="button" id="invStop" class="btn" style="flex:1;display:none" onclick="if(_inv)_inv.stop=true">Stop</button></div>`); }
 function invSay_(h){ const e=$("invProg"); if(e) e.innerHTML=h; }
 function invSave_(blob, name, share){ if(deliverHow_()==="mail"){ deliver_(blob,name,"export","mail"); return Promise.resolve(); }      /* v547 */
   if(share){ try{ const f=new File([blob],name,{type:blob.type}); if(navigator.canShare&&navigator.canShare({files:[f]})) return navigator.share({files:[f],title:name}).catch(()=>{ invDl_(blob,name); }); }catch(e){} }
@@ -18334,12 +18367,12 @@ function gxOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     `<div id="gxMulti" style="margin:0 0 4px;max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">${ts.length?propChecksHtml_(ts, t=>`<label style="display:flex;gap:8px;align-items:center;font-size:15px;margin:5px 0"><input type="checkbox" class="gxMt" style="width:20px;height:20px" onchange="gxMtCount_()" value="${esc(t)}"${(cur?propK_(t)===propK_(cur):ts.length===1)?" checked":""}><span>${esc(t)}</span></label>`):`<div style="font-size:13px;color:#8fae95">No properties on this device yet — the export takes every plot in the Sheet.</div>`}</div>`+
     `<div id="gxMtN" style="font-size:12px;color:#a9c9b0;margin:0 0 12px"></div>`+
     `<div style="font-size:12px;color:#8fae95;margin-bottom:4px">Photos</div>`+
-    `<label style="display:block;margin:4px 0"><input type="radio" name="gxPh" value="in" checked> In the package — attached in the geodatabase <span style="color:#8fae95;font-size:12px">(one property: a minute or two on Wi-Fi; a whole season: use a laptop)</span></label>`+
-    `<label style="display:block;margin:4px 0 12px"><input type="radio" name="gxPh" value="link"> As Drive links only — quick, opens for people who can see "FRI Photos"</label>`+
+    pickRow_("gxPh","in",true,"In the package","Attached in the geodatabase. One property: a minute or two on Wi-Fi; a whole season: use a laptop")+
+    pickRow_("gxPh","link",false,"As Drive links only","Quick; the links open for people who can see “FRI Photos”")+
     gxFieldsHtml_()+repNoQlHtml_()+
-    `<div id="gxProg" style="font-size:13px;min-height:1.4em;margin-bottom:8px"></div>`+
+    `<div id="gxProg" class="sheetGo" style="font-size:14px;margin-bottom:6px"></div>`+
     deliverPick_()+`<div style="font-size:11px;color:#8fae95;margin:-4px 0 8px">To email it, "As Drive links only" keeps it small enough; with the photos in it, it is usually sent as a Drive link.</div>`+
-    `<button type="button" id="gxGo" class="btn" style="width:100%" onclick="deliverChosen_();gxRun_()">Build the package</button>`+
+    `<button type="button" id="gxGo" class="btn submit sheetGo" style="width:100%" onclick="deliverChosen_();gxRun_()">Build the package</button>`+
     `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="csetSaveFromGx_()">💾 Save as a client setup</button>`); try{ gxMtCount_(); }catch(e){} }
 function gxMtCount_(){ const all=[...document.querySelectorAll(".gxMt")], n=all.filter(i=>i.checked).length, e=$("gxMtN"); if(e) e.textContent=!all.length?"":n===0?"None ticked yet.":n===all.length&&n>1?"All "+n+" properties — one geodatabase.":n===1?"1 property.":n+" properties — one geodatabase."; }
 function gxSay_(s){ const e=$("gxProg"); if(e) e.innerHTML=s; }
@@ -19594,8 +19627,8 @@ function cpOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     chk("cpPlots",o.plots,"Plot table","One row per plot — choose the columns")+box(`<details><summary style="cursor:pointer;font-size:13px;color:#a9c9b0">Columns</summary>${cpCols_(REP_PS_,o.ps,"cpP_",REP_PS_KEY_)}</details>`)+
     chk("cpPhotos",o.photos,"Photo book — the plot photos","Each photo labelled with its compartment and plot number")+box(sel("cpPer",[[1,"1 photo a page"],[2,"2 photos a page"],[4,"4 photos a page"],[6,"6 photos a page"],[9,"9 photos a page"]],o.per))+
     deliverPick_("a photo book is often too big to email; it then downloads")+
-    `<div id="cpProg" style="font-size:13px;min-height:1.4em;margin:4px 0 8px;color:#e8f0e6"></div>`+
-    `<button type="button" id="cpGo" class="btn submit" style="width:100%" onclick="cpGo_()">Make the package</button>`+
+    `<div id="cpProg" class="sheetGo" style="font-size:14px;margin:0 0 6px;color:#e8f0e6"></div>`+
+    `<button type="button" id="cpGo" class="btn submit sheetGo" style="width:100%" onclick="cpGo_()">Make the package</button>`+
     `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="csetSaveFromPkg_()">💾 Save as a client setup</button>`); }
 function cpSay_(h){ const e=$("cpProg"); if(e) e.innerHTML=h; else toast(String(h).replace(/<[^>]+>/g,"")); }
 function cpGo_(){ const o=cpOpts_(), v=id=>$(id);
