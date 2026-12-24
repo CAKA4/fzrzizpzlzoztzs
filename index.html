@@ -649,6 +649,7 @@ try{ (function(){
   .mmCard{ --c:#4a6b52; --bg:#121c14; --hd:#1b2a1e; border:2px solid var(--c); border-radius:12px; background:var(--bg); margin:0 0 14px; overflow:hidden; }
   .mmC-green{ --c:#46a45a; --bg:#0f2414; --hd:#1a4224; } .mmC-blue{ --c:#4f93cf; --bg:#0e1d2c; --hd:#173a58; } .mmC-amber{ --c:#d3a332; --bg:#241c0b; --hd:#4a3810; }
   .mmC-violet{ --c:#9a7bd6; --bg:#1b152b; --hd:#37295a; } .mmC-rust{ --c:#cf7d52; --bg:#28160e; --hd:#55301d; } .mmC-grey{ --c:#6f8078; --bg:#151b18; --hd:#26302b; }
+  .mmC-teal{ --c:#3fa7a0; --bg:#0c201f; --hd:#164441; }
   .mmCardH{ display:flex; align-items:center; gap:10px; background:var(--hd); color:#fff; font:700 17px/1.3 system-ui,-apple-system,sans-serif; padding:11px 12px; }
   summary.mmCardH{ cursor:pointer; list-style:none; min-height:52px; box-sizing:border-box; } summary.mmCardH::-webkit-details-marker{ display:none; }
   .mmNum{ flex:none; width:28px; height:28px; border-radius:50%; background:var(--c); color:#0b120d; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800; }
@@ -663,6 +664,14 @@ try{ (function(){
   .mmLoose summary{ cursor:pointer; font-size:14px; color:#bcd3e6; padding:8px 0; }
   #mmSheetBox{ margin-top:14px; } .mmFoot .btn{ min-height:44px; }
   .mmFoot{ position:sticky; bottom:-10px; z-index:2; margin:0 -12px -10px; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); background:#0b160a; border-top:2px solid #46a45a; }
+  /* v598: Property details in the same framed sections */
+  #ppBody{ max-width:760px; margin:0 auto; } .ppField{ display:block; margin:0 0 14px; } .ppField>span,.ppLab{ display:block; text-transform:none; letter-spacing:0; font-family:system-ui,-apple-system,sans-serif; font-size:15px; font-weight:600; color:#eef4ef; margin:0 0 5px; line-height:1.35; }
+  .ppField .mmSel,.ppComp .mmSel{ box-sizing:border-box; min-height:46px; border-color:var(--c); } .ppNote{ font-size:13px; color:#c3d1c7; margin:-8px 0 14px; line-height:1.45; } .ppSay{ font-size:14px; color:#dbe6de; line-height:1.5; margin:0 0 10px; }
+  .ppWarn{ font-size:14px; color:#ffd24a; line-height:1.5; margin:0 0 10px; } .mmSum.ppTodo{ color:#ffd24a; }
+  #ppBody .btn.ghost{ min-height:46px; font-size:15px; line-height:1.3; white-space:normal; } #ppBody .mmCard .btn.ghost{ border-color:var(--c); color:#eef4ef; } #ppBody .mmCardB>.btn{ width:100%; margin-bottom:8px; } .ppRow{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; } #ppBody .ppRow>.btn{ flex:1 1 130px; }
+  .ppComp{ border:1px solid var(--c); border-left-width:5px; border-radius:10px; background:#120e1e; padding:10px 12px; margin:0 0 12px; } .ppComp>b{ display:block; font-size:18px; color:#fff; margin-bottom:4px; }
+  .ppAdj{ font-size:15px; font-weight:700; color:#fff; margin:0 0 10px; } .ppFig{ font-size:14px; color:#d5dfd8; margin:0 0 3px; line-height:1.4; } .ppArea{ display:flex; gap:8px; } .ppArea>input.mmSel{ flex:2; min-width:0; } .ppArea>select.mmSel{ flex:1; min-width:0; }
+  .ppState{ font-size:13px; color:#b4c4b9; margin:0 0 6px; text-align:center; } .ppState.ppTodo{ color:#ffd24a; font-weight:700; }
 </style>
 </head>
 <body>
@@ -1045,7 +1054,7 @@ try{ (function(){
         <div id="mmMenuBox"></div>
         <!-- v470: the property-name and town-name switches are in the Layers tab → On the map -->
         <!-- v560: the everyday two first; the office ones only after ☰ Menu → Show all tools (data-adv) -->
-        <button type="button" onclick="closeLayersMenu();openPropSheet_()">🏠 Property details — owner, roll number, compartment areas (MFTIP)</button>
+        <button type="button" onclick="closeLayersMenu();openPropSheet_()"><b>🏠 Property details</b><span style="display:block;font-size:13px;color:#b4c4b9;margin-top:3px;line-height:1.35">Owner, roll number, compartment areas (MFTIP)</span></button>
         <button type="button" onclick="closeLayersMenu();propZoomTo_()">🔍 Zoom to this property</button>
         <button type="button" data-adv="1" onclick="closeLayersMenu();mapOnlyClear_()">👁 Show all properties (after a Find showed only one)</button>
         <button type="button" data-adv="1" onclick="closeLayersMenu();toast('Fetching every property…');propSync_(function(ok,why){ toast(ok?'Every property is up to date on this device':propSyncWhyMsg_(why),!ok); },{all:true})">⟳ Sync all properties (normally only the chosen one is fetched)</button>
@@ -1563,7 +1572,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-24 · v597";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-24 · v598";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -8892,7 +8901,7 @@ function compAddShapes_(t, feats, src){
    the source; on the map its compartments give way to the pieces (renderBoundaries). */
 function csAutoFromFile_(bf){
   if(typeof csFromFile_!=="function") return 0;
-  if(!standField){ standFieldAsk_("Then the compartments can go to the Sheet (Property details → Start from the loaded file)"); return 0; }
+  if(!standField){ standFieldAsk_("Then the compartments can go to the Sheet (Property details → Compartment shapes → Start from the loaded file)"); return 0; }
   /* v436 — a property name in the file written differently from the property's ("Udora" / "Udora Tract", "Bendor & Graves" /
      "Bendor and Graves") is asked about once and, if it is the same property, the file's compartments are filed under it.
      Before, they went to a new property of the file's spelling and the real one kept its gaps (Chris, 2026-10-15). */
@@ -8935,7 +8944,7 @@ function csImportSummary_(bf, rows){ if(!rows.length) return;
       li("Left out — the outline crosses itself or is pinched in the file",r.dropped)+
       (r.cf&&(r.cf.saved||r.cf.same)?`<div style="margin:2px 0 0 10px;color:#cfe3d2">Layer fields (species, age…) ${r.cf.saved?"saved to the Sheet for "+r.cf.saved+" compartment"+(r.cf.saved===1?"":"s"):""}${r.cf.saved&&r.cf.same?", ":""}${r.cf.same?r.cf.same+" unchanged":""}</div>`:"")+(r.skippedOut?`<div style="margin:2px 0 0 10px;color:#cfe3d2">${r.skippedOut} outside the property left out</div>`:"")+`</div>`; }).join("");
   const cfAny=rows.some(r=>r.cf&&r.cf.saved);
-  showDataSheet_("Compartments from "+(bf&&bf.name||"the file"), `<div style="font-size:12px;color:#8fae95;margin-bottom:6px">To replace a property's compartments with the file's, use Property details → Start again from the loaded file.</div>${body}`+
+  showDataSheet_("Compartments from "+(bf&&bf.name||"the file"), `<div style="font-size:12px;color:#8fae95;margin-bottom:6px">To replace a property's compartments with the file's, use Property details → Compartment shapes → Start again from the loaded file.</div>${body}`+
     (cfAny?`<button type="button" class="btn ghost" style="width:100%;margin-top:10px" onclick="cfChooseOpen_()">⚙ Choose the layer fields the compartment popup shows</button>`:"")+
     `<button type="button" class="btn submit" style="width:100%;margin-top:10px" onclick="closeDataSheet_()">OK</button>`); }
 /* a drawn area becomes a piece of the shown property's compartment layer the moment it is finished */
@@ -14527,14 +14536,27 @@ function openPropSheet_(tract){
   _mmBackTo="prop";
   _ppTract = tract!=null ? String(tract) : (propActiveTract_() || list[0] || "");
   if(_ppTract) propSetActive_(_ppTract);
-  showDataSheet_("Property & MFTIP areas", `<div id="ppBody" oninput="propTouch_(event)" onchange="propTouch_(event)"></div>`);
+  showDataSheet_("Property details", `<div id="ppBody" oninput="propTouch_(event)" onchange="propTouch_(event)"></div>`);
   propRender_();
   /* A sync redraws the form from the stored record — never over something being typed. */
   propSync_(ok=>{ if(ok && $("ppBody") && $("dataSheet") && $("dataSheet").style.display!=="none" && !_ppTouched && !_ppEditing_()) propRender_(); });
 }
 let _ppTouched=false;
 function propRefreshIfOpen_(){ if($("ppBody") && $("dataSheet") && $("dataSheet").style.display!=="none") propRender_(true); }
-function propTouch_(e){ const id=String((e&&e.target&&e.target.id)||""); if(id==="ppTract"||/^ppBnd/.test(id)) return; _ppTouched=true; }
+function propTouch_(e){ const id=String((e&&e.target&&e.target.id)||""); if(id==="ppTract"||/^ppBnd/.test(id)) return; _ppTouched=true; propSecSums_(); }
+/* v598 (Chris, 2026-12-24: "You did a good job formatting the graphic user interface. Can you do the same for the property details where the
+   user enters the owner, roll number, and compartment areas?"): the framed, numbered, coloured sections of the map options (v597). Each
+   heading says what is entered, or in yellow what is missing; which are open is kept while the form is redrawn. */
+let _ppSecOpen={};
+function propSecSums_(){ const v=id=>{ const e=$(id); return e?String(e.value||"").trim():""; },
+    put=(id,txt,todo)=>{ const e=$("ppSum_"+id); if(!e) return; e.textContent=txt; e.className="mmSum"+(todo?" ppTodo":""); };
+  try{ const own=v("ppOwner"), n=v("ppRoll").replace(/[^0-9]/g,"").length;
+    put("owner",(own||"No owner yet")+" · "+(!n?"no roll number yet":n===19?"roll number entered":"roll number has "+n+" of 19 digits"),!own||n!==19);
+    const c=_ppComps.length, mp=v("ppMpac"); let no=0; for(let i=0;i<c;i++) if(!v("ppCls"+i)) no++;
+    put("areas",(mp?"MPAC "+mp+" ac":"No MPAC acres yet")+" · "+(c?c+" compartment"+(c===1?"":"s")+(no?", "+no+" without a class":""):"no compartments yet"),!mp||!c||no>0); }catch(e){}
+  try{ const st=$("ppState"); if(st&&_ppTouched){ st.textContent="You have changes that are not saved yet"; st.className="ppState ppTodo"; } }catch(e){} }
+/* a figure that cannot be saved: open its section and go to it */
+function propGoTo_(sec,id){ try{ const d=$("ppSec_"+sec), e=$(id); if(d) d.open=true; _ppSecOpen[sec]=true; if(e&&e.scrollIntoView){ e.scrollIntoView({block:"center"}); e.focus(); } }catch(x){} }
 function _ppEditing_(){ const a=document.activeElement; return !!(a && a.id && /^pp/.test(a.id)); }
 /* keep: the outline was changed while the cruiser had typed into the form — redraw, but put back what
    they typed and keep comparing with the values first drawn, so nothing typed is lost or mis-sent. */
@@ -14546,114 +14568,115 @@ function propRender_(keep){
     ["ppOwner","ppRoll","ppAddress","ppLotcon","ppTownship","ppMunicipality","ppMpac","ppLabelShow","ppLabelUnit"].forEach(id=>{ const el=$(id); if(el) held[id]=el.value; });
     for(let i=0;i<(_ppComps||[]).length;i++) ["ppCls","ppMan","ppUnit"].forEach(x=>{ const el=$(x+i); if(el) held[x+i+"|"+propK_(_ppComps[i].name)]=el.value; }); }
   const list=propTracts_(), t=_ppTract;
-  const inp=(id,label,val,extra)=>`<label style="display:block;margin:0 0 8px"><span style="display:block;font-size:12px;color:#a9c9b0;margin-bottom:2px">${label}</span>`+
-    `<input id="${id}" type="text" value="${esc(val==null?"":val)}" ${extra||""} style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></label>`;
-  const sel=(id,opts,val,extra)=>`<select id="${id}" ${extra||""} style="font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
+  const inp=(id,label,val,extra)=>`<label class="ppField"><span>${label}</span>`+
+    `<input id="${id}" type="text" value="${esc(val==null?"":val)}" ${extra||""} class="mmSel"></label>`;
+  const sel=(id,opts,val,extra)=>`<select id="${id}" ${extra||""} class="mmSel">`+
     opts.map(o=>`<option value="${esc(o[0])}"${String(val)===o[0]?" selected":""}>${esc(o[1])}</option>`).join("")+`</select>`;
-  let h=`<div style="font-size:12px;color:#a9c9b0;line-height:1.5;margin-bottom:8px">One record per tract. It goes on the MFTIP maps and the area summary. Saved on this device, and sent to the Sheet when there is signal.</div>`;
-  h+=`<label style="display:block;margin:0 0 10px"><span style="display:block;font-size:12px;color:#a9c9b0;margin-bottom:2px">Property (tract)</span>`+
-     sel("ppTract",[["","— choose —"]].concat(list.map(x=>[x,x])),t,`onchange="propPick_(this.value)"`)+`</label>`;
-  if(!t){ box.innerHTML=h+`<div style="color:#e8a33a;font-size:13px">To add a property, tap <b>🏠 Property</b> on the map, then <b>＋ Set up a new property</b>.</div><button type="button" class="btn submit" style="width:100%;margin-top:8px" onclick="closeDataSheet_();openMap();setTimeout(function(){ pwOpen_(); },80)">＋ Set up a property</button>`; return; }
+  let h=`<div class="mmCard mmC-grey"><div class="mmCardH">🏠 Property</div><div class="mmCardB"><label class="ppField" style="margin:0"><span>The property shown below</span>`+
+     sel("ppTract",[["","— choose —"]].concat(list.map(x=>[x,x])),t,`onchange="propPick_(this.value)"`)+`</label></div></div>`;
+  if(!t){ box.innerHTML=h+`<div class="ppWarn">To add a property, tap <b>🏠 Property</b> on the map, then <b>＋ Set up a new property</b>.</div><button type="button" class="btn submit" style="width:100%;margin-top:8px" onclick="closeDataSheet_();openMap();setTimeout(function(){ pwOpen_(); },80)">＋ Set up a property</button>`; return; }
   const p=propGet_(t)||{};
-  h+=inp("ppOwner","Owner",p.owner)+
-     inp("ppRoll","Roll number (19 digits)",p.roll,`inputmode="numeric" oninput="propRollHint_()"`)+`<div id="ppRollHint" style="font-size:11px;margin:-4px 0 8px;color:#8fae95"></div>`+
-     (p.rollBad?`<div style="font-size:12px;color:#e8a33a;margin:-4px 0 8px">The roll number in the Sheet was stored as a number and has lost its last digits — type it again here.</div>`:"")+
+  let secN=0; const sec=(id,c,name,sum,todo)=>`<details class="mmCard mmC-${c}" id="ppSec_${id}"${_ppSecOpen[id]?" open":""} ontoggle="_ppSecOpen['${id}']=this.open"><summary class="mmCardH">${id==="admin"?"":`<span class="mmNum">${++secN}</span>`}<span class="mmHead">${name}<span class="mmSum${todo?" ppTodo":""}" id="ppSum_${id}">${sum||""}</span></span><span class="mmChev" aria-hidden="true">▾</span></summary><div class="mmCardB">`;
+  const end=`</div></details>`, sub=name=>`<div class="mmSub">${name}</div>`, btn=(on,label,extra)=>`<button type="button" class="btn ghost" ${extra||""} onclick="${on}">${label}</button>`;
+  h+=`<div class="mmIntro"><b>Tap a heading to open it.</b> Yellow words show what is still missing. When you have typed something, tap Save at the bottom.</div>`;
+  h+=sec("owner","amber","👤 Owner, roll number and location")+
+     inp("ppOwner","Owner",p.owner)+
+     inp("ppRoll","Roll number (19 digits)",p.roll,`inputmode="numeric" oninput="propRollHint_()"`)+`<div id="ppRollHint" class="ppNote"></div>`+
+     (p.rollBad?`<div class="ppWarn">The roll number in the Sheet was stored as a number and has lost its last digits — type it again here.</div>`:"")+
      inp("ppAddress","Municipal (911) address",p.address)+
      inp("ppLotcon","Lot and concession",p.lotcon,`placeholder="e.g. PT LOT 11, CON 12"`)+
      inp("ppTownship","Township",p.township)+
-     inp("ppMunicipality","Municipality",p.municipality)+
-     inp("ppMpac","MPAC assessment acres",p.mpac,`inputmode="decimal"`)+
-     `<div style="font-size:11px;color:#8fae95;margin:-4px 0 8px;line-height:1.45">The compartments' adjusted acres are made to add up to this: any you type below (or that the layer's adjusted-acres field gives) are kept, and the rest are shared out in proportion to their size.</div>`;
-  h+=`<div style="margin:4px 0 10px;font-size:12px;color:#a9c9b0">Compartment labels on the maps show `+
-     sel("ppLabelShow",[["adj","the adjusted area (MPAC)"],["meas","the measured area"]],propLabelCfg_(p).basis)+` in `+
-     sel("ppLabelUnit",[["ac","acres"],["ha","hectares"],["both","acres and hectares"],["none","no area — the name only"]],propLabelCfg_(p).units)+`</div>`;
-  // the outline
-  const b=Array.isArray(p.boundary)?p.boundary:[];
-  const bha=b.length?propOutlineHa_(b):0;
-  h+=`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;font:700 13px system-ui;color:#eafae8">Property outline</div>`+
-     `<div id="ppBndState" style="font-size:12px;color:#cfe3d2;line-height:1.5;margin-bottom:6px">`+
-     (b.length?`Outline saved — ${(bha*HA_AC).toFixed(2)} ac (${bha.toFixed(2)} ha), ${b.length} part${b.length===1?"":"s"}.`
-              :`No outline yet. The provincial layers are fetched around the compartments until there is one.`)+`</div>`;
-  const files=(boundFiles||[]).map(f=>[f.id,f.name]), drawn=(polys||[]).map((pg,i)=>[String(i),(pg.name||("Shape "+(i+1)))+(pg.tract?" · "+pg.tract:"")]);
-  h+=`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">`+
-     (files.length?sel("ppBndFile",[["","Use a loaded file…"]].concat(files),"",`onchange="propUseFile_(this.value)"`):"")+
-     (drawn.length?sel("ppBndDrawn",[["","Use a drawn shape…"]].concat(drawn),"",`onchange="propUseDrawn_(this.value)"`):"")+
-     (b.length?`<button type="button" class="btn ghost" onclick="propClearBnd_()">Remove outline</button>`:"")+
-     (b.length>1?`<button type="button" class="btn ghost" onclick="propDissolveBnd_()">⌂ Outline → one perimeter (${b.length} rings)</button>`:"")+
-     (propCompsGeo_(t).length?`<button type="button" class="btn ghost" onclick="propAutoOutlineAsk_(_ppTract)">⬚ Outline from the compartments</button>`:"")+
-     `<button type="button" class="btn ghost" onclick="cltipOpen_(_ppTract)">🗺 From the CLTIP viewer…</button></div>`+
-     (b.length&&p.bndAuto?`<div style="font-size:11px;color:#8fae95;margin-bottom:6px">This outline was made from the compartments and follows them when they change.</div>`:"")+
-     (()=>{ const tw=propBndTwin_(t); return tw?`<div style="font-size:12px;color:#ffd24a;margin-bottom:6px;line-height:1.45">⚠ This outline is the same as ${esc(tw)}'s. It was most likely made from a boundary file that has no tract field — that file's compartments were taken for every property without its own. If ${esc(t)} is not there, remove this outline.</div><button type="button" class="btn ghost" style="margin-bottom:6px" onclick="propClearBnd_()">✕ Remove this outline</button>`:""; })();
-  if(!files.length&&!drawn.length) h+=`<div style="font-size:11px;color:#8fae95;margin-bottom:6px">Load the owner's shapefile (Layers → Load &amp; import → Stand boundaries), or draw the outline with the map's Draw tool, then pick it here.</div>`;
-  // compartments
+     inp("ppMunicipality","Municipality",p.municipality)+end;
+  // the areas: the MPAC acres and each compartment's class and adjusted area
   _ppComps=propCompsGeo_(t);
-  h+=`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;font:700 13px system-ui;color:#eafae8">Compartments</div>`;
-  if(!_ppComps.length) h+=`<div style="font-size:12px;color:#e8a33a;line-height:1.5">No compartments found for ${esc(t)}. Load the boundary file and pick its Stand name field (and Tract field) under ◫ Layers → Files → 🗂 Compartment file, or draw them with the map's Draw tool.</div>`;
+  h+=sec("areas","violet","📐 Compartment areas")+
+     inp("ppMpac","MPAC assessment acres (the whole property)",p.mpac,`inputmode="decimal"`)+
+     `<div class="ppNote">The compartments' adjusted acres are made to add up to this: any you type below (or that the layer's adjusted-acres field gives) are kept, and the rest are shared out in proportion to their size.</div>`+
+     sub("Each compartment");
+  if(!_ppComps.length) h+=`<div class="ppWarn">No compartments found for ${esc(t)}. Load the boundary file and pick its Stand name field (and Tract field) under ◫ Layers → Files → 🗂 Compartment file, or draw them with the map's Draw tool.</div>`;
   else {
-    if(_ppComps[0].unassigned) h+=`<div style="font-size:11px;color:#e8a33a;margin-bottom:6px">These compartments have no tract in the file. They are shown here because none carry ${esc(t)}.</div>`;
+    if(_ppComps[0].unassigned) h+=`<div class="ppWarn">These compartments have no tract in the file. They are shown here because none carry ${esc(t)}.</div>`;
+    h+=`<div class="ppSay">Leave the adjusted area blank to have it shared out from the MPAC acres. Type a figure only where you want that compartment's area fixed.</div>`;
     const S=propSummary_(t,_ppComps), SRC_={layer:"from the layer",calculated:"calculated","from layer ha":"from the layer's ha"};
     h+=_ppComps.map((c,i)=>{ const r=propComp_(t,c.name)||{}, row=S.rows[i]||{}, hasArea=row.ha>0;
       const adjNote= row.adjSrc==="typed"?"typed":row.adjSrc==="layer"?"from the layer":row.adjSrc==="auto"?"shared out to match MPAC":S.mpac!=null?"= acres (not shared out — see the area summary)":"= acres (no MPAC acres)";
-      return `<div style="border:1px solid #2a4030;border-radius:8px;padding:8px;margin-bottom:6px">`+
-        `<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#eafae8"><b>${esc(c.name)}</b>`+
-        `<span style="color:#a9c9b0;text-align:right">${hasArea?`${row.ha.toFixed(2)} ha ${SRC_[row.haSrc]||""} · ${row.ac.toFixed(2)} ac ${SRC_[row.acSrc]||""}`:"no area calculated"}${c.src==="sheet"?" · no outline on this device":""}</span></div>`+
-        `<div style="font-size:12px;color:#e8c35a;margin-top:3px">Adjusted: ${hasArea||row.adj>0?row.adj.toFixed(2)+" ac":"—"} · ${adjNote}</div>`+
-        `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">`+
-        sel("ppCls"+i,MFTIP_CLASSES,r.cls||"")+
-        `<input id="ppMan${i}" type="text" inputmode="decimal" placeholder="type adjusted" value="${esc(r.manual==null?"":r.manual)}" style="width:120px;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
-        sel("ppUnit"+i,[["ac","ac"],["ha","ha"]],r.unit||"ac")+`</div></div>`; }).join("");
-    h+=`<div style="font-size:11px;color:#8fae95;line-height:1.45;margin-bottom:6px">Leave “type adjusted” blank to have it shared out from the MPAC acres. Type a figure only where you want that compartment's area fixed.</div>`;
+      return `<div class="ppComp"><b>${esc(c.name)}</b>`+
+        `<div class="ppFig">${hasArea?`${row.ha.toFixed(2)} ha ${SRC_[row.haSrc]||""} · ${row.ac.toFixed(2)} ac ${SRC_[row.acSrc]||""}`:"no area calculated"}${c.src==="sheet"?" · no outline on this device":""}</div>`+
+        `<div class="ppAdj">Adjusted: ${hasArea||row.adj>0?row.adj.toFixed(2)+" ac":"—"} · ${adjNote}</div>`+
+        `<label class="ppField"><span>Class</span>`+sel("ppCls"+i,MFTIP_CLASSES,r.cls||"")+`</label>`+
+        `<div class="ppLab">Adjusted area (blank = shared out)</div><div class="ppArea"><input id="ppMan${i}" type="text" inputmode="decimal" placeholder="type adjusted" aria-label="Adjusted area of ${esc(c.name)}" value="${esc(r.manual==null?"":r.manual)}" class="mmSel">`+
+        sel("ppUnit"+i,[["ac","acres"],["ha","hectares"]],r.unit||"ac",`aria-label="Unit"`)+`</div></div>`; }).join("");
   }
+  h+=sub("Compartment labels on the maps")+
+     `<label class="ppField"><span>Area shown</span>`+sel("ppLabelShow",[["adj","the adjusted area (MPAC)"],["meas","the measured area"]],propLabelCfg_(p).basis)+`</label>`+
+     `<label class="ppField"><span>Shown in</span>`+sel("ppLabelUnit",[["ac","acres"],["ha","hectares"],["both","acres and hectares"],["none","no area — the name only"]],propLabelCfg_(p).units)+`</label>`+end;
+  // the outline
+  const b=Array.isArray(p.boundary)?p.boundary:[];
+  const bha=b.length?propOutlineHa_(b):0, twin=propBndTwin_(t);
+  h+=sec("outline","blue","🗺 Property outline",twin?`Check this — the same as ${esc(twin)}'s`:b.length?`Saved — ${(bha*HA_AC).toFixed(2)} ac (${bha.toFixed(2)} ha)`:"No outline yet",!b.length||!!twin)+
+     `<div id="ppBndState" class="ppSay">`+
+     (b.length?`Outline saved — ${(bha*HA_AC).toFixed(2)} ac (${bha.toFixed(2)} ha), ${b.length} part${b.length===1?"":"s"}.`
+              :`No outline yet. The provincial layers are fetched around the compartments until there is one.`)+
+     (b.length&&p.bndAuto?` This outline was made from the compartments and follows them when they change.`:"")+`</div>`+
+     (twin?`<div class="ppWarn">⚠ This outline is the same as ${esc(twin)}'s. It was most likely made from a boundary file that has no tract field — that file's compartments were taken for every property without its own. If ${esc(t)} is not there, remove this outline.</div>`+btn("propClearBnd_()","✕ Remove this outline"):"");
+  const files=(boundFiles||[]).map(f=>[f.id,f.name]), drawn=(polys||[]).map((pg,i)=>[String(i),(pg.name||("Shape "+(i+1)))+(pg.tract?" · "+pg.tract:"")]);
+  h+=sub(b.length?"Replace the outline":"Make the outline")+
+     (files.length?`<label class="ppField"><span>From a file you have loaded</span>`+sel("ppBndFile",[["","Use a loaded file…"]].concat(files),"",`onchange="propUseFile_(this.value)"`)+`</label>`:"")+
+     (drawn.length?`<label class="ppField"><span>From a shape you have drawn</span>`+sel("ppBndDrawn",[["","Use a drawn shape…"]].concat(drawn),"",`onchange="propUseDrawn_(this.value)"`)+`</label>`:"")+
+     (!files.length&&!drawn.length?`<div class="ppSay">Load the owner's shapefile (Layers → Load &amp; import → Stand boundaries), or draw the outline with the map's Draw tool, then pick it here.</div>`:"")+
+     (_ppComps.length?btn("propAutoOutlineAsk_(_ppTract)","⬚ Outline from the compartments"):"")+
+     btn("cltipOpen_(_ppTract)","🗺 From the CLTIP viewer…")+
+     (b.length?sub("Change the saved outline")+(b.length>1?btn("propDissolveBnd_()",`⌂ Outline → one perimeter (${b.length} rings)`):"")+(twin?"":btn("propClearBnd_()","✕ Remove outline")):"")+end;
   // v387: the compartment layer made from the outline
-  { const made=csOf_(t), names={}; made.forEach(c=>names[propK_(c.name)]=c.name); const fromFile=propCompsGeo_(t,true,true).filter(c=>c.src==="file"||c.src==="drawn");
-    h+=`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;font:700 13px system-ui;color:#eafae8">Compartment layer from the outline</div>`;
-    if(!made.length) h+=`<div style="font-size:11px;color:#8fae95;line-height:1.45;margin-bottom:6px">Copies the property outline, then you cut it into compartments on the map and name them — the compartments fit the property exactly, with no slivers.</div>`+
-      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="csEdit_(_ppTract)" ${b.length?"":"disabled"}>✂ Start from the property outline</button>`+(b.length?"":`<div style="font-size:11px;color:#e8a33a;margin-bottom:6px">Save the property outline first.</div>`)+
-      (fromFile.length?`<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="if(csFromFile_(_ppTract)) csEdit_(_ppTract)">⬇ Start from the loaded file (${fromFile.length} compartments)</button><div style="font-size:11px;color:#8fae95;line-height:1.45;margin-bottom:6px">Copies the compartments loaded under Layers (or drawn) into the layer, so they can be cut, joined, moved and added to.</div>`:"");
-    else h+=`<div style="font-size:12px;color:#cfe3d2;margin-bottom:6px">${made.length} piece${made.length===1?"":"s"} · ${Object.keys(names).length} compartment${Object.keys(names).length===1?"":"s"}. These are the property's compartments: loaded boundary files and drawn areas for ${esc(t)} are not counted while the layer has pieces.</div>`+
-      `<div style="display:flex;gap:6px;margin-bottom:6px"><button type="button" class="btn ghost" style="flex:1" onclick="csEdit_(_ppTract)">✂ Edit on the map</button><button type="button" class="btn ghost" style="flex:1" onclick="csExportShp_(_ppTract)">⇩ Shapefile</button></div>`+
-      `<div style="display:flex;gap:6px;margin-bottom:6px"><button type="button" class="btn ghost" style="flex:1" onclick="if(csFromOutline_(_ppTract)) propRender_(true)">Start again from the outline</button>`+
-      (fromFile.length?`<button type="button" class="btn ghost" style="flex:1" onclick="if(csFromFile_(_ppTract)) propRender_(true)">Start again from the loaded file</button>`:"")+`</div>`+
-      (()=>{ const miss=csMissingFromFile_(t); return miss.length?`<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="if(csFromFile_(_ppTract,{addMissing:true})) propRender_(true)">⊕ Add the ${miss.length} compartment${miss.length===1?"":"s"} missing from the layer</button><div style="font-size:11px;color:#8fae95;line-height:1.45;margin-bottom:6px">In the loaded file but not on the Sheet: ${esc(miss.slice(0,12).join(", "))}${miss.length>12?" …":""}. The pieces already there stay as they are.</div>`:""; })();
-    if(made.length){ const chk=csCheck_(t); if(!chk.ok) h+=`<div style="font-size:12px;color:#ffd24a;margin-bottom:6px">${chk.over?"Some pieces of the layer overlap (two devices may have cut it at the same time) — open the editor to fix them.":"The layer's pieces add up to "+chk.layHa.toFixed(2)+" ha but the outline is "+chk.propHa.toFixed(2)+" ha — start again from the outline to match it."}</div>`; } }
-  // v388: the points
+  { const made=csOf_(t), names={}; made.forEach(c=>names[propK_(c.name)]=c.name); const nn=Object.keys(names).length, fromFile=propCompsGeo_(t,true,true).filter(c=>c.src==="file"||c.src==="drawn");
+    const chk=made.length?csCheck_(t):{ok:true};
+    h+=sec("shapes","green","✂ Compartment shapes",!made.length?"Not cut on the map yet":!chk.ok?(chk.over?"Check this — some pieces overlap":"Check this — they do not match the outline"):nn+" compartment"+(nn===1?"":"s")+" on the map",!chk.ok);
+    if(!made.length) h+=`<div class="ppSay">Copies the property outline, then you cut it into compartments on the map and name them — the compartments fit the property exactly, with no slivers.</div>`+
+      btn("csEdit_(_ppTract)","✂ Start from the property outline",b.length?"":"disabled")+(b.length?"":`<div class="ppWarn">Save the property outline first.</div>`)+
+      (fromFile.length?btn("if(csFromFile_(_ppTract)) csEdit_(_ppTract)",`⬇ Start from the loaded file (${fromFile.length} compartments)`)+`<div class="ppSay">Copies the compartments loaded under Layers (or drawn) into the layer, so they can be cut, joined, moved and added to.</div>`:"");
+    else h+=(chk.ok?"":`<div class="ppWarn">${chk.over?"Some pieces of the layer overlap (two devices may have cut it at the same time) — open the editor to fix them.":"The layer's pieces add up to "+chk.layHa.toFixed(2)+" ha but the outline is "+chk.propHa.toFixed(2)+" ha — start again from the outline to match it."}</div>`)+
+      `<div class="ppSay">${made.length} piece${made.length===1?"":"s"} · ${nn} compartment${nn===1?"":"s"}. These are the property's compartments: loaded boundary files and drawn areas for ${esc(t)} are not counted while the layer has pieces.</div>`+
+      `<div class="ppRow">`+btn("csEdit_(_ppTract)","✂ Edit on the map")+btn("csExportShp_(_ppTract)","⇩ Shapefile")+`</div>`+
+      (()=>{ const miss=csMissingFromFile_(t); return miss.length?btn("if(csFromFile_(_ppTract,{addMissing:true})) propRender_(true)",`⊕ Add the ${miss.length} compartment${miss.length===1?"":"s"} missing from the layer`)+`<div class="ppSay">In the loaded file but not on the Sheet: ${esc(miss.slice(0,12).join(", "))}${miss.length>12?" …":""}. The pieces already there stay as they are.</div>`:""; })()+
+      sub("Start again")+btn("if(csFromOutline_(_ppTract)) propRender_(true)","Start again from the outline")+
+      (fromFile.length?btn("if(csFromFile_(_ppTract)) propRender_(true)","Start again from the loaded file"):"");
+    h+=end; }
+  // v388 the points, v389 the lines, v396 the planned activities
   { const pts=ftOf_(t), sens=pts.filter(f=>f.sens).length, kinds={}; pts.forEach(f=>{ kinds[f.kind]=(kinds[f.kind]||0)+1; });
-    h+=`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;font:700 13px system-ui;color:#eafae8">Points on the map</div>`+
-      `<div style="font-size:12px;color:#cfe3d2;margin-bottom:6px">${pts.length?pts.length+" point"+(pts.length===1?"":"s")+": "+FT_KINDS.filter(k=>kinds[k[0]]).map(k=>kinds[k[0]]+" "+k[1].toLowerCase()).join(", ")+(sens?" · "+sens+" sensitive":""):"None yet — buildings, gates, species at risk, stick nests, dens and other features."}</div>`+
-      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="closeDataSheet_();openMap();setTimeout(ftOpen_,50)">📍 Points on the map</button>`; }
-  // v389: the lines
-  { const ls=lnOf_(t), kinds={}; ls.forEach(l=>{ kinds[l.kind]=(kinds[l.kind]||0)+1; });
-    h+=`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;font:700 13px system-ui;color:#eafae8">Lines on the map</div>`+
-      `<div style="font-size:12px;color:#cfe3d2;margin-bottom:6px">${ls.length?ls.length+" line"+(ls.length===1?"":"s")+": "+LN_KINDS.filter(k=>kinds[k[0]]).map(k=>kinds[k[0]]+" "+k[1].toLowerCase()).join(", ")+" · "+lnKm_(ls):"None yet — trails, private roads, skid trails, streams, ponds and wetlands."}</div>`+
-      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="closeDataSheet_();openMap();setTimeout(lnOpen_,50)">⤳ Lines on the map</button>`; }
-  // v396: the planned activities
-  { const ac=acOf_(t), yr=new Date().getFullYear(), ahead=ac.filter(a=>+a.year>=yr);
-    h+=`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;font:700 13px system-ui;color:#eafae8">Planned activities</div>`+
-      `<div style="font-size:12px;color:#cfe3d2;margin-bottom:6px">${ac.length?ahead.length+" planned"+(ac.length-ahead.length?", "+(ac.length-ahead.length)+" past":"")+(ahead.length?" — next: "+esc(ahead[0].year+" "+acKindName_(ahead[0].kind)+" in "+ahead[0].comp):""):"None yet — the plan's schedule: what, where and when."}</div>`+
-      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="acOpen_()">📅 Planned activities</button>`; }
-  h+=`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;font:700 13px system-ui;color:#eafae8">MFTIP maps</div>`+
-     `<div style="font-size:11px;color:#8fae95;margin-bottom:6px">Letter-size PDF and JPEG from what is saved here — save any changes first.</div>`+
-     `<div style="display:flex;gap:8px;margin-bottom:6px"><button type="button" class="btn ghost" style="flex:1" onclick="mmOpen_(4)">🗺 Map 4 — surrounding area</button><button type="button" class="btn ghost" style="flex:1" onclick="mmOpen_(6)">🛰 Map 6 — detailed, aerial</button></div>`+
-     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="mmOpen_(7)">📅 Map 7 — planned activities</button>`+
-     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="mmOpen_(8)">🖌 Custom map — your title, the layers you choose</button>`+
-     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="cpOpenMftip_(_ppTract)">📦 All MFTIP maps in one PDF (Client package)</button>`+
-     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="closeDataSheet_();openMap();setTimeout(function(){ propZoomTo_(_ppTract); },80)">🔍 Show this property on the map</button>`+
-     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="mvOpen_()">🗂 Finished maps you kept</button>`+
-     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="exOpen_()">⤓ Export all layers (one zip, shapefiles + GeoJSON)</button>`;
-  h+=`<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="propRename_(_ppTract)">✎ Rename this property…</button>`+      /* v518 */
-  `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px;border-color:#7a3a3a;color:#e9c9c9" onclick="propDelete_(_ppTract)">🗑 Delete this property…</button>`+
-  `<div style="display:flex;gap:8px;margin:12px 0 6px"><button type="button" class="btn submit" style="flex:1" onclick="propSaveForm_()">Save</button>`+
-     `<button type="button" class="btn ghost" style="flex:1" onclick="propSaveForm_(true)">Area summary</button></div>`;
+    const ls=lnOf_(t), lk={}; ls.forEach(l=>{ lk[l.kind]=(lk[l.kind]||0)+1; });
+    const ac=acOf_(t), yr=new Date().getFullYear(), ahead=ac.filter(a=>+a.year>=yr), np=pts.length+" point"+(pts.length===1?"":"s"), nl=ls.length+" line"+(ls.length===1?"":"s");
+    h+=sec("extras","rust","📍 Points, lines and planned activities",np+" · "+nl+" · "+ahead.length+" planned")+
+      sub("Points on the map")+`<div class="ppSay">${pts.length?np+": "+FT_KINDS.filter(k=>kinds[k[0]]).map(k=>kinds[k[0]]+" "+k[1].toLowerCase()).join(", ")+(sens?" · "+sens+" sensitive":""):"None yet — buildings, gates, species at risk, stick nests, dens and other features."}</div>`+
+      btn("closeDataSheet_();openMap();setTimeout(ftOpen_,50)","📍 Points on the map")+
+      sub("Lines on the map")+`<div class="ppSay">${ls.length?nl+": "+LN_KINDS.filter(k=>lk[k[0]]).map(k=>lk[k[0]]+" "+k[1].toLowerCase()).join(", ")+" · "+lnKm_(ls):"None yet — trails, private roads, skid trails, streams, ponds and wetlands."}</div>`+
+      btn("closeDataSheet_();openMap();setTimeout(lnOpen_,50)","⤳ Lines on the map")+
+      sub("Planned activities")+`<div class="ppSay">${ac.length?ahead.length+" planned"+(ac.length-ahead.length?", "+(ac.length-ahead.length)+" past":"")+(ahead.length?" — next: "+esc(ahead[0].year+" "+acKindName_(ahead[0].kind)+" in "+ahead[0].comp):""):"None yet — the plan's schedule: what, where and when."}</div>`+
+      btn("acOpen_()","📅 Planned activities")+end; }
+  h+=sec("maps","teal","🖨 Maps and export","MFTIP Maps 4, 6 and 7, or your own map")+
+     `<div class="ppSay">Letter-size PDF and JPEG from what is saved here — save any changes first.</div>`+
+     btn("mmOpen_(4)","🗺 Map 4 — surrounding area")+btn("mmOpen_(6)","🛰 Map 6 — detailed, aerial")+
+     btn("mmOpen_(7)","📅 Map 7 — planned activities")+
+     btn("mmOpen_(8)","🖌 Custom map — your title, the layers you choose")+
+     btn("cpOpenMftip_(_ppTract)","📦 All MFTIP maps in one PDF (Client package)")+
+     btn("mvOpen_()","🗂 Finished maps you kept")+
+     sub("Look at it, or take it to other software")+
+     btn("closeDataSheet_();openMap();setTimeout(function(){ propZoomTo_(_ppTract); },80)","🔍 Show this property on the map")+
+     btn("exOpen_()","⤓ Export all layers (one zip, shapefiles + GeoJSON)")+end;
+  h+=sec("admin","grey","⚙ Rename or delete","Not needed for most properties")+
+     btn("propRename_(_ppTract)","✎ Rename this property…")+      /* v518 */
+     btn("propDelete_(_ppTract)","🗑 Delete this property…",`style="border-color:#c25a5a;color:#ffd0d0"`)+end;
   const waiting=!!propDirty.props[propK_(t)]||!!propDirty.comps[propK_(t)];
-  h+=`<div style="font-size:11px;color:#8fae95">${waiting?"Saved on this device — waiting to go to the Sheet.":(p.at?"In step with the Sheet"+(p.by?" · last saved by "+esc(p.by):"")+".":"")}</div>`;
+  h+=`<div class="mmFoot"><div id="ppState" class="ppState">${waiting?"Saved on this device — waiting to go to the Sheet.":(p.at?"In step with the Sheet"+(p.by?" · last saved by "+esc(p.by):"")+".":"")}</div>`+
+     `<div style="display:flex;gap:8px"><button type="button" class="btn submit" style="flex:1" onclick="propSaveForm_()">Save</button>`+
+     `<button type="button" class="btn ghost" style="flex:1" onclick="propSaveForm_(true)">Area summary</button></div></div>`;
   _ppShown={tract:t, prop:JSON.parse(JSON.stringify(p)), comps:JSON.parse(JSON.stringify(PROPS.comps[propK_(t)]||{}))};
-  box.innerHTML=h; propRollHint_(); _ppTouched=false;
+  box.innerHTML=h; propRollHint_(); _ppTouched=false; propSecSums_();
   if(held){
     Object.keys(held).forEach(key=>{ const bar=key.indexOf("|");
       if(bar<0){ const el=$(key); if(el) el.value=held[key]; return; }
       const base=key.slice(0,bar).replace(/\d+$/,""), nm=key.slice(bar+1), i=_ppComps.findIndex(c=>propK_(c.name)===nm);
       if(i>=0){ const el=$(base+i); if(el) el.value=held[key]; } });
-    _ppShown=heldShown; _ppTouched=true; propRollHint_(); }
+    _ppShown=heldShown; _ppTouched=true; propRollHint_(); propSecSums_(); }
 }
 function propPick_(t){ _ppTract=String(t||""); propSetActive_(_ppTract); propRender_(); try{ lioRender_(); }catch(e){} }
 function propRollHint_(){ const el=$("ppRoll"), hint=$("ppRollHint"); if(!el||!hint) return;
@@ -14665,8 +14688,8 @@ function propReadForm_(){
   if(_ppShown&&_ppShown.tract&&propK_(_ppShown.tract)!==propK_(t)){ const was=_ppShown.tract; propRender_(); toast("Nothing was saved — the form was showing "+was+". It now shows "+t+": check it and tap Save again",true); return null; }      /* v597 */
   const v=id=>{ const el=$(id); return el?String(el.value||"").trim():""; };
   const rollRaw=v("ppRoll"), roll=rollRaw?propRollFmt_(rollRaw):"";
-  if(roll===null){ toast("The roll number needs 19 digits — it has "+rollRaw.replace(/[^0-9]/g,"").length,true); return null; }
-  const mp=v("ppMpac").replace(/,/g,""); if(mp!==""&&!(isFinite(Number(mp))&&Number(mp)>=0)){ toast("MPAC acres must be a number",true); return null; }
+  if(roll===null){ toast("The roll number needs 19 digits — it has "+rollRaw.replace(/[^0-9]/g,"").length,true); propGoTo_("owner","ppRoll"); return null; }
+  const mp=v("ppMpac").replace(/,/g,""); if(mp!==""&&!(isFinite(Number(mp))&&Number(mp)>=0)){ toast("MPAC acres must be a number",true); propGoTo_("areas","ppMpac"); return null; }
   const form={owner:v("ppOwner"), roll:roll, address:v("ppAddress"), lotcon:v("ppLotcon"), township:v("ppTownship"),
     municipality:v("ppMunicipality"), mpac:mp===""?"":Number(mp)}; Object.assign(form, propLabelStore_(v("ppLabelShow")==="meas"?"meas":"adj", v("ppLabelUnit")||"ac"));
   /* Only what the cruiser changed goes out (see "the Sheet" above): compared with the values the form
@@ -14678,7 +14701,7 @@ function propReadForm_(){
   Object.keys(form).forEach(x=>{ const old=(was[x]===undefined||was[x]==="")&&defaults[x]?defaults[x]:was[x]; if(!same(form[x],old)) prop[x]=form[x]; });
   const comps=[];
   for(let i=0;i<_ppComps.length;i++){ const c=_ppComps[i], m=v("ppMan"+i).replace(/,/g,"");
-    if(m!==""&&!(isFinite(Number(m))&&Number(m)>=0)){ toast("The manual area for "+c.name+" must be a number",true); return null; }
+    if(m!==""&&!(isFinite(Number(m))&&Number(m)>=0)){ toast("The manual area for "+c.name+" must be a number",true); propGoTo_("areas","ppMan"+i); return null; }
     const r=(shown.comps&&shown.comps[propK_(c.name)])||{}, o={name:c.name};
     const cls=v("ppCls"+i), man=m===""?"":Number(m), unit=v("ppUnit"+i)==="ha"?"ha":"ac";
     if(!same(cls,r.cls)) o.cls=cls;
@@ -14867,7 +14890,7 @@ function cltipLoad_(file, tract){
     closeInfoSheet_(); propBndSet_(rings, "the CLTIP viewer export", t);
     try{ if(_ppTract===t) propRender_(true); }catch(e){}
     /* v417: the outline is in — the next step is to cut it into compartments */
-    setTimeout(()=>{ try{ if(!csOf_(t).length && confirm("Outline saved for "+t+". Cut it into compartments on the map now? (Property details → compartment layer does the same later.)")){ try{ closeDataSheet_(); }catch(e){} openMap(); setTimeout(()=>{ propSetActive_(t); csEdit_(t); },400); } }catch(e){} },300); };
+    setTimeout(()=>{ try{ if(!csOf_(t).length && confirm("Outline saved for "+t+". Cut it into compartments on the map now? (Property details → Compartment shapes does the same later.)")){ try{ closeDataSheet_(); }catch(e){} openMap(); setTimeout(()=>{ propSetActive_(t); csEdit_(t); },400); } }catch(e){} },300); };
   const fail=e=>toast("Couldn't read the export: "+(e&&e.message||e),true);
   loadMapLibs().then(()=>fileKind_(file)).then(kind=>{      // v417: by the bytes — an Android picker may hand over "document" with no extension
     if(kind==="json") file.text().then(x=>ensureWGS84(JSON.parse(x))).then(done).catch(fail);
