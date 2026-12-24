@@ -645,6 +645,24 @@ try{ (function(){
   .map-chips button{ font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; font-size:13px; }
   body:not(.menu-full) .map-rail [data-adv]{ display:none !important; }
   @media (max-width:380px){ .map-top .netstat.lbl{ min-width:38px; padding:3px 3px; } .map-top .netstat .nl{ font-size:10.5px; } }
+  /* v597: framed, coloured groups — Make a map and its options */
+  .mmCard{ --c:#4a6b52; --bg:#121c14; --hd:#1b2a1e; border:2px solid var(--c); border-radius:12px; background:var(--bg); margin:0 0 14px; overflow:hidden; }
+  .mmC-green{ --c:#46a45a; --bg:#0f2414; --hd:#1a4224; } .mmC-blue{ --c:#4f93cf; --bg:#0e1d2c; --hd:#173a58; } .mmC-amber{ --c:#d3a332; --bg:#241c0b; --hd:#4a3810; }
+  .mmC-violet{ --c:#9a7bd6; --bg:#1b152b; --hd:#37295a; } .mmC-rust{ --c:#cf7d52; --bg:#28160e; --hd:#55301d; } .mmC-grey{ --c:#6f8078; --bg:#151b18; --hd:#26302b; }
+  .mmCardH{ display:flex; align-items:center; gap:10px; background:var(--hd); color:#fff; font:700 17px/1.3 system-ui,-apple-system,sans-serif; padding:11px 12px; }
+  summary.mmCardH{ cursor:pointer; list-style:none; min-height:52px; box-sizing:border-box; } summary.mmCardH::-webkit-details-marker{ display:none; }
+  .mmNum{ flex:none; width:28px; height:28px; border-radius:50%; background:var(--c); color:#0b120d; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800; }
+  .mmHead{ flex:1; min-width:0; } .mmSum{ display:block; font-size:13px; font-weight:400; color:#d5dfd8; margin-top:2px; }
+  .mmChev{ flex:none; font-size:22px; } details[open]>.mmCardH .mmChev{ transform:rotate(180deg); }
+  .mmCardB{ padding:10px 12px 12px; } .mmIntro{ font-size:14px; color:#cfe0d3; line-height:1.5; margin:0 0 12px; }
+  .mmSub{ font:700 15px system-ui,-apple-system,sans-serif; color:#fff; border-top:1px solid var(--c); margin:16px 0 4px; padding-top:12px; } .mmCardB>.mmSub:first-child{ border-top:0; margin-top:0; padding-top:0; }
+  .mmLab{ font-size:14px; color:#d5dfd8; margin:12px 0 4px; line-height:1.4; } .mmHint{ font-size:13px; color:#b4c4b9; margin:4px 0 6px; line-height:1.45; }
+  .mmTick{ display:flex; align-items:center; gap:10px; padding:8px 0; font-size:15px; line-height:1.35; color:#eef4ef; } .mmTick input{ flex:none; width:22px; height:22px; margin:0; }
+  .mmSel{ width:100%; font-size:16px; padding:8px; border-radius:8px; border:1px solid #6f8078; background:#0f1512; color:#e8f0e6; }
+  .mmSaved{ flex:1; min-width:0; text-align:left; padding:10px 12px; border-radius:9px; border:1px solid #4f93cf; background:#16324b; color:#f0f6fb; font:15px system-ui,-apple-system,sans-serif; cursor:pointer; } .mmSaved b{ display:block; font-size:16px; } .mmSaved span{ display:block; font-size:13px; color:#bcd3e6; margin-top:3px; line-height:1.35; }
+  .mmLoose summary{ cursor:pointer; font-size:14px; color:#bcd3e6; padding:8px 0; }
+  #mmSheetBox{ margin-top:14px; } .mmFoot .btn{ min-height:44px; }
+  .mmFoot{ position:sticky; bottom:-10px; z-index:2; margin:0 -12px -10px; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); background:#0b160a; border-top:2px solid #46a45a; }
 </style>
 </head>
 <body>
@@ -1545,7 +1563,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-23 · v596";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-24 · v597";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -10829,7 +10847,10 @@ function showDataSheet_(title,html){
       `<button class="btn submit" type="button" onclick="closeDataSheet_()">Done</button></div>`+
       `<div id="dataSheetBody" style="flex:1;overflow:auto;padding:10px 12px"></div>`;
     document.body.appendChild(m); }
-  $("dataSheetTitle").textContent=title; $("dataSheetBody").innerHTML=html; m.style.display="flex"; sheetTop_(m);
+  /* v597 (Chris, 2026-12-24: "when map 4 is selected the menu appears mid way through"): one scrolling box serves every sheet, so it kept the
+     last sheet's place. A sheet opens at its top; only the same sheet filled again while it is open keeps its place. */
+  const db=$("dataSheetBody"), same=m.style.display==="flex"&&$("dataSheetTitle").textContent===title, at=same?db.scrollTop:0;
+  $("dataSheetTitle").textContent=title; db.innerHTML=html; m.style.display="flex"; db.scrollTop=at; sheetTop_(m);
 }
 /* v514: the panel opened last is on top (Chris: "when I save the map, the save details are hidden only to appear when done is
    selected" — "Save this setup as…" opened its small panel under the map's options). Between 5600 and 5690: under the
@@ -12163,7 +12184,7 @@ function showInfoSheet_(title, html, onClose){
     `</div>`;
     m.addEventListener("click",e=>{ if(e.target===m) closeInfoSheet_(); });   // tap outside the card to close
     document.body.appendChild(m); }
-  $("infoSheetTitle").textContent=title; $("infoSheetBody").innerHTML=html; m.style.display="flex"; sheetTop_(m);
+  $("infoSheetTitle").textContent=title; $("infoSheetBody").innerHTML=html; m.style.display="flex"; $("infoSheetBody").scrollTop=0; sheetTop_(m);
 }
 function closeInfoSheet_(){ const m=$("infoSheet"); if(m) m.style.display="none"; const cb=_infoSheetOnClose; _infoSheetOnClose=null; if(cb) try{ cb(); }catch(e){} }
 /* v571 (Chris, 2026-12-13: "Ensure the protocol for regeneration stocking and protocol for age estimation and other protocols are prepared
@@ -14349,7 +14370,7 @@ function propSync_(then, opts){
       /* v420: a property whose compartments came down from the Sheet without an outline gets one from them (Chris, 2026-10-13:
          Pefferlaw showed its compartments when chosen and nothing at all otherwise) */
       /* v421: an outline saved as several parcels is dissolved to its perimeter (once; the dissolved one is saved back) */
-      try{ Object.keys(np).forEach(k=>{ const pr=np[k]; if(!pr||!Array.isArray(pr.boundary)||pr.boundary.length<2) return; const d=bndDissolve_(pr.boundary); if(d!==pr.boundary&&d.length<pr.boundary.length){ const keep=_ppTract; _ppTract=pr.tract; try{ propBndSet_(d, "parcel lines dissolved", pr.tract); }finally{ _ppTract=keep; } } }); }catch(e){}
+      try{ Object.keys(np).forEach(k=>{ const pr=np[k]; if(!pr||!Array.isArray(pr.boundary)||pr.boundary.length<2) return; const d=bndDissolve_(pr.boundary); if(d!==pr.boundary&&d.length<pr.boundary.length){ propBndSet_(d, "parcel lines dissolved", pr.tract); } }); }catch(e){}
       try{ if(propShapesOk){ const seen={}; Object.values(ns).forEach(c=>{ const k=propK_(c.tract); if(seen[k]) return; seen[k]=1; const pr=PROPS.props[k]; if(!pr||!(Array.isArray(pr.boundary)&&pr.boundary.length)||pr.bndAuto){ try{ propAutoOutline_(c.tract,true); }catch(e){} } }); } }catch(e){}      // v432: one tract failing no longer skips the rest
       try{ if(propShapesOk){ const d=csDedupe_(scope?r.scope:null), ks=Object.keys(d); if(ks.length) setTimeout(()=>toast("Removed duplicate compartments: "+ks.map(k=>k+" ×"+d[k]).join(", ")),1200); } }catch(e){}      // v438
       propPersist_(); try{ mnRender_(); }catch(e){} try{ csRender_(); }catch(e){} try{ ftRender_(); }catch(e){} try{ lnRender_(); }catch(e){} try{ ovRender_(); }catch(e){} fin(true);
@@ -14503,6 +14524,7 @@ function propSaveLocal_(prop, comps){
 let _ppTract="", _ppComps=[], _ppShown=null;   // _ppShown: the record and compartments as the form was drawn
 function openPropSheet_(tract){
   const list=propTracts_();
+  _mmBackTo="prop";
   _ppTract = tract!=null ? String(tract) : (propActiveTract_() || list[0] || "");
   if(_ppTract) propSetActive_(_ppTract);
   showDataSheet_("Property & MFTIP areas", `<div id="ppBody" oninput="propTouch_(event)" onchange="propTouch_(event)"></div>`);
@@ -14616,7 +14638,7 @@ function propRender_(keep){
      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="mmOpen_(8)">🖌 Custom map — your title, the layers you choose</button>`+
      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="cpOpenMftip_(_ppTract)">📦 All MFTIP maps in one PDF (Client package)</button>`+
      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="closeDataSheet_();openMap();setTimeout(function(){ propZoomTo_(_ppTract); },80)">🔍 Show this property on the map</button>`+
-     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="mvOpen_()">💾 Saved map versions</button>`+
+     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="mvOpen_()">🗂 Finished maps you kept</button>`+
      `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="exOpen_()">⤓ Export all layers (one zip, shapefiles + GeoJSON)</button>`;
   h+=`<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px" onclick="propRename_(_ppTract)">✎ Rename this property…</button>`+      /* v518 */
   `<button type="button" class="btn ghost" style="width:100%;margin-bottom:6px;border-color:#7a3a3a;color:#e9c9c9" onclick="propDelete_(_ppTract)">🗑 Delete this property…</button>`+
@@ -14624,7 +14646,7 @@ function propRender_(keep){
      `<button type="button" class="btn ghost" style="flex:1" onclick="propSaveForm_(true)">Area summary</button></div>`;
   const waiting=!!propDirty.props[propK_(t)]||!!propDirty.comps[propK_(t)];
   h+=`<div style="font-size:11px;color:#8fae95">${waiting?"Saved on this device — waiting to go to the Sheet.":(p.at?"In step with the Sheet"+(p.by?" · last saved by "+esc(p.by):"")+".":"")}</div>`;
-  _ppShown={prop:JSON.parse(JSON.stringify(p)), comps:JSON.parse(JSON.stringify(PROPS.comps[propK_(t)]||{}))};
+  _ppShown={tract:t, prop:JSON.parse(JSON.stringify(p)), comps:JSON.parse(JSON.stringify(PROPS.comps[propK_(t)]||{}))};
   box.innerHTML=h; propRollHint_(); _ppTouched=false;
   if(held){
     Object.keys(held).forEach(key=>{ const bar=key.indexOf("|");
@@ -14640,6 +14662,7 @@ function propRollHint_(){ const el=$("ppRoll"), hint=$("ppRollHint"); if(!el||!h
 /* Read the form; false (and a message) when something cannot be saved as typed. */
 function propReadForm_(){
   const t=_ppTract; if(!t) return null;
+  if(_ppShown&&_ppShown.tract&&propK_(_ppShown.tract)!==propK_(t)){ const was=_ppShown.tract; propRender_(); toast("Nothing was saved — the form was showing "+was+". It now shows "+t+": check it and tap Save again",true); return null; }      /* v597 */
   const v=id=>{ const el=$(id); return el?String(el.value||"").trim():""; };
   const rollRaw=v("ppRoll"), roll=rollRaw?propRollFmt_(rollRaw):"";
   if(roll===null){ toast("The roll number needs 19 digits — it has "+rollRaw.replace(/[^0-9]/g,"").length,true); return null; }
@@ -14692,8 +14715,10 @@ function propBndSet_(rings, what, tract){
   rings=rings.map(r=>r.map(q=>[+Number(q[0]).toFixed(6),+Number(q[1]).toFixed(6)]));
   propSaveLocal_({tract:t, boundary:rings}, null);
   if(!/compartments/.test(what)){ try{ const k=propK_(t); if(PROPS.props[k]) delete PROPS.props[k].bndAuto; }catch(e){} }
-  toast("Property outline set from "+what);
-  propRender_(true); try{ lioEnsure_(t,false,true); }catch(e){}
+  /* v597 (Chris, 2026-12-24: David, Kim's details "disappears and shows Tom Charter Memorial Park"): a sync remakes the outlines of other
+     properties too, and each one was drawn into the open Property details form. Only the form's own property is drawn (and spoken of) here. */
+  if(!_ppTract || propK_(t)===propK_(_ppTract)){ toast("Property outline set from "+what); propRender_(true); }
+  try{ lioEnsure_(t,false,true); }catch(e){}
   try{ pwOutlineSaved_(t); }catch(e){}      // v465: ＋ Set up goes on to the compartments
 }
 function propUseFile_(id){ if(!id) return; const f=(boundFiles||[]).find(x=>x.id===id); if(!f) return;
@@ -15795,18 +15820,19 @@ function mmMenuFill_(){ const box=$("mmMenuBox"); const t=propActiveTract_();
   const a=$("lpActive"); if(a) a.innerHTML=t?`<div style="display:flex;align-items:center;gap:8px;margin:2px 0 6px"><span style="flex:1;min-width:0;font-size:14px;color:#eafae8">Showing <b>${esc(t)}</b></span><button type="button" onclick="propUnselect_();try{propMenuOpen_();}catch(e){}" style="flex:none;width:auto;margin:0;padding:8px 12px;border-radius:8px;border:1px solid #7a5a2f;background:#2a1f12;color:#f3e2c8;font:600 14px system-ui">✕ Unselect</button></div>`:""; }
 function mmMenuHtml_(t){      /* v560: the block's HTML, shared by Layers → Property and ☰ Menu → 🖨 Make a map */
   const B=(k,ic,name,what)=>`<button type="button" onclick="mmFromMenu_(${typeof k==="string"?"'"+k+"'":k})" ${t?"":"disabled"} style="display:block;width:100%;text-align:left;padding:10px 12px;margin:5px 0;border-radius:9px;border:1px solid ${t?"#2f7a44":"#2a4030"};background:${t?"#123a1c":"#14201a"};color:${t?"#e8f0e6":"#6f8a76"};font:inherit">`+
-    `<div style="font-size:14px;font-weight:600">${ic} ${name}</div><div style="font-size:11px;color:${t?"#a9c9b0":"#5d7563"};margin-top:2px;line-height:1.35">${what}</div></button>`;
-  return `<div style="border:1px solid #2f7a44;border-radius:11px;padding:9px 10px 6px;margin:8px 0 10px;background:#0f2414">`+
-    `<div style="font-size:15px;font-weight:700;color:#eafae8">🖨 Make a map</div>`+
-    `<div style="font-size:12px;color:#a9c9b0;margin:2px 0 4px;line-height:1.4">`+(t?`A printable PDF map of <b>${esc(t)}</b>. Pick a kind of map, adjust its options, then tap Make.`:`Choose the property above first — then pick a kind of map here.`)+`</div>`+
+    `<div style="font-size:16px;font-weight:600">${ic} ${name}</div><div style="font-size:13px;color:${t?"#a9c9b0":"#5d7563"};margin-top:2px;line-height:1.35">${what}</div></button>`;
+  /* v597: framed groups, each its own colour — a new map, the maps already saved for this property, the whole package */
+  return `<div class="mmCard mmC-green"><div class="mmCardH">🖨 Make a new map</div><div class="mmCardB"><div class="mmHint">`+(t?`A printable PDF map of <b>${esc(t)}</b>. Pick a kind of map, adjust its options, then tap Make.`:`Choose the property above first — then pick a kind of map here.`)+`</div>`+
     B(8,"🖌","Custom map","Your own title; aerial photo or plain; tick the layers to show; plot symbols as small as you need")+
     B(6,"🛰","Detailed map on the aerial photo","MFTIP Map 6 — compartments, plots, points and lines on the photo")+
     B(4,"🗺","Property and surrounding area","MFTIP Map 4 — woodland, roads, water and lots around the property, with a locator map")+
-    B(7,"📅","Planned activities","MFTIP Map 7 — compartments coloured by the work planned in the plan period")+
-    B("pk","📦","All MFTIP maps in one PDF","Opens the 📦 Client package with Maps 4, 6 and 7 ticked — add tables and photos if you like")+msMenuHtml_(t)+`</div>`; }
+    B(7,"📅","Planned activities","MFTIP Map 7 — compartments coloured by the work planned in the plan period")+`</div></div>`+
+    (t?`<div class="mmCard mmC-blue"><div class="mmCardH">💾 Saved maps of ${esc(t)}</div><div class="mmCardB">`+msMenuHtml_(t)+`</div></div>`:"")+
+    `<div class="mmCard mmC-amber"><div class="mmCardH">📦 The whole set</div><div class="mmCardB">`+
+    B("pk","📦","All MFTIP maps in one PDF","Opens the 📦 Client package with Maps 4, 6 and 7 ticked — add tables and photos if you like")+`</div></div>`; }
 function mmMenuShow_(){ try{ const m=$("layersMenu"); if(m && m.style.display==="none") toggleLayersMenu(); layersTab_("prop"); }catch(e){} }      // the block is near the top of the tab, under the property chooser
 function mmFromMenu_(k){ const t=propActiveTract_(); if(!t){ toast("Choose the property first (the box at the top of Layers → Property)",true); return; }
-  try{ closeLayersMenu(); }catch(e){} _ppTract=t; if(k==="pk") cpOpenMftip_(t); else mmOpen_(k); }
+  try{ closeLayersMenu(); }catch(e){} _ppTract=t; _mmBackTo="menu"; _mmSecOpen={}; if(k==="pk") cpOpenMftip_(t); else mmOpen_(k); }
 function propMenuOpen_(){ try{ mmMenuFill_(); }catch(e){} const s=$("propActiveSel"); if(s) s.innerHTML=propActiveOptions_(); const c=$("ovLblChk"); if(c) c.checked=labelVis.ov!==false; const c2=$("twLblChk"); if(c2) c2.checked=labelVis.tw!==false; lioRender_(); }
 /* ============ v381 — find an address ============
    Esri's World Geocoding Service (the same company as the aerial photo), used as a SEARCH — the
@@ -17435,8 +17461,8 @@ function mmShowResult_(){
     `<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" class="btn ghost" style="flex:1" onclick="mmMail_('pdf')">✉ Email the PDF to me</button><button type="button" class="btn ghost" style="flex:1" onclick="mmMail_('jpg')">✉ Email the JPEG to me</button></div>`+
     `<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" class="btn ghost" style="flex:1" onclick="mmDownload_('pdf','share')">Share PDF… (other apps)</button><button type="button" class="btn ghost" style="flex:1" onclick="mmDownload_('jpg','share')">Share JPEG…</button></div>`+
     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:8px" onclick="mmGisZip_()">🌐 Save for GIS — JPEG + world file (.jgw/.prj) in a zip</button>`+
-    (m.frozen?"":`<button type="button" class="btn ghost" style="width:100%;margin-bottom:8px" onclick="mvSave_()">💾 Save this map as a version</button>`)+
-    `<button type="button" class="btn ghost" style="width:100%" onclick="openPropSheet_(_ppTract)">◂ Back to the property</button>`);
+    (m.frozen?"":`<button type="button" class="btn ghost" style="width:100%;margin-bottom:8px" onclick="mvSave_()">🗂 Keep this finished map (an exact copy)</button>`)+
+    `<button type="button" class="btn ghost" style="width:100%" onclick="mmBack_()">◂ Back</button>`);
 }
 /* v395: the map as a GIS layer — the JPEG with a world file and a .prj beside it, zipped, so it drops into
    ArcGIS Pro, QGIS, Avenza or the field-map-viewer as a georeferenced overlay. The page is the raster; the
@@ -18469,79 +18495,96 @@ function pkMail_(){ const m=_pkLast; if(!m) return; if(mailNeedsEmail_()){ toast
 function mmOpen_(kind){
   const t=_ppTract; if(!t){ toast("Choose the property first",true); return; }
   const o=mmOpts_(kind), names=Object.assign((typeof pdfOverlay!=="undefined"&&pdfOverlay)?{pdf:"PDF map on this device ("+((typeof pdfName!=="undefined"&&pdfName)||"PDF")+") — under the other layers"}:{}, kind===8?{boundary:"Property boundary (red outline)",comps:"Compartments (green outlines, fills and hatching)",complabels:"Compartment labels"}:{},{woodland:"Woodland (provincial)",lots:"Lots & concessions",roads:"Roads",roadnames:"Road names",water:"Watercourses",waterbody:"Water bodies",wetland:"Wetlands",building:"Buildings",contour:"Contours",towns:"Towns & places (named points)"});      /* v529: the custom map can leave out the boundary, the compartments or their labels (Chris, 2026-12-02) */
-  const chk=(k)=>`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmL_${k}" ${o.layers[k]?"checked":""} style="width:20px;height:20px"> ${esc(names[k])}</label>`;
+  const chk=(k)=>`<label class="mmTick"><input type="checkbox" id="mmL_${k}" ${o.layers[k]?"checked":""}> ${esc(names[k])}</label>`;
   const sel=(id,opts,v)=>`<select id="${id}" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+opts.map(x=>`<option value="${esc(x[0])}"${String(v)===x[0]?" selected":""}>${esc(x[1])}</option>`).join("")+`</select>`;
   const inp=(id,v,ph)=>`<input id="${id}" type="text" value="${esc(v)}" placeholder="${esc(ph||"")}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`;
+  /* v597 (Chris, 2026-12-24: "ensure sections are well differentiated, perhaps use different section background colours or a frame around the
+     group"): each section is a framed, numbered card in its own colour that opens and closes, with what is chosen now written on its
+     heading; the buttons stay in view at the bottom. mmSecSums_ writes the headings. */
+  let secN=0; const sec=(id,c,name)=>`<details class="mmCard mmC-${c}" id="mmSec_${id}"${_mmSecOpen[id]?" open":""} ontoggle="_mmSecOpen['${id}']=this.open"><summary class="mmCardH"><span class="mmNum">${++secN}</span><span class="mmHead">${name}<span class="mmSum" id="mmSum_${id}"></span></span><span class="mmChev" aria-hidden="true">▾</span></summary><div class="mmCardB">`;
+  const sub=name=>`<div class="mmSub">${name}</div>`;
   showDataSheet_(mmName_(kind)+" — "+t,
-    `<div style="font-size:13px;color:#a9c9b0;line-height:1.5;margin-bottom:10px">${kind===8?"Choose the background, the layers and the plots below.":esc(o.titleDef.replace(/\s{2,}/," "))+"."} ${kind===8?"":kind===6?"On the aerial photo chosen under Layers ("+esc(imgSource_().name)+").":kind===7?"Plain background; each compartment coloured by the first activity planned for it in the window, the schedule in the legend.":"Plain background, with woodland shaded and the smaller MFTIP class hatched."}</div>`+
-    mmFromHtml_()+
+    `<div class="mmIntro">${kind===8?"Choose the background, the layers and the plots below.":esc(o.titleDef.replace(/\s{2,}/," "))+"."} ${kind===8?"":kind===6?"On the aerial photo chosen under Layers ("+esc(imgSource_().name)+").":kind===7?"Plain background; each compartment coloured by the first activity planned for it in the window, the schedule in the legend.":"Plain background, with woodland shaded and the smaller MFTIP class hatched."} <b>Tap a heading to open it.</b> When it looks right, tap Make at the bottom.</div>`+
     /* v545 (Chris, 2026-12-09: "the sections in larger text, such as map title and a different color, so it really stands out … the main map,
        and then there's the key map … clearly differentiated on this menu system … a title such as main map and key map"). */
-    `<div style="font-size:17px;font-weight:800;color:#ffd24a;margin:6px 0 6px;padding:6px 10px;border-left:5px solid #ffd24a;background:rgba(255,255,255,.05);border-radius:6px;letter-spacing:.02em">📝 Title block</div>`+
-    `<div style="font-size:12px;color:#a9c9b0;margin:6px 0 3px">Map title (printed in the title block — clear it to go back to "${esc(o.titleDef.replace(/\s{2,}/," "))}")</div>`+inp("mmTitle",o.title.replace(/\s{2,}/," "),o.titleDef.replace(/\s{2,}/," "))+
-    (kind===8?`<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Under the title (untick what this map does not need)</div>`+
+    sec("title","amber","📝 Title block")+
+    `<div class="mmLab">Map title (printed in the title block — clear it to go back to "${esc(o.titleDef.replace(/\s{2,}/," "))}")</div>`+inp("mmTitle",o.title.replace(/\s{2,}/," "),o.titleDef.replace(/\s{2,}/," "))+
+    (kind===8?`<div class="mmLab">Under the title (untick what this map does not need)</div>`+
       [["mmTbOwner","Owner",o.tbOwner],["mmTbLoc","Location of property — roll number, address, lot &amp; concession",o.tbLoc],["mmTbTotal","Total area of the property",o.tbTotal],["mmTbProg","Managed forest (MFTIP) and conservation land (CLTIP) areas",o.tbProg]]
-        .map(x=>`<label style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="${x[0]}" ${x[2]!==false?"checked":""} style="width:20px;height:20px"> ${x[1]}</label>`).join(""):"")+
-    ((kind===6||kind===8)?`<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Photo year (printed in the credit — MFTIP asks for it; the Esri photo's date is on its metadata page)</div><input id="mmPhotoYear" type="text" inputmode="numeric" value="${esc(o.photoYear||"")}" placeholder="e.g. 2025" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`:"")+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Prepared by (printed on the map)</div><input id="mmFirm" type="text" value="${esc(o.firm)}" placeholder="e.g. your company" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Long text in the legend and title block</div>`+sel("mmLongText",[["wrap","Carry on to a new line"],["shrink","Keep on one line — make the text smaller"]],o.longText)+
-    `<div style="font-size:17px;font-weight:800;color:#8fe39a;margin:20px 0 6px;padding:6px 10px;border-left:5px solid #8fe39a;background:rgba(255,255,255,.05);border-radius:6px;letter-spacing:.02em">🗺 Main map — page, area and scale</div>`+
-    (kind===8?`<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Background</div>`+sel("mmBase",[["aerial","Aerial photo (the one chosen under Layers)"],["plain","Plain — white ground, woodland shading if ticked"]],o.aerial?"aerial":"plain"):"")+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Page</div>`+sel("mmPage",Object.keys(MM_PAGES).map(k=>[k,MM_PAGES[k].name]),o.page)+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Area shown</div>`+sel("mmExtent",[["fit","Fit the property"],["view","The view on the device's map now"]],o.extent)+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">How close (when the map fits the property and the scale is automatic)</div>`+sel("mmZoom",MM_ZOOMS.map(z=>[z[0],z[1]]),o.zoom)+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Scale</div>`+sel("mmScale",[["auto","Fit the property (automatic)"]].concat(MM_SCALES.map(s=>[String(s),"1:"+s.toLocaleString("en-CA")])),o.scale)+
-    (kind===7?`<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Plan window (years shown)</div><div style="display:flex;gap:8px"><input id="mmActFrom" type="number" inputmode="numeric" placeholder="${new Date().getFullYear()}" value="${esc(o.actFrom||"")}" style="flex:1;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><input id="mmActTo" type="number" inputmode="numeric" placeholder="${new Date().getFullYear()+9}" value="${esc(o.actTo||"")}" style="flex:1;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div><div style="font-size:11px;color:#8fae95;margin:3px 0 6px">${acOf_(t).length} activit${acOf_(t).length===1?"y":"ies"} on record — edit them under Planned activities on the property sheet.</div>`:"")+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Projection</div>`+sel("mmProj",[["utm","UTM (NAD83) — zone from the property; the plan's usual grid"],["merc","Web Mercator — as the device's map and older saved versions"]],o.proj||"utm")+
-    `<div style="font-size:17px;font-weight:800;color:#8fe39a;margin:20px 0 6px;padding:6px 10px;border-left:5px solid #8fe39a;background:rgba(255,255,255,.05);border-radius:6px;letter-spacing:.02em">🏷 Main map — labels</div>`+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Compartment label size</div>`+sel("mmLblPt",[["0","Automatic — the largest that fits most compartments (at least 6 pt)"],["7","7 pt"],["8","8 pt"],["9","9 pt"],["10","10 pt"],["11","11 pt"],["12","12 pt"],["14","14 pt"]],String(o.lblPt||0))+
-    `<div style="font-size:11px;color:#8fae95;margin:2px 0 0;line-height:1.4">A set size prints every compartment label that size; those that do not fit inside go beside their compartment with a leader line.</div>`+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Size of all map labels (names of roads, water and lots; compartments when automatic)</div>`+sel("mmLabel",[["60","Much smaller (60%)"],["80","Smaller (80%)"],["100","Automatic"],["120","Larger (120%)"],["140","Much larger (140%)"]],String(o.labelScale||100))+
+        .map(x=>`<label class="mmTick"><input type="checkbox" id="${x[0]}" ${x[2]!==false?"checked":""}> ${x[1]}</label>`).join(""):"")+
+    ((kind===6||kind===8)?`<div class="mmLab">Photo year (printed in the credit — MFTIP asks for it; the Esri photo's date is on its metadata page)</div><input id="mmPhotoYear" type="text" inputmode="numeric" value="${esc(o.photoYear||"")}" placeholder="e.g. 2025" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`:"")+
+    `<div class="mmLab">Prepared by (printed on the map)</div><input id="mmFirm" type="text" value="${esc(o.firm)}" placeholder="e.g. your company" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
+    `<div class="mmLab">Long text in the legend and title block</div>`+sel("mmLongText",[["wrap","Carry on to a new line"],["shrink","Keep on one line — make the text smaller"]],o.longText)+
+    `</div></details>`+sec("page","blue","🗺 Main map — page, area and scale")+
+    (kind===8?`<div class="mmLab">Background</div>`+sel("mmBase",[["aerial","Aerial photo (the one chosen under Layers)"],["plain","Plain — white ground, woodland shading if ticked"]],o.aerial?"aerial":"plain"):"")+
+    `<div class="mmLab">Page</div>`+sel("mmPage",Object.keys(MM_PAGES).map(k=>[k,MM_PAGES[k].name]),o.page)+
+    `<div class="mmLab">Area shown</div>`+sel("mmExtent",[["fit","Fit the property"],["view","The view on the device's map now"]],o.extent)+
+    `<div class="mmLab">How close (when the map fits the property and the scale is automatic)</div>`+sel("mmZoom",MM_ZOOMS.map(z=>[z[0],z[1]]),o.zoom)+
+    `<div class="mmLab">Scale</div>`+sel("mmScale",[["auto","Fit the property (automatic)"]].concat(MM_SCALES.map(s=>[String(s),"1:"+s.toLocaleString("en-CA")])),o.scale)+
+    (kind===7?`<div class="mmLab">Plan window (years shown)</div><div style="display:flex;gap:8px"><input id="mmActFrom" type="number" inputmode="numeric" placeholder="${new Date().getFullYear()}" value="${esc(o.actFrom||"")}" style="flex:1;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"><input id="mmActTo" type="number" inputmode="numeric" placeholder="${new Date().getFullYear()+9}" value="${esc(o.actTo||"")}" style="flex:1;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div><div class="mmHint">${acOf_(t).length} activit${acOf_(t).length===1?"y":"ies"} on record — edit them under Planned activities on the property sheet.</div>`:"")+
+    `<div class="mmLab">Projection</div>`+sel("mmProj",[["utm","UTM (NAD83) — zone from the property; the plan's usual grid"],["merc","Web Mercator — as the device's map and older saved versions"]],o.proj||"utm")+
+    `</div></details>`+sec("labels","violet","🏷 Main map — labels")+
+    sub("Compartment labels")+`<div class="mmLab">Compartment label size</div>`+sel("mmLblPt",[["0","Automatic — the largest that fits most compartments (at least 6 pt)"],["7","7 pt"],["8","8 pt"],["9","9 pt"],["10","10 pt"],["11","11 pt"],["12","12 pt"],["14","14 pt"]],String(o.lblPt||0))+
+    `<div class="mmHint">A set size prints every compartment label that size; those that do not fit inside go beside their compartment with a leader line.</div>`+
+    `<div class="mmLab">Size of all map labels (names of roads, water and lots; compartments when automatic)</div>`+sel("mmLabel",[["60","Much smaller (60%)"],["80","Smaller (80%)"],["100","Automatic"],["120","Larger (120%)"],["140","Much larger (140%)"]],String(o.labelScale||100))+
     /* v514: one size for one kind of label */
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Area on compartment labels</div>`+sel("mmLblArea",[["prop","As set for the property"],["ac","Acres"],["ha","Hectares"],["both","Acres and hectares"],["none","No area — the name only"]],o.lblArea||"prop")+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Label sizes</div>`+sel("mmLblSize",[["same","One size for every compartment label (recommended — never below 6 pt)"],["vary","The largest that fits each compartment"]],o.lblSize||"same")+
+    `<div class="mmLab">Area on compartment labels</div>`+sel("mmLblArea",[["prop","As set for the property"],["ac","Acres"],["ha","Hectares"],["both","Acres and hectares"],["none","No area — the name only"]],o.lblArea||"prop")+
+    `<div class="mmLab">Label sizes</div>`+sel("mmLblSize",[["same","One size for every compartment label (recommended — never below 6 pt)"],["vary","The largest that fits each compartment"]],o.lblSize||"same")+
     /* v513: labels (Chris, 2026-11-26) */
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Compartment labels</div>`+sel("mmLblPlace",[["fit","Inside their compartment where they fit — a leader line only when one must go outside"],["out","Always outside, with leader lines"]],o.lblPlace)+
-    `<label style="display:flex;align-items:center;gap:8px;padding:6px 0 2px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmLblTilt" ${o.lblTilt!==false?"checked":""} style="width:20px;height:20px"> Turn labels to follow long, narrow compartments</label>`+
-    `<div style="font-size:12px;color:#a9c9b0;margin:8px 0 3px">Labels that must go outside</div>`+sel("mmLblOut",[["near","Next to their own compartment — the shortest leader lines (recommended)"],["ring","Just outside the property boundary (a tidy ring)"]],o.lblOut2||"near")+
-    `<label style="display:flex;align-items:center;gap:8px;padding:6px 0 2px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmLblLeaderAll" ${o.lblLeaderAll!==false?"checked":""} style="width:20px;height:20px"> Leader line to every label outside its compartment (untick to leave it out where the label touches)</label>`+
-    `<label style="display:flex;align-items:center;gap:8px;padding:6px 0 2px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmWaterNames" ${o.waterNames!==false?"checked":""} style="width:20px;height:20px"> River, creek, lake and wetland names (when those layers are on)</label>`+
-    ((kind===6||kind===8)?`<label style="display:flex;align-items:center;gap:8px;padding:9px 0 5px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmStand" ${o.standLabels?"checked":""} style="width:20px;height:20px"> Stand description under each compartment label (composition, age, BA, QMD — from the Sheet's compartment analysis; needs signal once)</label>`:"")+
+    `<div class="mmLab">Compartment labels</div>`+sel("mmLblPlace",[["fit","Inside their compartment where they fit — a leader line only when one must go outside"],["out","Always outside, with leader lines"]],o.lblPlace)+
+    `<label class="mmTick"><input type="checkbox" id="mmLblTilt" ${o.lblTilt!==false?"checked":""}> Turn labels to follow long, narrow compartments</label>`+
+    `<div class="mmLab">Labels that must go outside</div>`+sel("mmLblOut",[["near","Next to their own compartment — the shortest leader lines (recommended)"],["ring","Just outside the property boundary (a tidy ring)"]],o.lblOut2||"near")+
+    `<label class="mmTick"><input type="checkbox" id="mmLblLeaderAll" ${o.lblLeaderAll!==false?"checked":""}> Leader line to every label outside its compartment (untick to leave it out where the label touches)</label>`+
+    `<label class="mmTick"><input type="checkbox" id="mmWaterNames" ${o.waterNames!==false?"checked":""}> River, creek, lake and wetland names (when those layers are on)</label>`+
+    ((kind===6||kind===8)?`<label class="mmTick"><input type="checkbox" id="mmStand" ${o.standLabels?"checked":""}> Stand description under each compartment label (composition, age, BA, QMD — from the Sheet's compartment analysis; needs signal once)</label>`:"")+
     /* v545: contour heights on the printed map */
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Contour elevation labels (when Contours is ticked under Layers)</div>`+sel("mmCtLbl",[["fewer","Fewer — the main (index) contours, the longest 12"],["normal","Normal — each main (index) contour once"],["more","More — every contour once"],["most","Most — every contour, up to three along each"],["none","None"]],o.ctLbl||"normal")+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Road labels (roads are named on the map automatically)</div><div id="rnList"></div>`+      /* v547: no list of every road */
-    `<div style="font-size:17px;font-weight:800;color:#8fe39a;margin:20px 0 6px;padding:6px 10px;border-left:5px solid #8fe39a;background:rgba(255,255,255,.05);border-radius:6px;letter-spacing:.02em">🎨 Main map — layers and symbols</div>`+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Fill transparency (woodland, water, hatching${kind===7?", activity colours":""})</div>`+sel("mmAlpha",[["100","Solid"],["80","Slightly see-through (80%)"],["60","See-through (60%)"],["40","Faint (40%)"],["25","Light (25%)"],["15","Very light (15%)"],["10","Barely there (10%)"]],String(o.fillAlpha||100))+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Hatching</div>`+sel("mmHatch",[["auto","The smaller class (automatic)"],["ineligible","Not eligible"],["eligible","MFTIP eligible"],["none","None"]],o.hatch)+
-    `<div style="font-size:12px;color:#a9c9b0;margin:10px 0 3px">Layers</div>`+Object.keys(names).map(chk).join("")+
-    `<div style="font-size:11px;color:#8fae95;margin:2px 0 6px">Notes and arrows: the ✎ Text button on the map. Those set for this map are printed.</div>`+
-    `<label style="display:flex;align-items:center;gap:8px;padding:9px 0 5px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmPlots" ${o.plots?"checked":""} style="width:20px;height:20px"> Inventory plot locations</label>`+
-    `<div style="padding-left:28px"><div style="font-size:12px;color:#a9c9b0;margin:2px 0 3px">Plot symbol size (printed diameter)</div>`+sel("mmPlotSize",MM_PLOT_SIZES,o.plotSize)+
-    `<div style="font-size:12px;color:#a9c9b0;margin:8px 0 3px">Plot colour</div>`+sel("mmPlotColor",MM_PLOT_COLS,o.plotColor)+
-    `<label style="display:flex;align-items:center;gap:8px;padding:7px 0 3px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmPlotNums" ${o.plotNums!==false?"checked":""} style="width:20px;height:20px"> Plot numbers beside them (any that would overlap are left off)</label>`+
-    `<div style="font-size:12px;color:#a9c9b0;margin:8px 0 3px">Only the plots in these compartments (blank = every plot on the property)</div>`+inp("mmPlotComps",o.plotComps||"","e.g. 114d, 113k")+`</div>`+
-    ((kind===4||kind===6||kind===8)?`<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmTownArrow" ${o.townArrow?"checked":""} style="width:20px;height:20px"> Arrow to the nearest town (at the map's edge, with its name and distance — not drawn when the town is on the map)</label>`:"")+
-    `<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmFeats" ${o.feats?"checked":""} style="width:20px;height:20px"> Points (buildings, gates, features — the 📍 Points button)</label>`+
-    `<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmLines" ${o.lines?"checked":""} style="width:20px;height:20px"> Lines and areas (trails, roads, streams, ponds, wetlands — the ⤳ Lines button)</label>`+
-    `<label style="display:flex;align-items:center;gap:8px;padding:5px 0 5px 28px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmNames" ${o.names?"checked":""} style="width:20px;height:20px"> Their names (${kind===4?"off on Map 4: at this scale the names pile up — the symbols say what is there":kind===8?"printed beside the points and lines":"on Map 6 there is room for them"})</label><div style="font-size:12px;color:#a9c9b0;margin:8px 0 3px 28px">"Other" points in the legend</div><div style="padding-left:28px">${sel("mmOtherLeg",[["each","One entry for each name typed (\"What is it?\") — each its own colour"],["one","One entry: \"Other feature\""]],o.otherLeg||"each")}</div>`+
+    `<div class="mmLab">Contour elevation labels (when Contours is ticked under Layers)</div>`+sel("mmCtLbl",[["fewer","Fewer — the main (index) contours, the longest 12"],["normal","Normal — each main (index) contour once"],["more","More — every contour once"],["most","Most — every contour, up to three along each"],["none","None"]],o.ctLbl||"normal")+
+    sub("Road labels")+`<div class="mmLab">Road labels (roads are named on the map automatically)</div><div id="rnList"></div>`+      /* v547: no list of every road */
+    `</div></details>`+sec("layers","green","🎨 Main map — layers and symbols")+
+    sub("Layers — tick what to show")+Object.keys(names).map(chk).join("")+
+    `<div class="mmHint">Notes and arrows: the ✎ Text button on the map. Those set for this map are printed.</div>`+
+    sub("Inventory plots")+`<label class="mmTick"><input type="checkbox" id="mmPlots" ${o.plots?"checked":""}> Inventory plot locations</label>`+
+    `<div style="padding-left:28px"><div class="mmLab">Plot symbol size (printed diameter)</div>`+sel("mmPlotSize",MM_PLOT_SIZES,o.plotSize)+
+    `<div class="mmLab">Plot colour</div>`+sel("mmPlotColor",MM_PLOT_COLS,o.plotColor)+
+    `<label class="mmTick"><input type="checkbox" id="mmPlotNums" ${o.plotNums!==false?"checked":""}> Plot numbers beside them (any that would overlap are left off)</label>`+
+    `<div class="mmLab">Only the plots in these compartments (blank = every plot on the property)</div>`+inp("mmPlotComps",o.plotComps||"","e.g. 114d, 113k")+`</div>`+
+    sub("Points and lines you added")+`<label class="mmTick"><input type="checkbox" id="mmFeats" ${o.feats?"checked":""}> Points (buildings, gates, features — the 📍 Points button)</label>`+
+    `<label class="mmTick"><input type="checkbox" id="mmLines" ${o.lines?"checked":""}> Lines and areas (trails, roads, streams, ponds, wetlands — the ⤳ Lines button)</label>`+
+    `<label class="mmTick" style="padding-left:28px"><input type="checkbox" id="mmNames" ${o.names?"checked":""}> Their names (${kind===4?"off on Map 4: at this scale the names pile up — the symbols say what is there":kind===8?"printed beside the points and lines":"on Map 6 there is room for them"})</label><div class="mmLab">"Other" points in the legend</div><div style="padding-left:28px">${sel("mmOtherLeg",[["each","One entry for each name typed (\"What is it?\") — each its own colour"],["one","One entry: \"Other feature\""]],o.otherLeg||"each")}</div>`+
     (ftOf_(t).some(f=>f.sens)?`<div style="font-size:12px;color:#ffd24a;margin:8px 0 3px 28px">Sensitive points (${ftOf_(t).filter(f=>f.sens).length} species-at-risk or other sensitive location${ftOf_(t).filter(f=>f.sens).length===1?"":"s"}) — never remembered between maps</div><div style="padding-left:28px">`+sel("mmSens",[["","Leave off the map"],["general","Generalized: a 1 km cell, no name (for a map that leaves your hands)"],["exact","Exact location and name (your own copy)"]],"")+`</div>`:"")+
-    ((kind===4||kind===8)?`<div style="font-size:17px;font-weight:800;color:#7cc4ff;margin:20px 0 6px;padding:6px 10px;border-left:5px solid #7cc4ff;background:rgba(255,255,255,.05);border-radius:6px;letter-spacing:.02em">🔎 Key map (locator inset)</div>`:"")+
-    ((kind===4||kind===8)?`<label style="display:flex;align-items:center;gap:8px;padding:9px 0 5px;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmInset" ${o.inset?"checked":""} style="width:20px;height:20px"> Show the key map — locator inset (1:150,000 in the corner — the property as a dot, roads and water for 8 km around)</label>`+
+    sub("Shading and hatching")+`<div class="mmLab">Fill transparency (woodland, water, hatching${kind===7?", activity colours":""})</div>`+sel("mmAlpha",[["100","Solid"],["80","Slightly see-through (80%)"],["60","See-through (60%)"],["40","Faint (40%)"],["25","Light (25%)"],["15","Very light (15%)"],["10","Barely there (10%)"]],String(o.fillAlpha||100))+
+    `<div class="mmLab">Hatching</div>`+sel("mmHatch",[["auto","The smaller class (automatic)"],["ineligible","Not eligible"],["eligible","MFTIP eligible"],["none","None"]],o.hatch)+
+    ((kind===4||kind===6||kind===8)?sub("Nearest town"):"")+
+    ((kind===4||kind===6||kind===8)?`<label class="mmTick"><input type="checkbox" id="mmTownArrow" ${o.townArrow?"checked":""}> Arrow to the nearest town (at the map's edge, with its name and distance — not drawn when the town is on the map)</label>`:"")+
+    `</div></details>`+((kind===4||kind===8)?sec("key","rust","🔎 Key map (locator inset)"):"")+
+    ((kind===4||kind===8)?`<label class="mmTick"><input type="checkbox" id="mmInset" ${o.inset?"checked":""}> Show the key map — locator inset (1:150,000 in the corner — the property as a dot, roads and water for 8 km around)</label>`+
      /* v514: the key map's layers (Chris, 2026-11-26: "an option to select layers to show in the key map") */
      /* v515: where the key map sits (Chris: "The inset map covers the boundary of the property") */
-     `<div id="mmInsetOpts"><div style="font-size:12px;color:#a9c9b0;margin:6px 0 3px">Key map position</div>`+sel("mmInsetPos",[["auto","Automatic — the corner clear of the property"],["tr","Top right"],["tl","Top left"],["br","Bottom right"],["bl","Bottom left"]],o.insetPos||"auto")+
-     `<div style="font-size:12px;color:#a9c9b0;margin:6px 0 3px">Key map shows</div>`+[["roads","Roads"],["waterbody","Lakes & ponds"],["water","Rivers & creeks"],["wetland","Wetlands"],["woodland","Woodland"],["lots","Lots & concessions"],["towns","Towns & places"],["extent","The main map's area (dashed box)"]]
-       .map(x=>`<label style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="mmIL_${x[0]}" ${(o.insetLayers||{})[x[0]]?"checked":""} style="width:20px;height:20px"> ${x[1]}</label>`).join("")+
-     `<div style="font-size:12px;color:#a9c9b0;margin:6px 0 3px">Key map road names</div>`+sel("mmInsetNames",[["auto","Automatic — the roads nearest the property, as many as fit"],["more","More names, smaller text"],["fewer","Fewer names, larger text"],["none","No road names"]],o.insetNames||"auto")+`</div>`:"")+
-    `<div style="display:flex;gap:8px;margin:14px 0 6px"><button type="button" class="btn submit" style="flex:1" onclick="mmGo_(${kind})">Make ${kind===8?"the map":"Map "+kind}</button><button type="button" class="btn ghost" style="flex:1" onclick="openPropSheet_(_ppTract)">◂ Back</button></div>`+
-    `<button type="button" class="btn ghost" style="width:100%;margin:0 0 6px" onclick="msSaveAsk_(${kind})">💾 Save this setup as…</button>`);
+     `<div id="mmInsetOpts"><div class="mmLab">Key map position</div>`+sel("mmInsetPos",[["auto","Automatic — the corner clear of the property"],["tr","Top right"],["tl","Top left"],["br","Bottom right"],["bl","Bottom left"]],o.insetPos||"auto")+
+     `<div class="mmLab">Key map shows</div>`+[["roads","Roads"],["waterbody","Lakes & ponds"],["water","Rivers & creeks"],["wetland","Wetlands"],["woodland","Woodland"],["lots","Lots & concessions"],["towns","Towns & places"],["extent","The main map's area (dashed box)"]]
+       .map(x=>`<label class="mmTick"><input type="checkbox" id="mmIL_${x[0]}" ${(o.insetLayers||{})[x[0]]?"checked":""}> ${x[1]}</label>`).join("")+
+     `<div class="mmLab">Key map road names</div>`+sel("mmInsetNames",[["auto","Automatic — the roads nearest the property, as many as fit"],["more","More names, smaller text"],["fewer","Fewer names, larger text"],["none","No road names"]],o.insetNames||"auto")+`</div>`:"")+
+    ((kind===4||kind===8)?`</div></details>`:"")+
+    mmFromHtml_()+
+    `<div class="mmFoot"><button type="button" class="btn submit" style="width:100%" onclick="mmGo_(${kind})">Make ${kind===8?"the map":"Map "+kind}</button><div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn ghost" style="flex:1" onclick="mmBack_()">◂ Back</button><button type="button" class="btn ghost" style="flex:2" onclick="msSaveAsk_(${kind})">💾 Save these choices</button></div></div>`);
   try{ rnPanel_(kind); }catch(e){} try{ mmFromFill_(kind); msFetch_(false); }catch(e){}
   /* v596 (Chris, 2026-12-23: "ensure the key map locator inset checkbox (on / off) works, seems to stay on map when off"): a choice counts
      from the moment it is made. It was kept only when Make was tapped, so leaving the page, or making the Client package's maps, went
      back to the last map made. */
-  _mmOpenKind=kind; const host=$("dataSheet"); if(host&&!host._mmKeep){ host._mmKeep=true; host.addEventListener("change",e=>{ const id=String((e.target&&e.target.id)||""); if(!/^mm/.test(id)||id==="mmFrom"||!$("mmExtent")) return; try{ mmSaveOpts_(mmRead_(_mmOpenKind)); mmInsetDim_(); }catch(x){} }); }
-  mmInsetDim_();
+  _mmOpenKind=kind; const host=$("dataSheet"); if(host&&!host._mmKeep){ host._mmKeep=true; host.addEventListener("change",e=>{ const id=String((e.target&&e.target.id)||""); if(!/^mm/.test(id)||id==="mmFrom"||!$("mmExtent")) return; try{ mmSaveOpts_(mmRead_(_mmOpenKind)); mmInsetDim_(); mmSecSums_(); }catch(x){} }); }
+  mmInsetDim_(); mmSecSums_();
 }
+let _mmSecOpen={}, _mmBackTo="prop";
+/* v597: Back goes to where the map was chosen */
+function mmBack_(){ if(_mmBackTo==="menu"){ closeDataSheet_(); mmMenuSheet_(); } else openPropSheet_(_ppTract); }
+function mmSecSums_(){ const txt=id=>{ const e=$(id), o=e&&e.options&&e.options[e.selectedIndex]; return o?String(o.textContent).split(/ — | \(/)[0].trim():""; }, on=id=>{ const e=$(id); return !!(e&&e.checked); },
+    put=(id,a)=>{ const e=$("mmSum_"+id); if(e) e.textContent=a.filter(Boolean).join(" · "); };
+  try{ const ti=$("mmTitle"); put("title",[ti&&(ti.value||ti.placeholder)]);
+    put("page",[$("mmBase")&&txt("mmBase"),txt("mmPage"),txt("mmExtent"),$("mmScale")&&$("mmScale").value!=="auto"?txt("mmScale"):txt("mmZoom")]);
+    put("labels",["Size: "+txt("mmLblPt"),txt("mmLblPlace")]);
+    const L=[...document.querySelectorAll('#mmSec_layers input[id^="mmL_"]')].filter(x=>x.checked).length;
+    put("layers",[L+" layer"+(L===1?"":"s")+" on",on("mmPlots")?"plots on":"plots off"]);
+    put("key",[on("mmInset")?"On":"Off",on("mmInset")&&txt("mmInsetPos")]); }catch(e){} }
 let _mmOpenKind=4;
 function mmInsetDim_(){ const c=$("mmInset"), b=$("mmInsetOpts"); if(c&&b){ b.style.opacity=c.checked?"":".4"; b.querySelectorAll("input,select").forEach(x=>{ x.disabled=!c.checked; }); } }
 /* v596 (Chris, 2026-12-23: "allow for user to use the settings from one map to apply to a new map"): at the top of the options, the settings
@@ -18550,11 +18593,11 @@ function mmInsetDim_(){ const c=$("mmInset"), b=$("mmInsetOpts"); if(c&&b){ b.st
    on screen and a fixed scale. */
 function mmRecent_(){ try{ const a=JSON.parse((STORE&&STORE.getItem("fi_mmrecent"))||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function mmRemember_(kind,tract,o){ try{ const a=mmRecent_().filter(x=>!(x.kind===kind&&propK_(x.tract)===propK_(tract))); a.unshift({kind,tract,at:new Date().toISOString(),opts:msOfOpts_(o)}); STORE&&STORE.setItem("fi_mmrecent",JSON.stringify(a.slice(0,15))); }catch(e){} }
-function mmFromHtml_(){ return `<div style="font-size:14px;font-weight:700;color:#eafae8;margin:4px 0 3px">📋 Use the settings from another map</div><select id="mmFrom" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></select><div style="font-size:12px;color:#a9c9b0;margin:3px 0 12px;line-height:1.4">Copies the layers, labels, sizes and symbols to this map. The title stays as it is here.</div>`; }
+function mmFromHtml_(){ return `<details class="mmCard mmC-grey"><summary class="mmCardH"><span class="mmHead">📋 Use the settings from another map<span class="mmSum">Not needed for most maps</span></span><span class="mmChev" aria-hidden="true">▾</span></summary><div class="mmCardB"><select id="mmFrom" class="mmSel"></select><div class="mmHint">Copies the layers, labels, sizes and symbols to this map; the title stays as it is here.</div></div></details>`; }
 function mmFromFill_(kind){ const el=$("mmFrom"); if(!el) return; el.onchange=()=>mmFromUse_(kind,el.value);
   const opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`, by=(a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true});
   const sets=MS_LIST.slice().sort(by).map(s=>opt("s:"+s.id,s.name+" ("+mmName_(+s.kind)+")")).join(""), rec=mmRecent_().map((x,i)=>opt("r:"+i,mmName_(+x.kind)+" — "+x.tract+", "+String(x.at||"").slice(0,10))).join("");
-  el.innerHTML=opt("",sets||rec?"— choose a map —":"— no saved setups or maps yet —")+(sets?`<optgroup label="Saved setups">${sets}</optgroup>`:"")+(rec?`<optgroup label="Maps made on this computer">${rec}</optgroup>`:""); }
+  el.innerHTML=opt("",sets||rec?"— choose a map —":"— no saved maps yet —")+(sets?`<optgroup label="Saved maps">${sets}</optgroup>`:"")+(rec?`<optgroup label="Maps made on this computer">${rec}</optgroup>`:""); }
 function mmFromUse_(kind,v){ const q=String(v||""), src=q.slice(0,2)==="s:"?MS_LIST.find(x=>x.id===q.slice(2)):q.slice(0,2)==="r:"?mmRecent_()[+q.slice(2)]:null; if(!src) return;
   const cur=mmRead_(kind), k=msOptsIn_(src.opts), same=propK_(src.tract||"")===propK_(_ppTract||""), o=Object.assign({},cur,k,{kind, title:cur.title, titleDef:cur.titleDef, plotComps:cur.plotComps, actFrom:cur.actFrom, actTo:cur.actTo, photoYear:cur.photoYear, firm:k.firm||cur.firm});
   o.layers=Object.assign({},cur.layers,k.layers||{});
@@ -19997,9 +20040,7 @@ function propAutoOutline_(tract, quiet){
   if(has && !p.bndAuto) return false;
   const r=propOutlineFromComps_(t); if(!r.rings.length){ if(!quiet) toast("No outline could be made from the compartments: "+r.why,true); return false; }
   if(has && JSON.stringify(p.boundary)===JSON.stringify(r.rings.map(rg=>rg.map(q=>[+Number(q[0]).toFixed(6),+Number(q[1]).toFixed(6)])))) return false;      // unchanged
-  const keep=_ppTract; _ppTract=t;
-  try{ propBndSet_(r.rings, "the compartments"+(r.why?" ("+r.why+" — check it)":"")); const k=propK_(t); if(PROPS.props[k]) PROPS.props[k].bndAuto=true; propPersist_(); }
-  finally{ _ppTract=keep; }
+  propBndSet_(r.rings, "the compartments"+(r.why?" ("+r.why+" — check it)":""), t); { const k=propK_(t); if(PROPS.props[k]) PROPS.props[k].bndAuto=true; propPersist_(); }
   try{ lioRender_(); }catch(e){}
   return true;
 }
@@ -22022,14 +22063,34 @@ function msOfOpts_(o){ const k=["title","tbLoc","tbOwner","tbTotal","tbProg","ae
   const out={}; k.forEach(x=>{ if(o[x]!==undefined) out[x]=(x==="title"&&o.title===o.titleDef)?"":o[x]; }); out.lblLead=o.lblLeaderAll===false?"touch":"all"; return out; }
 /* v596: a setup's options as the page takes them — one saved before v596 has the old leader setting, which was off unless ticked */
 function msOptsIn_(x){ const o=Object.assign({},x||{}); o.lblLeaderAll=o.lblLead!=="touch"; delete o.lblLead; return o; }
-function msFor_(t){ const k=propK_(t); return MS_LIST.filter(s=>!s.tract||propK_(s.tract)===k).sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true})); }
-function msMenuHtml_(t){ const vers=t?`<button type="button" onclick="try{ closeLayersMenu(); }catch(e){} _ppTract=propActiveTract_(); mvOpen_()" style="display:block;width:100%;text-align:left;padding:8px 10px;margin:6px 0 2px;border-radius:9px;border:1px solid #2a4a30;background:transparent;color:#cfe6d4;font:13px system-ui">🗂 Saved map versions — maps kept exactly as they were made</button>`:"";
-  return msMenuHtml0_(t)+vers; }
-function msMenuHtml0_(t){ const list=t?msFor_(t):[]; try{ msFetch_(false); }catch(e){}
-  if(!list.length) return `<div style="font-size:11px;color:#8fae95;margin:6px 2px 2px;line-height:1.4">💾 Saved setups: none yet — in a map's options, "Save this setup as…" keeps it under a name.</div>`+msStateHtml_();
-  return `<div style="font-size:12px;font-weight:600;color:#cfe6d4;margin:10px 2px 4px">💾 My saved setups</div>`+list.map(s=>
-    `<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><button type="button" onclick="msUse_('${s.id}')" style="flex:1;text-align:left;padding:9px 10px;border-radius:9px;border:1px solid #2f7a44;background:#123a1c;color:#eafae8;font:14px system-ui">${esc(s.name)}<div style="font-size:11px;color:#a9c9b0;margin-top:2px">${esc(mmName_(+s.kind))} · ${s.tract?esc(s.tract)+" only":"any property"}</div></button>`+
-    `<button type="button" class="btn ghost" style="flex:none;padding:8px 10px" title="Rename or delete" onclick="msEdit_('${s.id}')">⋯</button></div>`).join("")+msStateHtml_(); }
+/* v597 (Chris, 2026-12-24: "the saved maps shown should just be of that property"): a setup belongs to one property. One saved before v597
+   "for any property" goes to the property named in it (the longest name that fits); one that names none is offered in a closed fold. Every
+   property's setups can still be copied from inside a map: "Use the settings from another map". */
+function msTract_(s){ if(s.tract) return s.tract; const n=" "+propK_(s.name).replace(/[^\p{L}\p{N}]+/gu," ")+" "; let best="";
+  propTracts_().forEach(t=>{ const k=propK_(t).replace(/[^\p{L}\p{N}]+/gu," ").trim(); if(k.length>2&&t.length>best.length&&n.indexOf(" "+k+" ")>=0) best=t; }); return best; }
+const msByName_=(a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true});
+function msFor_(t){ const k=propK_(t); return MS_LIST.filter(s=>propK_(msTract_(s))===k).sort(msByName_); }
+function msLoose_(){ return MS_LIST.filter(s=>!msTract_(s)).sort(msByName_); }
+/* v597 (Chris: "the button beneath the list of saved maps is confusing, it also doesn't list maps when pressed"): the button opened a second
+   list, of finished copies, which is empty for most properties. The finished copies are now in the one list, and nothing shows when there are none. */
+function msMenuHtml_(t){ if(!t) return "";
+  mvFetch_(t); try{ msFetch_(false); }catch(e){}
+  const row=s=>`<div style="display:flex;gap:6px;align-items:stretch;margin:6px 0"><button type="button" class="mmSaved" onclick="msUse_('${s.id}')"><b>${esc(s.name)}</b><span>${esc(mmName_(+s.kind))} — opens with your choices, drawn with today's information</span></button>`+
+    `<button type="button" class="btn ghost" style="flex:none;padding:8px 14px" title="Rename or delete" aria-label="Rename or delete ${esc(s.name)}" onclick="msEdit_('${s.id}')">⋯</button></div>`;
+  const list=msFor_(t), done=mvOf_(t), loose=msLoose_();
+  return (list.length||done.length?"":`<div class="mmHint">None saved for this property yet. When you make a map, tap <b>💾 Save these choices</b> and it will be listed here.</div>`)+
+    list.map(row).join("")+
+    done.map(x=>`<div style="margin:6px 0"><button type="button" class="mmSaved" style="width:100%" onclick="mvMenuMake_('${esc(x.id)}')"><b>${esc(x.name)}</b><span>${esc(mmName_(x.kind))} — finished map, kept exactly as it was on ${esc(String(x.at).slice(0,10))}</span></button></div>`).join("")+
+    msStateHtml_()+
+    (loose.length?`<details class="mmLoose"><summary>Saved without a property (${loose.length})</summary>${loose.map(row).join("")}</details>`:""); }
+/* the finished copies of one property, asked for once a minute at most */
+let _mvBy={};
+function mvOf_(t){ return (_mvBy[propK_(t)]||{}).items||[]; }
+function mvFetch_(t){ const k=propK_(t), c=_mvBy[k]||(_mvBy[k]={items:[],at:0}); if(!connected||isOffline()||c.busy||Date.now()-c.at<60000) return; c.busy=true;
+  const end=items=>{ c.busy=false; c.at=Date.now(); if(items){ c.items=items; if(propK_(propActiveTract_())===k) msRefresh_(); } };
+  try{ jsonp_("action=mapverlist&tract="+encodeURIComponent(t), r=>end(r&&r.ok&&Array.isArray(r.items)?r.items:null), 30000); }catch(e){ end(null); } }
+function mvMenuMake_(id){ const t=propActiveTract_(), it=mvOf_(t).find(x=>x.id===id); if(!it) return; _ppTract=t; _mmBackTo="menu"; try{ closeLayersMenu(); }catch(e){}
+  showDataSheet_("Saved map — "+t, `<div id="mvBody" style="font-size:14px;color:#cfe3d2"></div>`); mvMakeItem_(it); }
 /* v596 (Chris, 2026-12-23: "the saved map made on another computer does not appear"): the setups were in the Sheet and were fetched, but
    the answer refreshed only the Layers tab, which has not held the list since v565 — the open 🖨 Make a map sheet kept the old one; and a
    fetch that failed was not tried again for 5 minutes. Now asked each time the list is opened (15 s apart at most) and the open list
@@ -22042,23 +22103,21 @@ function msFetch_(force){ if(!connected||isOffline()){ _msState="off"; return; }
   try{ jsonp_("action=mapsetlist", r=>{ if(!r||!r.ok||!Array.isArray(r.items)){ end("fail"); return; }
     let gone=[]; try{ gone=JSON.parse((STORE&&STORE.getItem("fi_mapsetdel"))||"[]")||[]; }catch(e){}
     const pend=MS_LIST.filter(s=>s._pending); MS_LIST=r.items.filter(x=>gone.indexOf(x.id)<0&&!pend.some(p=>p.id===x.id)).concat(pend); msPersist_(); end("ok"); }, 30000); }catch(e){ end("fail"); } }
-function msStateHtml_(){ const t={busy:"Looking for setups saved on other computers…", off:"No connection — showing only what is already on this device.", fail:"The Sheet did not answer — setups saved on other computers may be missing. Close this and open it again to retry."}[_msState];
+function msStateHtml_(){ const t={busy:"Looking for maps saved on other computers…", off:"No connection — showing only what is already on this device.", fail:"The Sheet did not answer — maps saved on other computers may be missing. Close this and open it again to retry."}[_msState];
   return t?`<div style="font-size:12px;color:${_msState==="busy"?"#a9c9b0":"#e8c35a"};margin:4px 2px;line-height:1.4">${t}</div>`:""; }
 let _msDraft=null;
 function msSaveAsk_(kind){ const o=mmRead_(kind), t=_ppTract||"";
   const def=(kind===8?(o.title||"Custom map"):"Map "+kind)+(t?" — "+t:"");
   _msDraft={o, t, view:(function(){ try{ return o.extent==="view"&&fmap?{lat:+fmap.getCenter().lat.toFixed(6),lon:+fmap.getCenter().lng.toFixed(6),z:fmap.getZoom()}:null; }catch(e){ return null; } })()};
-  showInfoSheet_("Save this map setup",
-    `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">Name</div><input id="msName" type="text" maxlength="80" value="${esc(def)}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
-    `<label style="display:flex;align-items:center;gap:8px;padding:10px 0;font-size:14px;color:#e8f0e6"><input type="checkbox" id="msOnly" ${o.extent==="view"?"checked":""} style="width:20px;height:20px"> Only for ${esc(t||"this property")}${o.extent==="view"?" (it uses the map area you are looking at)":" — untick to use it for any property"}</label>`+
-    `<div style="font-size:11px;color:#8fae95;line-height:1.4;margin-bottom:10px">Keeps the kind of map and every option on this screen. Opening it later makes the map from the data of that day — a saved <i>version</i> is what keeps a map exactly as it was.</div>`+
+  showInfoSheet_("Save these choices",
+    `<div style="font-size:14px;color:#a9c9b0;margin-bottom:4px">Name</div><input id="msName" type="text" maxlength="80" value="${esc(def)}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
+    `<div style="font-size:13px;color:#a9c9b0;line-height:1.45;margin:8px 0 12px">It will be listed under <b>Saved maps of ${esc(t||"this property")}</b>. Opening it later makes the map with the information of that day. To use the same choices on another property, open a map there and pick this one under <b>Use the settings from another map</b>.</div>`+
     `<button type="button" class="btn submit" style="width:100%" onclick="msSave_(${kind})">💾 Save</button>`); }
 function msSave_(kind){ const d=_msDraft; if(!d) return; const name=String(($("msName")||{}).value||"").trim().slice(0,80); if(!name){ toast("Give it a name",true); return; }
-  const only=!!(($("msOnly")||{}).checked);
-  const old=MS_LIST.find(s=>String(s.name).toLowerCase()===name.toLowerCase() && propK_(s.tract||"")===propK_(only?d.t:""));
-  if(old && !confirm("“"+name+"” exists already. Replace it with this setup?")) return;
-  const s={id:old?old.id:"S"+Date.now().toString(36).toUpperCase()+Math.floor(Math.random()*1296).toString(36).toUpperCase(), name, tract:only?d.t:"", kind, opts:msOfOpts_(d.o), view:d.view, by:String(cruiserEmail||cruiser||""), at:new Date().toISOString(), _pending:true};
-  MS_LIST=MS_LIST.filter(x=>x.id!==s.id); MS_LIST.push(s); msPersist_(); _msDraft=null; try{ closeInfoSheet_(); }catch(e){} msPush_(); toast("Saved the setup “"+name+"”"); try{ mmMenuFill_(); }catch(e){} }
+  const old=MS_LIST.find(s=>String(s.name).toLowerCase()===name.toLowerCase() && propK_(msTract_(s))===propK_(d.t));
+  if(old && !confirm("“"+name+"” exists already. Replace it?")) return;
+  const s={id:old?old.id:"S"+Date.now().toString(36).toUpperCase()+Math.floor(Math.random()*1296).toString(36).toUpperCase(), name, tract:d.t, kind, opts:msOfOpts_(d.o), view:d.view, by:String(cruiserEmail||cruiser||""), at:new Date().toISOString(), _pending:true};
+  MS_LIST=MS_LIST.filter(x=>x.id!==s.id); MS_LIST.push(s); msPersist_(); _msDraft=null; try{ closeInfoSheet_(); }catch(e){} msPush_(); toast("Saved “"+name+"”"+(d.t?" — it is listed under the saved maps of "+d.t:"")); try{ mmMenuFill_(); }catch(e){} }
 function msPush_(){ const pend=MS_LIST.filter(s=>s._pending), dels=(function(){ try{ return JSON.parse((STORE&&STORE.getItem("fi_mapsetdel"))||"[]"); }catch(e){ return []; } })();
   if(!connected||isOffline()) return;
   if(pend.length) sheetPost_({_action:"mapsetsave", setups:pend.map(s=>{ const o=Object.assign({},s); delete o._pending; return o; })}).then(j=>{ const ok=(j&&Array.isArray(j.savedIds))?j.savedIds:[];
@@ -22068,13 +22127,13 @@ try{ window.addEventListener("online",()=>setTimeout(msPush_,4000)); setTimeout(
 function msUse_(id){ const s=MS_LIST.find(x=>x.id===id); if(!s) return; const t=propActiveTract_(); if(!t){ toast("Choose the property first",true); return; }
   const kind=+s.kind||8; const base=mmOpts_(kind), o=Object.assign({}, base, msOptsIn_(s.opts), {kind}); if(!o.title) o.title=base.titleDef;
   mmSaveOpts_(o);      /* the options screen opens with them */
-  try{ closeLayersMenu(); }catch(e){} _ppTract=t;
+  try{ closeLayersMenu(); }catch(e){} _ppTract=t; _mmBackTo="menu"; _mmSecOpen={};
   if(s.view && s.opts && s.opts.extent==="view" && typeof fmap!=="undefined" && fmap){ try{ fmap.setView([s.view.lat,s.view.lon],s.view.z,{animate:false}); }catch(e){} }
-  mmOpen_(kind); toast("Setup “"+s.name+"” — check the options and tap Make"); }
+  mmOpen_(kind); toast("“"+s.name+"” — check the options and tap Make"); }
 function msEdit_(id){ const s=MS_LIST.find(x=>x.id===id); if(!s) return;
   showInfoSheet_("“"+s.name+"”",
     `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">Name</div><input id="msRen" type="text" maxlength="80" value="${esc(s.name)}" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
-    `<div style="font-size:11px;color:#8fae95;margin:6px 0 10px">${esc(mmName_(+s.kind))} · ${s.tract?esc(s.tract)+" only":"any property"} · saved ${esc(String(s.at||"").slice(0,10))}${s.by?" by "+esc(s.by):""}</div>`+
+    `<div style="font-size:11px;color:#8fae95;margin:6px 0 10px">${esc(mmName_(+s.kind))} · ${msTract_(s)?esc(msTract_(s)):"no property"} · saved ${esc(String(s.at||"").slice(0,10))}${s.by?" by "+esc(s.by):""}</div>`+
     `<div style="display:flex;gap:8px"><button type="button" class="btn submit" style="flex:1" onclick="msRename_('${s.id}')">Rename</button><button type="button" class="btn ghost" style="flex:1;color:#ff8a80" onclick="msDelete_('${s.id}')">✕ Delete</button></div>`); }
 function msRename_(id){ const s=MS_LIST.find(x=>x.id===id); if(!s) return; const n=String(($("msRen")||{}).value||"").trim().slice(0,80); if(!n) return;
   s.name=n; s._pending=true; msPersist_(); msPush_(); try{ closeInfoSheet_(); }catch(e){} try{ mmMenuFill_(); }catch(e){} toast("Renamed"); }
@@ -22103,28 +22162,28 @@ function mvSave_(){
   const text=JSON.stringify(v);
   toast("Saving the version…");
   sheetPost_({_action:"mapverput", data:text}).then(j=>{
-    if(j&&j.ok) toast("Saved as “"+v.name+"” ("+(j.kb||Math.round(text.length/1024))+" KB)");
+    if(j&&j.ok){ delete _mvBy[propK_(v.tract)]; } if(j&&j.ok) toast("Saved as “"+v.name+"” ("+(j.kb||Math.round(text.length/1024))+" KB)");
     else toast("The version was not saved: "+((j&&j.error)||"no answer from the Sheet"),true);
   }).catch(()=>toast("The version was not saved — no answer from the Sheet",true));
 }
 let _mvItems=[];
 function mvOpen_(){
   const t=_ppTract; if(!t){ toast("Choose the property first",true); return; }
-  showDataSheet_("Saved map versions — "+t, `<div id="mvBody" style="font-size:13px;color:#cfe3d2">Looking…</div>`+
+  showDataSheet_("Finished maps you kept — "+t, `<div id="mvBody" style="font-size:13px;color:#cfe3d2">Looking…</div>`+
     `<button type="button" class="btn ghost" style="width:100%;margin-top:10px" onclick="openPropSheet_(_ppTract)">◂ Back to the property</button>`);
-  if(!connected||isOffline()){ const b=$("mvBody"); if(b) b.textContent="Needs signal — saved versions are kept in the account's Drive."; return; }
+  if(!connected||isOffline()){ const b=$("mvBody"); if(b) b.textContent="Needs signal — finished maps are kept in the account's Drive."; return; }
   jsonp_("action=mapverlist&tract="+encodeURIComponent(t), r=>{
     const b=$("mvBody"); if(!b) return;
     if(!r||!r.ok){ b.textContent=(r&&r.error)||"The Sheet did not answer."; return; }
     _mvItems=r.items||[];
     b.innerHTML=_mvItems.length?_mvItems.map((x,i)=>`<div style="border:1px solid #2a4030;border-radius:8px;padding:8px;margin-bottom:6px">`+
       `<div style="font-size:14px;color:#eafae8"><b>${esc(x.name)}</b></div><div style="font-size:11px;color:#8fae95;margin:2px 0 6px">${esc(mmName_(x.kind))} · ${esc(String(x.at).slice(0,16).replace("T"," "))}${x.by?" · "+esc(x.by):""} · ${x.kb} KB</div>`+
-      `<button type="button" class="btn submit" onclick="mvMake_(${i})">Make again from this version</button></div>`).join("")
-      :`<div style="color:#8fae95">No versions saved for this property yet. Make a map, then "Save this map as a version".</div>`;
+      `<button type="button" class="btn submit" onclick="mvMake_(${i})">Open this map</button></div>`).join("")
+      :`<div style="color:#8fae95">None kept for this property yet. After you make a map, tap "Keep this finished map" and an exact copy is listed here.</div>`;
   }, 30000);
 }
-function mvMake_(i){
-  const it=_mvItems[i]; if(!it) return;
+function mvMake_(i){ mvMakeItem_(_mvItems[i]); }
+function mvMakeItem_(it){ if(!it) return;
   const b=$("mvBody"); if(b) b.innerHTML=`<div>Fetching “${esc(it.name)}”…</div>`;
   jsonp_("action=mapverget&id="+encodeURIComponent(it.id), r=>{
     if(!r||!r.ok||!r.data||!r.data.view||!r.data.data){ toast("That version could not be fetched"+(r&&r.error?": "+r.error:""),true); mvOpen_(); return; }
