@@ -1297,7 +1297,7 @@ try{ (function(){
 
       <details class="mgroup" id="mgReports"><summary>📗 Reports for the client</summary>
         <div class="ls-muted mnote">The analysed results, as files to print or send to the client. Each one can be downloaded or emailed to you. <b>Not sure which? Send the 📦 Client package.</b></div>
-        <button type="button" onclick="closeMore();cpOpen_()">📦 Client package — maps, tables, photos in one PDF<span class="msub">One PDF with any of: maps (or MFTIP Maps 4, 6 and 7), a compartment table, a plot table and a book of the plot photos</span><span class="muse">For: the landowner or client. The one to send — anyone can open a PDF.</span></button>
+        <button type="button" onclick="closeMore();cpOpen_()">📦 Client package — maps, tables, photos in one PDF<span class="msub">One PDF with any of: maps (or MFTIP Maps 4, 6 and 7), a compartment table, a plot table and a book of the plot photos. Or the maps as JPEG pictures, alone or with the PDF.</span><span class="muse">For: the landowner or client. The one to send — anyone can open a PDF.</span></button>
         <button type="button" onclick="closeMore();openCompRpt()">📄 Compartment reports — one page per stand<span class="msub">A PDF page for each compartment, with its map and a photo — one compartment, a property, or all</span><span class="muse">For: walking a stand with the owner, or the forester's file — one printed page per stand.</span></button>
         <button type="button" onclick="closeMore();openReportModal()">📊 Inventory report — tables, Excel or PDF<span class="msub">Compartment and plot summaries, species, regeneration and more, for one property or all. You choose the worksheets.</span><span class="muse">For: a client who wants the numbers, and your own analysis. Opens in Excel.</span></button>
         <button type="button" data-adv="1" onclick="closeMore();csetOpen_()">💼 Saved client setups — make an export again<span class="msub">A client project's properties and its exports kept under a name — one tap to make them again</span><span class="muse">For: repeat clients — the same set of files again.</span></button>
@@ -1587,7 +1587,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-24 · v599";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-24 · v600";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -13079,7 +13079,11 @@ async function tmapRender_(tract, group, onNote){
 }
 
 /* ── A minimal multi-page PDF carrying one JPEG per page ──────────────────────────────────────── */
+/* v600 (Chris, 2026-12-24: "Can the PDF map be … geo referenced?"): a page may carry geo (mmGeo_) — where its map frame is on the ground, as a
+   Viewport with a GEO Measure (ISO 32000), which Avenza, ArcGIS, QGIS and parseGeo here read. The title block stays outside it. */
 function tmapPdf_(pages, wPt, hPt){
+  const N0 = 3 + pages.length*3, pt = v => +v.toFixed(3), str = t => String(t).replace(/[^\x20-\x7e]+/g,"-").replace(/[()\\]/g," ");
+  let nGeo = 0; const geoAt = pages.map(p => p.geo ? N0 + 2*nGeo++ : 0);
   const enc = new TextEncoder();
   const chunks = []; let len = 0;
   const put = u => { chunks.push(u); len += u.length; };
@@ -13091,7 +13095,7 @@ function tmapPdf_(pages, wPt, hPt){
     if (stream){ putStr("stream\n"); put(stream); putStr("\nendstream\n"); }
     putStr("endobj\n");
   };
-  putStr("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  putStr("%PDF-" + (nGeo ? "1.7" : "1.4") + "\n%\xE2\xE3\xCF\xD3\n");
   const N = pages.length;
   const kids = pages.map((p,i) => (3 + i*3) + " 0 R").join(" ");
   obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
@@ -13100,7 +13104,11 @@ function tmapPdf_(pages, wPt, hPt){
     const pg = 3 + i*3, content = pg + 1, img = pg + 2;
     const W = p.wPt || wPt, H = p.hPt || hPt;      /* v548: a page can be its own size (a landscape table among portrait pages) */
     obj(pg, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + H + "] " +
-            "/Resources << /XObject << /Im0 " + img + " 0 R >> >> /Contents " + content + " 0 R >>");
+            "/Resources << /XObject << /Im0 " + img + " 0 R >> >> /Contents " + content + " 0 R" +
+            (p.geo ? " /VP [<< /Type /Viewport /BBox [" + [p.geo.box[0]*W, p.geo.box[1]*H, p.geo.box[2]*W, p.geo.box[3]*H].map(pt).join(" ") + "] /Name (" + str(p.geo.name||"Map").slice(0,60) + ") /Measure " + geoAt[i] + " 0 R >>]" : "") + " >>");
+    if (p.geo){      /* straight after its page: parseGeo looks for the BBox just before the GPTS */
+      obj(geoAt[i], "<< /Type /Measure /Subtype /GEO /Bounds [0 0 0 1 1 1 1 0] /GPTS [" + p.geo.pts.map(q => (+q[0]).toFixed(8) + " " + (+q[1]).toFixed(8)).join(" ") + "] /LPTS [0 0 0 1 1 1 1 0] /GCS " + (geoAt[i]+1) + " 0 R >>");
+      obj(geoAt[i]+1, "<< /Type /PROJCS /EPSG " + p.geo.epsg + " /WKT (" + str(p.geo.wkt) + ") >>"); }
     const cs = enc.encode("q " + W + " 0 0 " + H + " 0 0 cm /Im0 Do Q");
     obj(content, "<< /Length " + cs.length + " >>", cs);
     obj(img, "<< /Type /XObject /Subtype /Image /Width " + p.w + " /Height " + p.h +
@@ -13108,7 +13116,7 @@ function tmapPdf_(pages, wPt, hPt){
         p.bytes);
   });
   const xref = len;
-  const total = 3 + N*3;
+  const total = N0 + 2*nGeo;
   putStr("xref\n0 " + total + "\n0000000000 65535 f \n");
   for (let n = 1; n < total; n++){
     putStr(("0000000000" + (offs[n]||0)).slice(-10) + " 00000 n \n");
@@ -13830,7 +13838,8 @@ function parseGeo(bytes){
   const gm=text.match(/\/GPTS\s*\[([^\]]+)\]/); if(!gm) return null;
   const gpts=gm[1].trim().split(/\s+/).map(Number);
   const lm=text.match(/\/LPTS\s*\[([^\]]+)\]/); const lpts=lm?lm[1].trim().split(/\s+/).map(Number):[0,0,1,0,1,1,0,1];
-  const mbm=text.match(/\/MediaBox\s*\[([^\]]+)\]/); const mb=mbm?mbm[1].trim().split(/\s+/).map(Number):[0,0,612,792];
+  const pg=geoPage_(text, gm.index);      /* v600: a package has its first map on page 2 or later */
+  const mbm=(pg&&pg.body.match(/\/MediaBox\s*\[([^\]]+)\]/))||text.match(/\/MediaBox\s*\[([^\]]+)\]/); const mb=mbm?mbm[1].trim().split(/\s+/).map(Number):[0,0,612,792];
   const pageW=mb[2]-mb[0], pageH=mb[3]-mb[1];
   const gptsPos=text.indexOf("/GPTS"); let bboxArr=[0,0,pageW,pageH];
   const win=text.substring(Math.max(0,gptsPos-3000),gptsPos+500); const mm=[...win.matchAll(/\/BBox\s*\[([^\]]+)\]/g)];
@@ -13840,10 +13849,15 @@ function parseGeo(bytes){
   for(let i=0;i<4;i++){ const lat=gpts[i*2], lon=gpts[i*2+1], lx=lpts[i*2], ly=lpts[i*2+1];
     const absX=bbox.left+lx*bW, absY=bbox.bottom+ly*bH; corners.push({lat,lon,px:absX/pageW,py:1-(absY/pageH)}); }
   const needsCrop=(bboxArr[0]>2||bboxArr[1]>2||Math.abs(bboxArr[2]-pageW)>2||Math.abs(bboxArr[3]-pageH)>2);
-  return {corners,pageW,pageH,bboxPts:needsCrop?bbox:null};
+  return {corners,pageW,pageH,bboxPts:needsCrop?bbox:null,page:pg?pg.n:1};
 }
+/* v600: which page a GPTS belongs to — the page object naming its Measure, found in the page tree's list. Null when the file doesn't say it plainly (page 1, as always). */
+function geoPage_(text, at){ try{ const a=text.lastIndexOf(" obj",at), num=(text.slice(Math.max(0,a-20),a).match(/(\d+)\s+\d+$/)||[])[1]; if(!num) return null;
+  const ref=text.search(new RegExp("/Measure\\s+"+num+"\\s+\\d+\\s+R\\b")); if(ref<0) return null; const b=text.lastIndexOf(" obj",ref), page=(text.slice(Math.max(0,b-20),b).match(/(\d+)\s+\d+$/)||[])[1], body=text.slice(b,text.indexOf("endobj",ref));
+  if(!page||!/\/Type\s*\/Page\b/.test(body)) return null; const kids=[...text.matchAll(/\/Kids\s*\[([^\]]*)\]/g)]; if(kids.length!==1) return null;
+  const i=(kids[0][1].match(/\d+\s+\d+\s+R/g)||[]).findIndex(x=>x.split(/\s+/)[0]===page); return i<0?null:{n:i+1,body}; }catch(e){ return null; } }
 function renderPDF(buf,geo){
-  return loadPdfJs().then(()=>pdfjsLib.getDocument({data:buf}).promise).then(pdf=>pdf.getPage(1)).then(page=>{
+  return loadPdfJs().then(()=>pdfjsLib.getDocument({data:buf}).promise).then(pdf=>pdf.getPage((geo&&geo.page)||1)).then(page=>{
     const sc=(window.devicePixelRatio||2)*1.5, vp=page.getViewport({scale:sc});
     const full=document.createElement("canvas"); full.width=vp.width; full.height=vp.height;
     return page.render({canvasContext:full.getContext("2d"),viewport:vp}).promise.then(()=>{
@@ -17493,7 +17507,7 @@ async function mmMake_(kind, tract, o, frozen){
       jpg=r.canvas.toDataURL("image/jpeg",0.9); }
     await mmStep_(MM_STEPS[7]);
     const pg=MM_PAGES[MM_PAGE];
-    const pdf=tmapPdf_([{bytes:tmapB64ToBytes_(jpg), w:MM_W, h:MM_H}], Math.round(pg.w*72), Math.round(pg.h*72));
+    const pdf=tmapPdf_([{bytes:tmapB64ToBytes_(jpg), w:MM_W, h:MM_H, geo:mmGeo_(r.view,mmName_(kind)+" - "+tract)}], Math.round(pg.w*72), Math.round(pg.h*72));
     const base=((kind===8?"Map_"+(o.title||"Custom"):"Map"+kind)+"_"+tract).replace(/[^A-Za-z0-9_-]+/g,"_").slice(0,60)+"_"+nowStr().slice(0,10);
     const pdfBlob=new Blob([pdf],{type:"application/pdf"});
     const jpgBlob=new Blob([tmapB64ToBytes_(jpg)],{type:"image/jpeg"});
@@ -17508,7 +17522,7 @@ function mmShowResult_(){
   const m=_mmLast; if(!m) return;
   showDataSheet_(mmName_(m.kind)+" — "+m.tract,
     `<img src="${m.jpg}" alt="Map ${m.kind}" style="display:block;width:100%;border-radius:6px;border:1px solid #33623a;background:#fff">`+
-    `<div style="font-size:12px;color:#a9c9b0;margin:8px 0">${esc(MM_PAGES[m.page||"letter"].short)}, scale 1:${m.scale.toLocaleString("en-CA")} — print at 100% (not "fit to page") for the scale to hold. ${m.toDrive?"A copy is being sent to Drive with your map exports.":"No signal, so it was not sent to Drive — save it here."}</div>`+
+    `<div style="font-size:12px;color:#a9c9b0;margin:8px 0">${esc(MM_PAGES[m.page||"letter"].short)}, scale 1:${m.scale.toLocaleString("en-CA")} — print at 100% (not "fit to page") for the scale to hold. The PDF is georeferenced: apps such as Avenza show where you are on it. ${m.toDrive?"A copy is being sent to Drive with your map exports.":"No signal, so it was not sent to Drive — save it here."}</div>`+
     (m.notes.length?`<div style="font-size:12px;color:#e8c35a;margin:0 0 8px;line-height:1.5">${m.notes.map(esc).join("<br>")}</div>`:"")+
     /* v545 (Chris, 2026-12-09: "I'd like to have an option to download it because right now it only provides me with some internet
        options such as emailing and saving it to OneDrive. And the OneDrive didn't seem to work"): Download saves the file to the
@@ -17536,6 +17550,11 @@ function mmWorldFile_(view){
   const prj='PROJCS["WGS 84 / Pseudo-Mercator",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Mercator_1SP"],PARAMETER["central_meridian",0],PARAMETER["scale_factor",1],PARAMETER["false_easting",0],PARAMETER["false_northing",0],UNIT["metre",1],EXTENSION["PROJ4","+proj=merc +a=6378137 +b=6378137 +lat_ts=0 +lon_0=0 +x_0=0 +y_0=0 +k=1 +units=m +nadgrids=@null +wktext +no_defs"],AUTHORITY["EPSG","3857"]]';
   return {jgw, prj, epsg:3857, A, E, C, F};
 }
+/* v600: where the map frame just drawn sits on the page (fractions, from the bottom left) and on the ground: its corners BL, TL, TR, BR as
+   lat/lon, and the map's own projection, in which the frame is a true rectangle. Asked right after mmRender_, while MM_FRAME is that page's. */
+function mmGeo_(params, name){ const F=MM_FRAME, V=mmViewFrom_(params), wf=mmWorldFile_(V), x1=F.x+F.w, y1=F.y+F.h;
+  const ll=V.toLL||((px,py)=>{ const mx=V.cx+(px-F.x-F.w/2)*V.upp, my=V.cy+(py-F.y-F.h/2)*V.upp; return [Math.atan(Math.sinh(Math.PI*(1-2*my)))*180/Math.PI,(mx-0.5)*360]; });
+  return {name, epsg:wf.epsg, wkt:wf.prj, box:[F.x/MM_W, 1-y1/MM_H, x1/MM_W, 1-F.y/MM_H], pts:[[F.x,y1],[F.x,F.y],[x1,F.y],[x1,y1]].map(c=>ll(c[0],c[1]))}; }
 /* ============ v488 — Export for ArcGIS: a GeoPackage of every layer + the photos + a Pro toolbox ============
    Chris (2026-11-22): the client wants a geodatabase, with the plot photos. The device can't write ArcGIS's own
    format, so it writes the open one ArcGIS Pro reads (a GeoPackage, built with sql.js), puts the photos beside it
@@ -19445,7 +19464,7 @@ function pkDownload_(how){ const m=_pkLast; if(!m) return; const name=m.base+".p
    in fi_exsets. Making it again: the properties can be ticked or unticked for that run (and kept in the setup if wanted).
    The device's own export choices are put back after a setup is edited or made. */
 const CSET_OUTS_=[["xlsx","📊 Inventory report — Excel","the worksheets and columns below"],["pdf","📄 Inventory report — PDF summary",""],
-  ["gx","🗂 Geodatabase for ArcGIS Pro","compartment fields and photos below"],["pkg","📦 Client package — PDF","one for each property"],["areas","📐 Compartment areas — Excel","one for each property"]];
+  ["gx","🗂 Geodatabase for ArcGIS Pro","compartment fields and photos below"],["pkg","📦 Client package — one PDF, or JPEG maps","one for each property"],["areas","📐 Compartment areas — Excel","one for each property"]];
 let CSET_LIST=(function(){ try{ return JSON.parse((STORE&&STORE.getItem("fi_exsets"))||"[]")||[]; }catch(e){ return []; } })(), _csetFetchedAt=0, _csetBusy=false, _csetSnap=null;
 let _csetOk=(function(){ try{ return STORE&&STORE.getItem("fi_exok")==="1"; }catch(e){ return false; } })();      /* the Sheet has said it keeps them */
 function csetPersist_(){ try{ STORE&&STORE.setItem("fi_exsets",JSON.stringify(CSET_LIST.slice(0,300))); }catch(e){} }
@@ -19471,11 +19490,11 @@ function csetSnap_(){ const o={}; CSET_KEYS_.forEach(k=>{ try{ o[k]=STORE?STORE.
 function csetRestore_(o){ if(!o) return; CSET_KEYS_.forEach(k=>{ try{ if(!STORE) return; if(o[k]==null) STORE.removeItem(k); else STORE.setItem(k,o[k]); }catch(e){} }); }
 function csetFromDevice_(){ let word=false; try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){}
   const cp=cpOpts_(); return {tabs:repTabsGet_(), cs:repCsGet_(), ps:repPsGet_(), word, gxCols:gxCfChosen_(), gxV:GX_CF_V_, gxPhotos:"in",
-    pkg:{title:cp.title, maps:cp.maps, mapMode:cp.mapMode, comps:cp.comps, plots:cp.plots, photos:cp.photos, per:cp.per, intro:cp.intro||""}, deliver:deliverHow_("mail")}; }
+    pkg:{as:cp.as, title:cp.title, maps:cp.maps, mftip:cp.mftip, saved:cp.saved, compPages:cp.compPages, mapMode:cp.mapMode, comps:cp.comps, plots:cp.plots, photos:cp.photos, per:cp.per, intro:cp.intro||""}, deliver:deliverHow_("mail")}; }
 function csetToDevice_(o){ o=o||{}; try{ if(!STORE) return;
   STORE.setItem("fi_repTabs",JSON.stringify(o.tabs||{})); STORE.setItem("fi_repCs",JSON.stringify(o.cs||{})); STORE.setItem("fi_repPs",JSON.stringify(o.ps||{})); STORE.setItem("fi_repWord",o.word?"1":"0");
   if(Array.isArray(o.gxCols)) gxCfSave_(o.gxV===GX_CF_V_?o.gxCols:gxCfFix_(o.gxCols));      /* v572: a setup saved earlier gets REGNINDX for SITEINDEX */
-  const cp=Object.assign({}, cpOpts_(), o.pkg||{}); cp.cs=REP_CS_.filter(c=>repCsOn_(o.cs||{},c[0])).map(c=>c[0]); cp.ps=REP_PS_.filter(c=>repCsOn_(o.ps||{},c[0])).map(c=>c[0]);      /* v580: the off-until-ticked ones stay off */ cpSaveOpts_(cp);
+  const cp=Object.assign({}, cpOpts_(), {as:"pdf"}, o.pkg||{});      /* v600: a setup saved before the JPEG maps is a PDF, whatever this device made last */ cp.cs=REP_CS_.filter(c=>repCsOn_(o.cs||{},c[0])).map(c=>c[0]); cp.ps=REP_PS_.filter(c=>repCsOn_(o.ps||{},c[0])).map(c=>c[0]);      /* v580: the off-until-ticked ones stay off */ cpSaveOpts_(cp);
   if(o.deliver) deliverSet_(o.deliver); }catch(e){} }
 function csetOutsTxt_(s){ const on=(s.opts&&s.opts.outs)||{}; return CSET_OUTS_.filter(x=>on[x[0]]).map(x=>x[1].replace(/ —.*$/,"").replace(/^\S+\s/,"")).join(" · ")||"nothing ticked"; }
 function csetAllTracts_(extra){ const s={}; propTracts_().forEach(t=>{ s[propK_(t)]=t; }); (extra||[]).forEach(t=>{ if(t&&!s[propK_(t)]) s[propK_(t)]=t; });
@@ -19506,7 +19525,7 @@ function csetEdit_(id, preset){ const s=id?CSET_LIST.find(x=>x.id===id):null; if
   if(!_csetSnap) _csetSnap=csetSnap_();      /* the pickers below save as they are ticked: the device's own choices come back after */
   const o=s?JSON.parse(JSON.stringify(s.opts||{})):Object.assign(csetFromDevice_(), {outs:{xlsx:true}}, (preset&&preset.opts)||{});
   csetToDevice_(o);
-  const tr=s?(s.tracts||[]):((preset&&preset.tracts)||[propActiveTract_()].filter(Boolean)), outs=o.outs||{}, pk=Object.assign({}, CP_DEF_, o.pkg||{});
+  const tr=s?(s.tracts||[]):((preset&&preset.tracts)||[propActiveTract_()].filter(Boolean)), outs=o.outs||{}, pk=Object.assign({}, cpOpts_(), o.pkg||{});      /* csetToDevice_ has just put the setup there */
   const lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"', cb='style="width:20px;height:20px;flex:none"';
   const out=(k,inner)=>{ const x=CSET_OUTS_.find(q=>q[0]===k); return `<div style="border:1px solid #33623a;border-radius:10px;padding:6px 10px;margin:0 0 8px"><label ${lbl} style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:15px;font-weight:600;color:#eafae8;text-transform:none;letter-spacing:normal"><input type="checkbox" id="csetO_${k}" ${outs[k]?"checked":""} ${cb}> ${x[1]}</label>${x[2]?`<div style="font-size:11px;color:#8fae95;margin:0 0 2px 28px">${x[2]}</div>`:""}${inner||""}</div>`; };
   showInfoSheet_(s?"✎ Change the setup":"＋ New client setup",
@@ -19516,7 +19535,7 @@ function csetEdit_(id, preset){ const s=id?CSET_LIST.find(x=>x.id===id):null; if
     out("xlsx", repTabsHtml_()+repPhHtml_()+repNoQlHtml_()+repCsHtml_()+repPsHtml_())+
     out("pdf")+
     out("gx", gxFieldsHtml_()+`<label ${lbl}><input type="radio" name="csetGxPh" value="in" ${o.gxPhotos!=="link"?"checked":""}> Photos in the package (attached in the geodatabase)</label><label ${lbl}><input type="radio" name="csetGxPh" value="link" ${o.gxPhotos==="link"?"checked":""}> Photos as Drive links only</label>`)+
-    out("pkg", `<div style="margin:2px 0 4px 28px">`+[["title","Title page and contents"],["maps","Maps"],["comps","Compartment inventory table"],["plots","Plot table"],["photos","Photo book"]].map(x=>`<label ${lbl}><input type="checkbox" id="csetP_${x[0]}" ${pk[x[0]]?"checked":""} ${cb}> ${x[1]}</label>`).join("")+
+    out("pkg", `<div style="margin:2px 0 4px 28px"><select id="csetPAs" style="width:100%;padding:7px;border-radius:8px;font-size:14px;margin:4px 0">${Object.entries(CP_AS_).map(x=>`<option value="${x[0]}"${(CP_AS_[pk.as]?pk.as:"pdf")===x[0]?" selected":""}>${x[1]}</option>`).join("")}</select>`+[["title","Title page and contents"],["maps","Maps"],["mftip","MFTIP Maps 4, 6 and 7"],["saved","The property's saved maps"],["compPages","A page for each compartment"],["comps","Compartment inventory table"],["plots","Plot table"],["photos","Photo book"]].map(x=>`<label ${lbl}><input type="checkbox" id="csetP_${x[0]}" ${pk[x[0]]?"checked":""} ${cb}> ${x[1]}</label>`).join("")+
       `<select id="csetPMap" style="width:100%;padding:7px;border-radius:8px;font-size:14px;margin:4px 0">${[["auto","Maps: one, or one for each group of compartments when far apart"],["one","Maps: one of the whole property"],["groups","Maps: one for each group of compartments"]].map(x=>`<option value="${x[0]}"${pk.mapMode===x[0]?" selected":""}>${x[1]}</option>`).join("")}</select>`+
       `<select id="csetPPer" style="width:100%;padding:7px;border-radius:8px;font-size:14px;margin:4px 0">${[1,2,4,6,9].map(n=>`<option value="${n}"${+pk.per===n?" selected":""}>Photo book: ${n} photo${n===1?"":"s"} a page</option>`).join("")}</select>`+
       `<div style="font-size:11px;color:#8fae95">The tables use the Compartment and Plot Summary columns chosen above.</div></div>`)+
@@ -19527,12 +19546,13 @@ function csetEdit_(id, preset){ const s=id?CSET_LIST.find(x=>x.id===id):null; if
 function csetReadForm_(){ const o=csetFromDevice_(); o.outs={}; CSET_OUTS_.forEach(x=>{ const c=$("csetO_"+x[0]); if(c&&c.checked) o.outs[x[0]]=true; });
   try{ gxFldRead_(); o.gxCols=gxCfChosen_(); }catch(e){}
   o.gxPhotos=((document.querySelector('input[name="csetGxPh"]:checked')||{}).value==="link")?"link":"in";
-  ["title","maps","comps","plots","photos"].forEach(k=>{ const c=$("csetP_"+k); if(c) o.pkg[k]=!!c.checked; });
-  o.pkg.mapMode=(($("csetPMap")||{}).value)||"auto"; o.pkg.per=+((($("csetPPer")||{}).value)||4);
+  ["title","maps","mftip","saved","compPages","comps","plots","photos"].forEach(k=>{ const c=$("csetP_"+k); if(c) o.pkg[k]=!!c.checked; });
+  { const a=($("csetPAs")||{}).value; o.pkg.as=CP_AS_[a]?a:"pdf"; } o.pkg.mapMode=(($("csetPMap")||{}).value)||"auto"; o.pkg.per=+((($("csetPPer")||{}).value)||4);
   o.note=String((($("csetNote")||{}).value)||"").trim().slice(0,500); return o; }
 function csetSave_(id){ const name=String((($("csetName")||{}).value)||"").trim().slice(0,80); if(!name){ toast("Give the setup a name",true); return; }
   const tracts=csetChosen_("csetT"); if(!tracts.length){ toast("Tick at least one property",true); return; }
   const opts=csetReadForm_(); if(!Object.keys(opts.outs).length){ toast("Tick at least one thing to make",true); return; }
+  if(opts.outs.pkg&&opts.pkg.as==="jpg"&&!opts.pkg.maps&&!opts.pkg.mftip&&!opts.pkg.saved){ toast("Client package: tick the maps you want",true); return; }
   const same=CSET_LIST.find(x=>x.id!==id&&String(x.name).toLowerCase()===name.toLowerCase()); if(same&&!confirm("“"+name+"” exists already. Replace it with this one?")) return;
   const keep=id||(same&&same.id)||csetNewId_();
   const s={id:keep, name, tracts, opts, by:String(cruiserEmail||cruiser||""), at:new Date().toISOString(), _pending:true};
@@ -19588,11 +19608,11 @@ function csetSaveFromGx_(){ let tv=(($("gxTract")||{}).value)||"*"; const tr=tv=
   try{ gxFldRead_(); }catch(e){} const ph=((document.querySelector('input[name="gxPh"]:checked')||{}).value==="link")?"link":"in";
   csetEdit_(null, {tracts:tr, opts:{outs:{gx:true}, gxPhotos:ph, gxCols:gxCfChosen_(), gxV:GX_CF_V_}}); }
 function csetSaveFromPkg_(){ const o=cpOpts_(), v=id=>$(id);
-  ["title","maps","mftip","comps","compPages","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
+  ["title","maps","mftip","saved","comps","compPages","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
   o.mapMode=(v("cpMapMode")||{}).value||o.mapMode; o.per=+((v("cpPer")||{}).value||o.per); o.intro=String((v("cpIntro")||{}).value||o.intro||"").slice(0,600);
   const cs={}, ps={}; const csOn=cpColsRead_("cpC_",REP_CS_), psOn=cpColsRead_("cpP_",REP_PS_); REP_CS_.forEach(c=>{ if(csOn.indexOf(c[0])<0) cs[c[0]]=false; else if(REP_CS_OFF0_.indexOf(c[0])>=0) cs[c[0]]=true; }); REP_PS_.forEach(c=>{ if(psOn.indexOf(c[0])<0) ps[c[0]]=false; else if(REP_CS_OFF0_.indexOf(c[0])>=0) ps[c[0]]=true; });
   const t=((v("cpTract")||{}).value)||"";
-  csetEdit_(null, {tracts:t?[t]:[], opts:{outs:{pkg:true}, cs, ps, pkg:{title:o.title, maps:o.maps, mapMode:o.mapMode, comps:o.comps, plots:o.plots, photos:o.photos, per:o.per, intro:o.intro}}}); }
+  csetEdit_(null, {tracts:t?[t]:[], opts:{outs:{pkg:true}, cs, ps, pkg:{as:cpAsGet_(), title:o.title, maps:o.maps, mftip:o.mftip, saved:o.saved, compPages:o.compPages, mapMode:o.mapMode, comps:o.comps, plots:o.plots, photos:o.photos, per:o.per, intro:o.intro}}}); }
 
 /* ============ v548 — 📦 Client package: maps, compartment table, plot table, photo book — one PDF ============
    Chris, 2026-12-09 19:08: "an option to include a PDF of the plot photos with a user option to select how many photos per page are shown
@@ -19600,7 +19620,7 @@ function csetSaveFromPkg_(){ const o=cpOpts_(), v=id=>$(id);
    on how spread out the compartments are, an inventory table of the compartments, and the plots with the user being able to select which
    fields are shown and the photo book. The user would be able to select any of these to include as a package."
    Pages are canvases at MM_DPI (200): maps as Make a map draws them (custom-map options), tables in landscape, the rest portrait. */
-const CP_DEF_={title:true, maps:true, mapMode:"auto", mftip:false, comps:true, compPages:false, plots:true, photos:true, per:4, cs:null, ps:null, intro:""};      /* v565: mftip, compPages — the MFTIP map package is part of this one now */
+const CP_DEF_={as:"pdf", title:true, maps:true, mapMode:"auto", mftip:false, saved:false, comps:true, compPages:false, plots:true, photos:true, per:4, cs:null, ps:null, intro:""};      /* v565: mftip, compPages — the MFTIP map package is part of this one now */
 const CP_PER_={1:[1,1],2:[1,2],4:[2,2],6:[2,3],9:[3,3]};
 const CP_GAP_M_=400, CP_ONE_MAP_M_=2000;      /* compartments over 400 m apart are separate groups; a property within 2 km fits one map */
 function cpOpts_(){ let s={}; try{ s=JSON.parse((STORE&&STORE.getItem("fi_cpkg"))||"null")||{}; }catch(e){} return Object.assign({},CP_DEF_,s); }
@@ -19611,29 +19631,48 @@ function cpCols_(list, chosen, pfx, keyList){ const on=new Set(Array.isArray(cho
 function cpColsSet_(pfx,n,keys){ for(let i=0;i<n;i++){ const x=$(pfx+i); if(x) x.checked=keys===null?true:keys.indexOf(x.getAttribute("data-c"))>=0; } }
 function cpColsRead_(pfx,list){ const on=[]; list.forEach((c,i)=>{ const x=$(pfx+i); if(x?x.checked:true) on.push(c[0]); }); return on; }
 /* v565: the MFTIP maps in one PDF = the Client package with Maps 4, 6 and 7 and the page per compartment ticked, for that property */
-function cpOpenMftip_(t){ const o=cpOpts_(); o.mftip=true; o.compPages=true; o.maps=false; cpSaveOpts_(o); try{ if(t) propSetActive_(t); }catch(e){} try{ closeDataSheet_(); }catch(e){} cpOpen_(); }
+function cpOpenMftip_(t){ const o=cpOpts_(); o.as="pdf"; o.mftip=true; o.compPages=true; o.maps=false; cpSaveOpts_(o); try{ if(t) propSetActive_(t); }catch(e){} try{ closeDataSheet_(); }catch(e){} cpOpen_(); }
 function cpOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="function"&&propActiveTract_())||_ppTract||ts[0]||"", o=cpOpts_();
   if(!ts.length){ toast("No property on this device yet",true); return; }
   const chk=(id,on,label,sub)=>`<label style="display:flex;align-items:flex-start;gap:9px;padding:8px 0 4px;font-size:15px;color:#e8f0e6;font-weight:600;text-transform:none;letter-spacing:normal"><input type="checkbox" id="${id}" ${on?"checked":""} style="width:22px;height:22px;flex:none;margin-top:1px"><span>${label}${sub?`<span style="display:block;font-size:12px;font-weight:400;color:#8fae95;margin-top:2px">${sub}</span>`:""}</span></label>`;
   const box=(inner)=>`<div style="margin:0 0 6px 31px">${inner}</div>`, sel=(id,opts,v)=>`<select id="${id}" style="width:100%;padding:7px;border-radius:8px;font-size:14px">${opts.map(x=>`<option value="${x[0]}"${String(x[0])===String(v)?" selected":""}>${esc(x[1])}</option>`).join("")}</select>`;
-  showInfoSheet_("📦 Client package — PDF",
-    `<div style="font-size:13px;line-height:1.45;color:#cfe6d4;margin-bottom:10px">One PDF for the client, with any of the parts below, in this order. Tick what to include.</div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="cpTract" style="width:100%;padding:8px;border-radius:8px;margin-bottom:6px">${propOptsHtml_(ts,cur,null)}</select>`+
-    chk("cpTitle",o.title,"Title page and contents")+box(`<textarea id="cpIntro" rows="2" placeholder="A few lines for the title page (optional)" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${esc(o.intro||"")}</textarea>`)+
+  const pdf=h=>`<div class="cpPdf">${h}</div>`;      /* v600: the parts only the PDF has */
+  showInfoSheet_("📦 Client package",
+    `<div style="font-size:12px;color:#a9c9b0;margin-bottom:4px">What do you want to make?</div>`+
+    pickRow_("cpAs","pdf",o.as!=="jpg","📄 One PDF","The maps, tables and photos you tick below, in one file — the one for the client",'onchange="cpAs_()"')+
+    pickRow_("cpAs","jpg",o.as==="jpg","🖼 Just the maps, as JPEG pictures","One picture for each map, to put in a forest plan or another document",'onchange="cpAs_()"')+
+    pickRow_("cpAs","both",o.as==="both","📄🖼 Both — the PDF, and each map as a JPEG","Together in one zip file",'onchange="cpAs_()"')+
+    `<div id="cpHow" style="font-size:13px;line-height:1.45;color:#cfe6d4;margin:8px 0 10px"></div>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="cpTract" onchange="cpSavedFill_()" style="width:100%;padding:8px;border-radius:8px;margin-bottom:6px">${propOptsHtml_(ts,cur,null)}</select>`+
+    pdf(chk("cpTitle",o.title,"Title page and contents")+box(`<textarea id="cpIntro" rows="2" placeholder="A few lines for the title page (optional)" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${esc(o.intro||"")}</textarea>`))+
     chk("cpMaps",o.maps,"Maps","Drawn with your 🖨 Make a map settings (title, layers, plot dots)")+box(sel("cpMapMode",[["auto","One map, or one for each group of compartments when they are far apart"],["one","One map of the whole property"],["groups","One map for each group of compartments"]],o.mapMode))+
-    chk("cpMftip",o.mftip,"MFTIP Maps 4, 6 and 7","Surrounding area, detailed aerial map, planned activities — with the schedule of planned activities")+
-    chk("cpCompPages",o.compPages,"A page for each compartment","Its MFTIP class and area, the stand figures, species and the written summary")+
+    chk("cpMftip",o.mftip,"MFTIP Maps 4, 6 and 7",`Surrounding area, detailed aerial map, planned activities<span class="cpPdf"> — with the schedule of planned activities</span>`)+
+    `<div id="cpSavedBox">${chk("cpSaved",o.saved,"Your saved maps",'<span id="cpSavedNm"></span>')}</div>`+
+    pdf(chk("cpCompPages",o.compPages,"A page for each compartment","Its MFTIP class and area, the stand figures, species and the written summary")+
     chk("cpComps",o.comps,"Compartment inventory table","One row per compartment — choose the columns")+box(`<details><summary style="cursor:pointer;font-size:13px;color:#a9c9b0">Columns</summary>${cpCols_(REP_CS_,o.cs,"cpC_",REP_CS_KEY_)}</details>`)+
     chk("cpPlots",o.plots,"Plot table","One row per plot — choose the columns")+box(`<details><summary style="cursor:pointer;font-size:13px;color:#a9c9b0">Columns</summary>${cpCols_(REP_PS_,o.ps,"cpP_",REP_PS_KEY_)}</details>`)+
-    chk("cpPhotos",o.photos,"Photo book — the plot photos","Each photo labelled with its compartment and plot number")+box(sel("cpPer",[[1,"1 photo a page"],[2,"2 photos a page"],[4,"4 photos a page"],[6,"6 photos a page"],[9,"9 photos a page"]],o.per))+
-    deliverPick_("a photo book is often too big to email; it then downloads")+
-    `<div id="cpProg" class="sheetGo" style="font-size:14px;margin:0 0 6px;color:#e8f0e6"></div>`+
+    chk("cpPhotos",o.photos,"Photo book — the plot photos","Each photo labelled with its compartment and plot number")+box(sel("cpPer",[[1,"1 photo a page"],[2,"2 photos a page"],[4,"4 photos a page"],[6,"6 photos a page"],[9,"9 photos a page"]],o.per)))+
+    deliverPick_(`<span class="cpPdf">a photo book is often too big to email; it then downloads</span><span class="cpJpg"> Several files come together in one zip file.</span>`)+
+    `<div id="cpProg" class="sheetGo" style="font-size:14px;margin:0 0 6px;color:#e8f0e6;max-height:40vh;overflow:auto"></div>`+
     `<button type="button" id="cpGo" class="btn submit sheetGo" style="width:100%" onclick="cpGo_()">Make the package</button>`+
-    `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="csetSaveFromPkg_()">💾 Save as a client setup</button>`); }
+    `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="csetSaveFromPkg_()">💾 Save as a client setup</button>`); cpAs_(true); try{ msFetch_(false); }catch(e){} }
+/* v600 (Chris, 2026-12-24: "instead of just PDF, can we also have JPEG maps? Only?"): the maps alone, one JPEG each. What only the PDF has is
+   put out of sight, its ticks kept for the next PDF. */
+const CP_AS_={pdf:"One PDF of the parts ticked below", jpg:"Just the maps ticked below, as JPEG pictures", both:"Both: the PDF, and each map as a JPEG"};
+function cpAsGet_(){ const v=(document.querySelector('input[name="cpAs"]:checked')||{}).value; return CP_AS_[v]?v:"pdf"; }
+function cpAs_(first){ const as=cpAsGet_(), j=as==="jpg", b=$("infoSheetBody"), m=$("cpMaps"), mf=$("cpMftip"), sv=$("cpSaved"); if(!b) return; cpSavedFill_();
+  b.querySelectorAll(".cpPdf").forEach(e=>{ e.style.display=j?"none":""; }); b.querySelectorAll(".cpJpg").forEach(e=>{ e.style.display=as==="pdf"?"none":""; });
+  if(as!=="pdf"&&m&&mf&&!m.checked&&!mf.checked&&!(sv&&sv.checked&&msFor_($("cpTract").value).length)) m.checked=true;
+  if($("cpHow")) $("cpHow").textContent=j?"Tick the maps you want. Each one is a full-page picture.":as==="both"?"Tick what to include. The PDF has all of it; each map also comes as a full-page JPEG picture.":"One PDF for the client, with any of the parts below, in this order. Tick what to include.";
+  if($("cpGo")) $("cpGo").textContent=j?"Make the JPEG maps":as==="both"?"Make the PDF and the JPEG maps":"Make the package"; if(first!==true&&!_cpBusy&&$("cpProg")) $("cpProg").innerHTML=""; }
+/* v600: the maps saved under a name for this property (🖨 Make a map → 💾 Save these choices), all of them, drawn with today's information */
+function cpSavedFill_(){ const bx=$("cpSavedBox"), t=$("cpTract"); if(!bx||!t) return; const L=msFor_(t.value); bx.style.display=L.length?"":"none"; if($("cpSavedNm")) $("cpSavedNm").textContent=L.map(s=>s.name).join(", "); }
+function cpSavedOpts_(s, notes){ const kind=+s.kind||8, base=mmOpts_(kind), o=Object.assign({},base,msOptsIn_(s.opts),{kind, sensitive:false, viewBox:null}); if(!o.title) o.title=base.titleDef; o.pad=mmZoomPad_(o.zoom); o.firm=o.firm||base.firm;
+  if(o.extent==="view"){ o.extent="fit"; notes.push("“"+s.name+"” was saved for the part of the map then on the screen; here it shows the whole property"); } return o; }
 function cpSay_(h){ const e=$("cpProg"); if(e) e.innerHTML=h; else toast(String(h).replace(/<[^>]+>/g,"")); }
 function cpGo_(){ const o=cpOpts_(), v=id=>$(id);
-  ["title","maps","mftip","comps","compPages","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
-  o.mapMode=(v("cpMapMode")||{}).value||"auto"; o.per=+((v("cpPer")||{}).value||4); o.intro=String((v("cpIntro")||{}).value||"").slice(0,600);
+  ["title","maps","mftip","saved","comps","compPages","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
+  o.mapMode=(v("cpMapMode")||{}).value||"auto"; o.per=+((v("cpPer")||{}).value||4); o.intro=String((v("cpIntro")||{}).value||"").slice(0,600); o.as=cpAsGet_();
   o.cs=cpColsRead_("cpC_",REP_CS_); o.ps=cpColsRead_("cpP_",REP_PS_); cpSaveOpts_(o);
   cpMake_(((v("cpTract")||{}).value)||"", o, deliverHow_()); }
 
@@ -19724,26 +19763,52 @@ async function cpPhotoPages_(list, per, onPct){ const [nc,nr]=CP_PER_[per]||CP_P
 let _cpBusy=false, _cpLast=null;
 function cpFooter_(cv, left, n, N){ const c=cv.getContext("2d"), framed=cv.height>cv.width, x=framed?PK_X:110, y=framed?cv.height-104:cv.height-70;      /* portrait pages have the double frame: inside it */
   c.save(); c.font="22px "+PK_F; c.fillStyle="#333"; c.textAlign="left"; c.fillText(mmFit_(c,left,cv.width*0.6),x,y); c.textAlign="right"; c.fillText("Page "+n+" of "+N,cv.width-x,y); c.restore(); }
+/* v600: a map for the package. A photo server that doesn't let its picture be saved: drawn again on Esri and said so, as Make a map does */
+async function cpMap_(tract, mo, onPct){ const r=await mmRender_(tract,mo,onPct);
+  try{ r.canvas.getContext("2d").getImageData(0,0,1,1); return r; }catch(e){ if(!mo.aerial) throw e; }
+  const r2=await mmRender_(tract,Object.assign({},mo,{src:IMAGERY[0]}),onPct); r2.notes=(r2.notes||[]).concat("the chosen photo cannot be printed from this device, so Esri was used"); return r2; }
+/* a page as a JPEG that knows its size (dots per inch in the file's header): it prints at the page's own size, so the map's scale holds */
+function cpJpeg_(cv){ const u=tmapB64ToBytes_(cv.toDataURL("image/jpeg",0.92));
+  if(u[2]===0xFF&&u[3]===0xE0&&u[6]===0x4A&&u[7]===0x46&&u[8]===0x49&&u[9]===0x46){ u[13]=1; u[14]=u[16]=MM_DPI>>8; u[15]=u[17]=MM_DPI&255; } return u; }
+function cpFile_(s){ return String(s).replace(/[^A-Za-z0-9_-]+/g,"_").slice(0,60); }
+/* (Names stay within 60 characters: the Sheet cuts them there, and the email finds the file by its name.) */
+/* v600: the maps as JPEGs — one alone is a .jpg; several, or with the PDF, are a zip. Each file is also there to download by itself. */
+function cpJpegOut_(tract, jpgs, notes, how, pdf){ const day=nowStr().slice(0,10), n=jpgs.length, used={};
+  const files=(pdf?[{name:pdf.name, label:"The PDF — "+pdf.pages+" page"+(pdf.pages===1?"":"s"), blob:pdf.blob, data:pdf.data}]:[]).concat(jpgs.map(j=>{ let b=cpFile_(tract).slice(0,24)+"_"+cpFile_(j.file).slice(0,24); while(used[b]) b+="_"; used[b]=1; return {name:b+"_"+day+".jpg", label:j.name, blob:new Blob([j.bytes],{type:"image/jpeg"}), data:j.bytes}; }));
+  const one=files.length===1, name=one?files[0].name:cpFile_((pdf?"Client_package_maps_":"Client_maps_")+tract).slice(0,48)+"_"+day+".zip", blob=one?files[0].blob:new Blob([zipStore_(files)],{type:"application/zip"}); files.forEach(f=>{ delete f.data; });
+  _cpLast={tract,name,blob,pages:pdf?pdf.pages:n,notes,files}; const went=deliver_(blob,name,"map",how), maps=n+" JPEG map"+(n===1?"":"s");
+  cpSay_(`✓ ${one?maps:(pdf?"The PDF and ":"")+maps+" in one zip file"}, ${Math.max(0.1,Math.round(blob.size/1048576*10)/10)} MB — ${went==="mail"?"going to Drive, then emailed to you":"downloaded"}`+cpAgain_(one?"Download":"Download all")+
+    (one?"":`<div style="margin-top:8px">${files.map((f,i)=>`<button type="button" class="btn ghost" style="width:100%;margin:0 0 6px;text-align:left" onclick="dl_(_cpLast.files[${i}].blob,_cpLast.files[${i}].name)">⬇ ${esc(f.label)}</button>`).join("")}</div>`)+cpNotes_(notes));
+  return _cpLast; }
+function cpNotes_(notes){ return notes.length?`<div style="font-size:12px;color:#e8c35a;margin-top:6px;line-height:1.45">${notes.map(esc).join("<br>")}</div>`:""; }
+function cpAgain_(lab){ return `<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn ghost" style="flex:1" onclick="dl_(_cpLast.blob,_cpLast.name)">⬇ ${lab}</button><button type="button" class="btn ghost" style="flex:1" onclick="deliver_(_cpLast.blob,_cpLast.name,'map','mail')">✉ Email it to me</button></div>`; }
 async function cpMake_(tract, o, how){
   if(_cpBusy){ toast("A package is already being made",true); return; }
   if(!tract){ toast("Choose a property",true); return; }
-  if(!o.maps&&!o.mftip&&!o.comps&&!o.compPages&&!o.plots&&!o.photos){ toast("Tick at least one part",true); return; }
+  const jpg=o.as==="jpg", withJ=jpg||o.as==="both", jpgs=[], SV=o.saved?msFor_(tract):[]; if(jpg){ if(!o.maps&&!o.mftip&&!SV.length){ toast("Tick the maps you want",true); return; } o=Object.assign({},o,{title:false,comps:false,compPages:false,plots:false,photos:false}); }
+  if(!o.maps&&!o.mftip&&!SV.length&&!o.comps&&!o.compPages&&!o.plots&&!o.photos){ toast("Tick at least one part",true); return; }
   if((o.comps||o.plots||o.photos)&&(!connected||isOffline())){ toast("The tables and photos come from the Sheet — needs a connection",true); return; }
   _cpBusy=true; const btn=$("cpGo"); if(btn) btn.disabled=true; const notes=[], parts=[];      /* parts: {name, pages:[canvas], map:bool} */
   try{
     const firm=mmOpts_(8).firm||mmOpts_(4).firm||"";
+    const add=(name,file,r)=>{ if(withJ) jpgs.push({name, file, bytes:cpJpeg_(r.canvas)}); if(!jpg){ r.canvas._geo=r.view?mmGeo_(r.view,name+" - "+tract):null; parts.push({name, pages:[r.canvas], map:true}); } };      /* v600: the frame's place on the ground goes with the page */
     if(o.maps){ const plan=cpMapPlan_(tract,o.mapMode), base=mmOpts_(8);
       for(let i=0;i<plan.length;i++){ const p=plan[i]; cpSay_(`Map ${i+1} of ${plan.length}…`);
         const mo=Object.assign({},base,{firm}); if(!p.all){ mo.extent="view"; mo.viewBox=p.box; mo.title=(base.title||tract)+(plan.length>1?" — Map "+(i+1)+" of "+plan.length:""); }
-        try{ const r=await mmRender_(tract,mo,pct=>cpSay_(`Map ${i+1} of ${plan.length} — aerial photo ${pct}%`)); (r.notes||[]).forEach(n=>notes.push("Map "+(i+1)+": "+n));
-          parts.push({name:plan.length>1?`Map ${i+1} of ${plan.length} — compartments ${p.names.join(", ")}`:"Map of the property", pages:[r.canvas], map:true}); }
+        try{ const r=await cpMap_(tract,mo,pct=>cpSay_(`Map ${i+1} of ${plan.length} — aerial photo ${pct}%`)); (r.notes||[]).forEach(n=>notes.push("Map "+(i+1)+": "+n));
+          add(plan.length>1?`Map ${i+1} of ${plan.length} — compartments ${p.names.join(", ")}`:"Map of the property", plan.length>1?`Map_${i+1}_of_${plan.length}`:"Map", r); }
         catch(e){ notes.push("Map "+(i+1)+" could not be made: "+String(e.message||e)); } } }
     /* v565 (Chris: "Do all" — one package, not two): the MFTIP maps and the page per compartment, as the old map package made them */
     if(o.mftip){ for(const k of [4,6,7]){ const mo=Object.assign({},mmOpts_(k),{firm}); cpSay_(`MFTIP Map ${k}…`); if(k===6&&isOffline()) notes.push("Map 6: no signal — the photo is from the tiles saved on this device");
-        try{ const r=await mmRender_(tract,mo,pct=>cpSay_(`MFTIP Map ${k} — aerial photo ${pct}%`)); (r.notes||[]).forEach(n=>notes.push("Map "+k+": "+n));
-          parts.push({name:k===4?"Map 4 — Property map and surrounding area":k===6?"Map 6 — Detailed property map":"Map 7 — Planned activities", pages:[r.canvas], map:true});
-          if(k===7){ const win=acWindow_(mmOpts_(7)); parts.push({name:"Schedule of planned activities "+win[0]+"–"+win[1], pages:[pkSchedulePage_(tract,acOf_(tract),win)]}); } }
+        try{ const r=await cpMap_(tract,mo,pct=>cpSay_(`MFTIP Map ${k} — aerial photo ${pct}%`)); (r.notes||[]).forEach(n=>notes.push("Map "+k+": "+n));
+          const nm=k===4?"Map 4 — Property map and surrounding area":k===6?"Map 6 — Detailed property map":"Map 7 — Planned activities";
+          add(nm,"MFTIP_Map_"+k,r);
+          if(k===7&&!jpg){ const win=acWindow_(mmOpts_(7)); parts.push({name:"Schedule of planned activities "+win[0]+"–"+win[1], pages:[pkSchedulePage_(tract,acOf_(tract),win)]}); } }
         catch(e){ notes.push("Map "+k+" could not be made: "+String(e.message||e)); } } }
+    for(let i=0;i<SV.length;i++){ const s=SV[i], lab="Saved map “"+s.name+"”"; cpSay_(esc(lab)+"…");
+      try{ const r=await cpMap_(tract,cpSavedOpts_(s,notes),pct=>cpSay_(esc(lab)+` — aerial photo ${pct}%`)); (r.notes||[]).forEach(n=>notes.push(lab+": "+n)); add(s.name,"Saved_"+(i+1)+"_"+s.name,r); }
+      catch(e){ notes.push(lab+" could not be made: "+String(e.message||e)); } }
+    if(jpg){ if(!jpgs.length){ cpSay_("No map could be made: "+esc(notes.join(" · "))); return; } return cpJpegOut_(tract,jpgs,notes,how); }
     if(o.compPages){ cpSay_("A page for each compartment…"); try{ const c=await pkCompPages_(tract,notes); if(c.n) parts.push({name:"Compartment summaries ("+c.n+")", pages:c.pages}); else notes.push("No compartments for "+tract); }catch(e){ notes.push("Compartment pages: "+String(e.message||e)); } }
     let T=null; if(o.comps||o.plots){ cpSay_("Building the summary tables on the Sheet…");
       T=await new Promise(res=>jsonp_("action=pkgtables&tract="+encodeURIComponent(tract)+"&email="+encodeURIComponent(cruiserEmail||""),r=>res(r),180000));
@@ -19760,12 +19825,13 @@ async function cpMake_(tract, o, how){
     const all=(o.title?[pkTitlePage_(tract,Object.assign({},o,{subtitle:"Forest inventory — maps, tables and photographs"}),contents,firm)]:[]).concat(...parts.map(p=>p.pages)), N=all.length, isMap=new Set([].concat(...parts.filter(p=>p.map).map(p=>p.pages)));
     all.forEach((cv,i)=>{ if((o.title&&i===0)||isMap.has(cv)) return; cpFooter_(cv,tract+(firm?"  ·  "+firm:""),i+1,N); });
     cpSay_(`Writing the PDF (${N} pages)…`);
-    const jp=all.map(cv=>({bytes:tmapB64ToBytes_(cv.toDataURL("image/jpeg",0.85)),w:cv.width,h:cv.height,wPt:Math.round(cv.width/MM_DPI*72),hPt:Math.round(cv.height/MM_DPI*72)}));
-    const pdf=tmapPdf_(jp,612,792), name=("Client_package_"+tract).replace(/[^A-Za-z0-9_-]+/g,"_").slice(0,60)+"_"+nowStr().slice(0,10)+".pdf", blob=new Blob([pdf],{type:"application/pdf"});
+    const jp=all.map(cv=>({bytes:tmapB64ToBytes_(cv.toDataURL("image/jpeg",0.85)),w:cv.width,h:cv.height,wPt:Math.round(cv.width/MM_DPI*72),hPt:Math.round(cv.height/MM_DPI*72),geo:cv._geo||null}));
+    const pdf=tmapPdf_(jp,612,792), name=("Client_package_"+tract).replace(/[^A-Za-z0-9_-]+/g,"_").slice(0,48)+"_"+nowStr().slice(0,10)+".pdf", blob=new Blob([pdf],{type:"application/pdf"});
     _cpLast={tract,name,blob,pages:N,notes,cover:all[0].toDataURL("image/jpeg",0.5)};
+    if(withJ&&jpgs.length) return cpJpegOut_(tract,jpgs,notes,how,{name,blob,data:pdf,pages:N});
+    if(withJ) notes.push("No map was ticked or could be made, so there are no JPEGs");
     const went=deliver_(blob,name,"map",how);
-    cpSay_(`✓ ${N} pages, ${Math.round(blob.size/1048576*10)/10} MB — ${went==="mail"?"going to Drive, then emailed to you":"downloaded"}`+(notes.length?`<div style="font-size:12px;color:#e8c35a;margin-top:6px;line-height:1.45">${notes.map(esc).join("<br>")}</div>`:"")+
-      `<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn ghost" style="flex:1" onclick="dl_(_cpLast.blob,_cpLast.name)">⬇ Download</button><button type="button" class="btn ghost" style="flex:1" onclick="deliver_(_cpLast.blob,_cpLast.name,'map','mail')">✉ Email it to me</button></div>`);
+    cpSay_(`✓ ${N} pages, ${Math.round(blob.size/1048576*10)/10} MB — ${went==="mail"?"going to Drive, then emailed to you":"downloaded"}`+cpAgain_("Download")+cpNotes_(notes));
     return _cpLast;
   }catch(e){ cpSay_("The package failed: "+esc(String(e&&e.message||e))); }
   finally{ _cpBusy=false; const b2=$("cpGo"); if(b2) b2.disabled=false; }
@@ -22152,7 +22218,7 @@ function mvMenuMake_(id){ const t=propActiveTract_(), it=mvOf_(t).find(x=>x.id==
    fetch that failed was not tried again for 5 minutes. Now asked each time the list is opened (15 s apart at most) and the open list
    and the options page are filled again when the answer comes. The line under the list says what is going on. */
 let _msState="", _msBusy=false;
-function msRefresh_(){ try{ mmMenuFill_(); }catch(e){} try{ const b=$("mmSheetBox"); if(b) b.innerHTML=mmMenuHtml_(propActiveTract_()); }catch(e){}
+function msRefresh_(){ try{ cpSavedFill_(); }catch(e){} try{ mmMenuFill_(); }catch(e){} try{ const b=$("mmSheetBox"); if(b) b.innerHTML=mmMenuHtml_(propActiveTract_()); }catch(e){}
   try{ const f=$("mmFrom"); if(f && !f.value && document.activeElement!==f){ const h=f.onchange; mmFromFill_(0); f.onchange=h; } }catch(e){} }
 function msFetch_(force){ if(!connected||isOffline()){ _msState="off"; return; } if(_msBusy || (!force && Date.now()-_msFetchedAt<15000)) return; _msBusy=true; _msState="busy";
   const end=st=>{ _msBusy=false; _msFetchedAt=Date.now(); _msState=st; msRefresh_(); };
