@@ -160,10 +160,13 @@ try{ (function(){
   @media (max-width:400px){ .map-brand{ display:none; } .map-top{ gap:6px !important; } .map-load.accent, .map-load.tools{ padding:8px 10px; } .map-back{ padding-left:9px; padding-right:9px; } }
   @media (max-width:380px){ .map-top{ gap:4px !important; } .map-load.accent, .map-load.tools{ padding:8px 7px; } .map-back{ padding-left:7px; padding-right:7px; } .map-top .netstat{ min-width:30px; padding:3px 5px; } }      /* v509: room for ⟳ on a 360 px phone */
   .layers-menu{ position:fixed; top:calc(54px + env(safe-area-inset-top)); bottom:calc(10px + env(safe-area-inset-bottom)); right:10px; z-index:5300; background:#0f1e0d; border:1px solid var(--line2,#33623a);
-    border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.6); width:min(82vw,300px); display:flex; flex-direction:column; gap:6px; padding:8px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; }
+    border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.6); width:min(94vw,360px); display:flex; flex-direction:column; gap:6px; padding:8px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; }
   .layers-scroll{ display:contents; }
   /* v414: the menu in four tabs — Layers · Property · Style · Files — instead of one long list of switches and eight folded groups */
-  .ltabs{ position:sticky; top:-8px; z-index:2; display:grid; grid-template-columns:repeat(4,1fr); gap:4px; background:#0f1e0d; padding:8px 0 6px; margin:-8px 0 0; }
+  .lvTop{ position:sticky; top:-8px; z-index:2; background:#0f1e0d; padding:8px 0 6px; margin:-8px 0 0; }
+  .lvHd{ display:flex; align-items:center; gap:8px; margin:0 0 8px; } .lvHd>b{ flex:1; font:700 18px system-ui,-apple-system,sans-serif; color:#eafae8; padding-left:4px; }
+  .lvHd>.lvX{ flex:none; width:44px; height:40px; border-radius:8px; border:1px solid #33623a; background:#16271a; color:#cdebcf; font-size:20px; line-height:1; cursor:pointer; }
+  .ltabs{ display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
   .ltabs button{ padding:9px 2px; border-radius:8px; border:1px solid #284a2c; background:#0e1b0c; color:#a9c9b0; font:inherit; font-size:12px; cursor:pointer; }
   .ltabs button.on{ background:#1c2e14; border-color:#c8952a; color:#e8b84b; font-weight:700; }
   .ltab{ display:none; flex-direction:column; gap:6px; }
@@ -197,7 +200,7 @@ try{ (function(){
   /* v556 (Chris, 2026-12-11: "the names of the provincial layers when shown in the layers list are cut off, not fully readable"): they wrap */
   #lioToggles .visrow span:first-child{ white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.3; min-width:0; }
   #lioToggles .visrow small{ white-space:nowrap; }
-  #layerVisList .visdot, #lioToggles .visdot{ flex:none; min-width:38px; text-align:center; padding:3px 8px; border-radius:20px; font:700 11px/1 system-ui; letter-spacing:.05em; background:#2a1414; color:#e8b4b4; border:1px solid #5b2b2b; }
+  #layerVisList .visdot, #lioToggles .visdot{ flex:none; min-width:38px; text-align:center; padding:3px 8px; border-radius:20px; font:700 11px/1 system-ui; letter-spacing:.05em; background:#1a211b; color:#b9c4bb; border:1px solid #4a564c; }
   #layerVisList .visdot.on, #lioToggles .visdot.on{ background:#123a1c; color:#8fe6a0; border-color:#2f7a44; }
   #layerVisList .visbtn{ flex:none; width:32px; height:30px; border-radius:7px; background:#16271a; color:#cdebcf; border:1px solid #33623a; font-size:14px; cursor:pointer; }
   #layerVisList .visbtn.on{ background:#123a1c; color:#8fe6a0; border-color:#2f7a44; }
@@ -444,6 +447,16 @@ try{ (function(){
   #layersMenu .layer-hd.lsec{ font:700 17px system-ui,-apple-system,sans-serif; letter-spacing:0; text-transform:none; color:#ffd479; padding:6px 2px 5px; margin:4px 0 6px; border-bottom:2px solid #ffd479; }
   #layersMenu .layer-hd.lsec small{ font-weight:400; font-size:13px; color:#e8d8a8; }
   #layersMenu .layer-hd.lsec.lsub{ font-size:16px; border-bottom-width:1px; }      /* v565: the provincial groups (Land, soils & ecology …) */
+  /* v608: the headings of ◫ Layers look and work like those of ☰ Menu: a big name, a line saying what is in it, amber when open */
+  #layersMenu .ltab>.lgroup>summary, #layerVisList>.lgroup>summary{ font:700 17px system-ui,-apple-system,sans-serif; color:#8fe6a0; padding:13px 12px; gap:8px; }
+  #layersMenu .ltab>.lgroup[open]>summary, #layerVisList>.lgroup[open]>summary{ color:#f0c860; background:#1c2c12; border-bottom-color:#3a4a1e; }
+  #layersMenu .ltab>.lgroup[open], #layerVisList>.lgroup[open]{ border-color:#e8b84b; }
+  #layerVisList{ display:flex; flex-direction:column; gap:6px; }
+  #layerVisList .lvT{ flex:1; min-width:0; } #layerVisList .lvT small{ display:block; margin-top:3px; font:400 13px/1.35 system-ui,-apple-system,sans-serif; color:#b4cdb9; overflow-wrap:anywhere; }
+  #layerVisList .visrow{ margin-top:0; font-size:15px; } #layerVisList .lvBox{ display:flex; flex-direction:column; gap:6px; }
+  #layerVisList #lioToggles{ display:flex; flex-direction:column; gap:6px; }
+  #layersMenu .lvsec{ font:700 14px system-ui,-apple-system,sans-serif; color:#f0c860; margin:8px 2px 0; }
+  #layersMenu .lvIntro{ font-size:14px; line-height:1.4; color:#cfe6d4; padding:2px 4px; }
   #layersMenu .ls-muted{ font-size:13px; }
   #layersMenu [style*="font-size:10px"], #layersMenu [style*="font-size:11px"], #layersMenu [style*="font-size:12px"]{ font-size:13px !important; }
   .more-list button.menu-more{ background:transparent; border-style:dashed; color:#cfe6d4; text-align:center; }
@@ -945,18 +958,27 @@ try{ (function(){
   </div>
   <div class="layers-menu" id="layersMenu" style="display:none">
     <div class="layers-scroll">
-    <button type="button" class="navBack" id="navBack_layers" style="display:none;margin:0 0 4px;align-self:flex-start" onclick="navBack_('layers')" aria-label="Back to the page before">◂ Back</button>
+    <div class="lvTop">
+    <div class="lvHd"><button type="button" class="navBack" id="navBack_layers" style="display:none" onclick="navBack_('layers')" aria-label="Back to the page before">◂ Back</button><b>Layers</b><button type="button" class="lvX" onclick="closeLayersMenu()" aria-label="Close" title="Close">✕</button></div>
     <div class="ltabs" id="ltabs">
       <button type="button" data-tab="layers" class="on" onclick="layersTab_('layers')">Layers</button>
       <button type="button" data-tab="prop" onclick="layersTab_('prop')">Property</button>
       <button type="button" data-tab="style" onclick="layersTab_('style')">Style</button>
       <button type="button" data-tab="files" onclick="layersTab_('files')">Files</button>
     </div>
+    </div>
     <div class="ltab on" id="ltab_layers">
-    <div id="layerStatus" class="layer-status"></div>
-    <div id="layerVisList"></div>
-
-    <details class="lgroup" id="lgroupLio" open data-open><summary>🗺 Provincial layers — lots, roads, water, wetlands, contours</summary>
+    <!-- v608 (Chris, 2026-12-25: "Similarly improve the gui of the layers items in the layers menu"): one long list became named drop-downs
+         like those of ☰ Menu, the most used first, one open at a time (lvInit_). renderLayerVis_ fills lvPlots, lvNames, lvFiles and lvCrew. -->
+    <div class="lvIntro">Choose what shows on the map. Tap a heading to open it, then tap ON or OFF.</div>
+    <div id="layerVisList">
+    <details class="lgroup" id="lgroupPlots" open data-open><summary><span class="lvT">📍 Plots and compartments<small id="lvSumPlots"></small></span></summary>
+      <div class="lgroup-body lvBox" id="lvPlots"></div>
+    </details>
+    <details class="lgroup" id="lgroupImg"><summary><span class="lvT">🛰 Aerial photo<small id="imgName">Esri world imagery</small></span></summary>
+      <div class="lgroup-body" id="imgList"></div>
+    </details>
+    <details class="lgroup" id="lgroupLio"><summary><span class="lvT">🗺 Provincial layers<small id="lvSumLio">Lots, roads, water, wetlands, contours</small></span></summary>
       <div class="lgroup-body">
         <div id="lioStatus" class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px"></div>
         <div id="lioActive"></div>
@@ -966,9 +988,40 @@ try{ (function(){
 .</div>
       </div>
     </details>
-    <details class="lgroup" id="lgroupImg"><summary>🛰 Aerial photo — <span id="imgName">Esri world imagery</span></summary>
-      <div class="lgroup-body" id="imgList"></div>
+    <details class="lgroup" id="lgroupNames"><summary><span class="lvT">🏷 Names and labels<small>Property, compartment and town names; what is written on the plots</small></span></summary>
+      <div class="lgroup-body">
+        <div id="lvNames_" class="lvBox"></div>
+        <div id="plotLabelRow" style="display:none;padding:4px 0 2px">
+          <label style="font-size:12px;color:#cfe6d4;display:block;margin:0 2px 3px">Label the crew's plots by</label>
+          <select id="plotLabelSel" onchange="setPlotLabel(this.value)">
+            <option value="none">None (dots only)</option>
+            <option value="ft">Forest type</option>
+            <option value="dom">Dominant species</option>
+            <option value="ba">BA (m²/ha)</option>
+            <option value="vol">Volume (m³/ha)</option>
+            <option value="age">Estimated age</option>
+            <option value="ags">% AGS</option>
+            <option value="stk">Stocking ratio</option>
+            <option value="stems">Stems/ha</option>
+          </select>
+        </div>
+        <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px">Names of roads, rivers, lakes, wetlands and lots: 🗺 Provincial layers.</div>
+      </div>
     </details>
+    <details class="lgroup" id="lgroupFiles"><summary><span class="lvT">📂 Your map files and track<small id="lvSumFiles"></small></span></summary>
+      <div class="lgroup-body lvBox" id="lvFiles"></div>
+    </details>
+    <details class="lgroup" id="lgroupCrew"><summary><span class="lvT">👥 Crew<small>Where the crew are, and their latest plots</small></span></summary>
+      <div class="lgroup-body">
+        <div id="lvCrewBox" class="lvBox"></div>
+        <button type="button" id="crewBtn" onclick="closeLayersMenu();fetchCrew(false)">👥 Crew plots — tap to refresh</button>
+        <button type="button" id="crewRouteBtn" data-adv="1" onclick="closeLayersMenu();toggleCrewRoutes()">🧭 Show crew routes (from Sheet)</button>
+      </div>
+    </details>
+    <details class="lgroup" id="lgroupLoaded"><summary><span class="lvT">ℹ️ What is on this device<small id="lvSumLoaded"></small></span></summary>
+      <div class="lgroup-body"><div id="layerStatus" class="layer-status"></div></div>
+    </details>
+    </div>
     </div>
     <div class="ltab" id="ltab_style">
     <details class="lgroup" open data-open><summary>◐ Photo &amp; fill transparency</summary>
@@ -1091,30 +1144,6 @@ try{ (function(){
     </details>
 
     </div>
-    <div class="ltab" id="ltab_layers2" data-pane="layers">
-    <details class="lgroup"><summary>👥 Crew &amp; live location</summary>
-      <div class="lgroup-body">
-        <button type="button" id="crewBtn" onclick="closeLayersMenu();fetchCrew(false)">👥 Crew plots — tap to refresh</button>
-        <div id="plotLabelRow" style="display:none;padding:0 0 2px">
-          <label style="font-size:12px;color:#cfe6d4;display:block;margin:0 2px 3px">Label the crew's plots by</label>
-          <select id="plotLabelSel" onchange="setPlotLabel(this.value)">
-            <option value="none">None (dots only)</option>
-            <option value="ft">Forest type</option>
-            <option value="dom">Dominant species</option>
-            <option value="ba">BA (m²/ha)</option>
-            <option value="vol">Volume (m³/ha)</option>
-            <option value="age">Estimated age</option>
-            <option value="ags">% AGS</option>
-            <option value="stk">Stocking ratio</option>
-            <option value="stems">Stems/ha</option>
-          </select>
-        </div>
-        <button type="button" id="crewRouteBtn" data-adv="1" onclick="closeLayersMenu();toggleCrewRoutes()">🧭 Show crew routes (from Sheet)</button>
-
-      </div>
-    </details>
-
-    </div>
     <div class="ltab" id="ltab_files2" data-pane="files">
     <!-- v560: six format buttons → three, each asking Shapefile or GeoJSON (fmtAsk_); "Hide track log" went — it is the 〰 Track log
          switch in the Layers tab. The whole-property zip and the area sync are office tools (data-adv). -->
@@ -1126,7 +1155,7 @@ try{ (function(){
         <button type="button" data-adv="1" onclick="closeLayersMenu();exOpen_()">⤓ Export all layers of the properties (one zip)</button>
         <button type="button" data-adv="1" onclick="closeLayersMenu();syncPolys()">↻ Sync areas to Sheet &amp; recalc plots</button>
         <button type="button" onclick="closeLayersMenu();clearTrack()">✕ Clear the track you walked</button>
-        <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px">Show or hide the track with the 〰 Track log switch in the Layers tab.</div>
+        <div class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px">Show or hide the track in the Layers tab, under 📂 Your map files and track.</div>
       </div>
     </details>
     </div>
@@ -1604,7 +1633,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-25 · v607";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-25 · v608";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7205,7 +7234,7 @@ function archRender_(){
       `<button type="button" class="btn ghost" style="width:100%;padding:8px" onclick="archBack_(${gi},null)">↩ Bring back all ${g.n} as current plots</button>`+
       (ss.length>1?`<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12.5px;color:#a9c9b0">Bring back one compartment only</summary>`+ss.map((s,si)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0"><span>${esc(s)} <small>(${g.stands[s]})</small></span><button type="button" class="btn ghost" style="flex:none;padding:5px 10px" onclick="archBack_(${gi},${si})">↩ Bring back</button></div>`).join("")+`</details>`:"")+
     `</div>`; }).join("");
-  h+=`<div class="hint" style="margin-top:10px;line-height:1.5">To <b>compare</b>: ☰ Menu → 📗 Excel, photos and reports → 📊 Download Excel, photos and Word file → Worksheets → tick <b>Past inventory comparison</b>. To <b>see them on the map</b>: ◫ Layers → <b>🗄 Past inventory plots</b>.</div>`;
+  h+=`<div class="hint" style="margin-top:10px;line-height:1.5">To <b>compare</b>: ☰ Menu → 📗 Excel, photos and reports → 📊 Download Excel, photos and Word file → Worksheets → tick <b>Past inventory comparison</b>. To <b>see them on the map</b>: ◫ Layers → 📍 Plots and compartments → <b>🗄 Past inventory plots</b>.</div>`;
   box.innerHTML=h; sheetGoPin_(); archYearsRender_();
 }
 function archAllTick_(on){ document.querySelectorAll("#archStands .archS").forEach(x=>{ x.checked=on; }); archYearsRender_(); }
@@ -9270,7 +9299,7 @@ function collectCoords_(features,out){ features.forEach(f=>{ const g=f&&f.geomet
   if(g.coordinates) walk(g.coordinates); }); }
 
 function renderLayerVis_(){
-  const box=$("layerVisList"); if(!box) return;
+  const box=$("lvPlots"); if(!box) return;
   let refN=(typeof refFeatCount!=="undefined"&&refFeatCount)?refFeatCount:((typeof refLabels!=="undefined"&&refLabels)?refLabels.length:0);      // v430: lines count too (a file of trails had no switch)
   try{ if(typeof REFL!=="undefined"&&REFL.length) refN=REFL.reduce((t,fc)=>t+((fc.features||[]).length),0); }catch(e){}      /* v485: a hidden layer stays listed (it vanished from Layers when switched off) */
   const trkN=(typeof trackLog!=="undefined"&&trackLog)?trackLog.length:0;
@@ -9278,50 +9307,63 @@ function renderLayerVis_(){
   const bndN=(typeof BOUND!=="undefined"&&BOUND&&BOUND.features)?BOUND.features.length:0;
   const hasPdf=(typeof pdfOverlay!=="undefined"&&pdfOverlay);
   const impN=(typeof auditPlots!=="undefined"&&auditPlots)?auditPlots.length:0;
-  // [key, label, count, canLabel]
+  // [key, label, count, has names (their switch is under 🏷 Names and labels)]
   const shtN=(typeof crewData!=="undefined"&&crewData)?crewData.length:0;
   const rows=[["imported","🔵 Imported plots", impN, false],
-             ["mine","📍 Plots on this device", saved.length, false],
-             ["sheet","👥 Plots from the Sheet", shtN, false],
-             ["bound","▧ Stand boundaries", bndN, true],
+             ["mine","📍 My plots (on this device)", saved.length, false],
+             ["sheet","👥 Crew plots (from the Sheet)", shtN, false],
+             ["bound","▧ Compartments", bndN, true],
              ["ref","📍 Reference layers", refN, true],
              ["sample","⊞ Sample points", spN, true],
              ["nursery","🌱 Nursery plots", (typeof nurCount_==="function"?nurCount_():0), false],      /* v498 */
              ["archived","🗄 Past inventory plots", archMapCount_(), false],      /* v576: listed whenever a property is chosen — its archive is fetched when switched on */
-             ["track","〰 Track log", trkN, false],
+             ["track","〰 Track you walked", trkN, false],
              ["pdf","🗺 PDF map", hasPdf?1:0, false]]
     .filter(r=>r[0]==="mine"||r[0]==="track"||r[2]>0||(r[0]==="archived"&&!!propActiveTract_()));
   /* One switch for every plot layer at once — the thing people actually reach for when they want
      to see what is under the dots. Only worth showing when there are plots to hide. */
   const plotTotal_=saved.length+impN+shtN;
   const allRow_ = plotTotal_ ? (()=>{ const on=plotsAllOn_(), any=plotsAnyOn_();
-    return `<div class="visrow" style="border-bottom:1px solid #2a4030;padding-bottom:5px;margin-bottom:3px">`+
+    return `<div class="visrow">`+
       `<span onclick="toggleAllPlots()" style="flex:1;cursor:pointer"><b>◉ All plots</b> <small>(${plotTotal_})</small></span>`+
       `<span class="visdot ${any?"on":""}" onclick="toggleAllPlots()" style="cursor:pointer">${on?"ON":(any?"SOME":"OFF")}</span></div>`;
   })() : "";
-  box.innerHTML = rows.length ? `<div class="layer-hd lsec" style="margin-top:2px">Layers <small>— tap ⤢ to zoom to one</small></div>`+allRow_+rows.map(([k,label,cnt,canLabel])=>{
+  const FILES_=["ref","track","pdf"], rowsHtml_=(want)=>rows.filter(r=>(FILES_.indexOf(r[0])>=0)===want).map(([k,label,cnt])=>{
     const on=(k==="pdf")?(typeof pdfVisible==="undefined"?true:pdfVisible):(layerVis[k]!==false);
     const onTap=(k==="pdf")?"togglePDF();renderLayerVis_()":`toggleLayerVis('${k}')`;
-    const lblBtn = canLabel ? `<button type="button" class="visbtn ${labelVis[k]!==false?"on":""}" title="Labels on/off" onclick="event.stopPropagation();toggleLabels('${k}')">🏷</button>` : "";
     const rmBtn = (k==="imported"&&cnt) ? `<button type="button" class="visbtn" title="Remove imported plots from this device" onclick="event.stopPropagation();clearAuditPlots()">🗑</button>`
       : (k==="sample"&&cnt) ? `<button type="button" class="visbtn ${_spRmOpen?"on":""}" title="Remove sample points" onclick="event.stopPropagation();_spRmOpen=!_spRmOpen;renderLayerVis_()">🗑</button>` : "";
     const sub = (k==="sample"&&cnt&&_spRmOpen) ? spRmRows_(spG) : (k==="ref") ? refVisRows_() : "";
     return `<div class="visrow"><span onclick="${onTap}" style="flex:1;cursor:pointer${k==="sample"?";white-space:normal":""}">${esc(label)}${cnt&&k!=="pdf"?` <small>(${cnt})</small>`:""}</span>`+
-      `<button type="button" class="visbtn" title="Zoom to this layer" onclick="event.stopPropagation();zoomToLayer('${k}')">⤢</button>`+
-      lblBtn+rmBtn+
+      (cnt?`<button type="button" class="visbtn" title="Zoom to this layer" aria-label="Zoom to ${esc(label)}" onclick="event.stopPropagation();zoomToLayer('${k}')">⤢</button>`:"")+rmBtn+
       `<span class="visdot ${on?"on":""}" onclick="${onTap}" style="cursor:pointer">${on?"ON":"OFF"}</span></div>`+sub;
-  }).join("") : "";
+  }).join("");
   /* v470: Names and Towns were rail buttons; Plots, Label and Crew were chips under the map */
   const sw=(on,lab,fn,id)=>`<div class="visrow" ${id?`id="${id}"`:""}><span onclick="${fn}" style="flex:1;cursor:pointer">${lab}</span><span class="visdot ${on?"on":""}" onclick="${fn}" style="cursor:pointer">${on?"ON":"OFF"}</span></div>`;
   const go=(lab,fn,id)=>`<div class="visrow" id="${id}" onclick="${fn}"><span style="flex:1">${lab}</span><span style="color:#8fae95">›</span></div>`;
   let cw=false; try{ cw=!!crewWhereOn; }catch(e){}
-  box.innerHTML += `<div class="layer-hd lsec" style="margin-top:16px">On the map</div>`+
-    sw(labelVis.ov!==false&&labelVis.pts!==false, "🏷 Property names &amp; point symbols", "namesToggle_();renderLayerVis_()", "lvNames")+
+  box.innerHTML=allRow_+rowsHtml_(false)+go("⊙ Find or filter plots…", "closeLayersMenu();openSearch()", "lvSearch")+
+    `<div class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px">⤢ moves the map to that layer.</div>`;
+  const put=(id,h)=>{ const e=$(id); if(e) e.innerHTML=h; }, lblSw=(k,lab)=>sw(labelVis[k]!==false, lab, `toggleLabels('${k}')`, "lvLbl_"+k);
+  put("lvNames_", sw(labelVis.ov!==false&&labelVis.pts!==false, "🏠 Property names &amp; point symbols", "namesToggle_();renderLayerVis_()", "lvNames")+
+    (bndN?lblSw("bound","▧ Compartment names"):"")+(spN?lblSw("sample","⊞ Sample point numbers"):"")+(refN?lblSw("ref","📍 Names on reference layers"):"")+
     sw(labelVis.tw!==false, "🏙 Town names (zoomed out)", "toggleLabels('tw');renderLayerVis_()", "lvTowns")+
-    sw(cw, "👤 Where the crew are", "toggleCrewWhere();renderLayerVis_()", "lvCrew")+
-    go("⊙ Find or filter plots…", "closeLayersMenu();openSearch()", "lvSearch")+
-    go("🏷 Label plot dots by…", "closeLayersMenu();openMyLabel()", "lvLabel");
+    go("🏷 Label plot dots by…", "closeLayersMenu();openMyLabel()", "lvLabel"));
+  put("lvFiles", rowsHtml_(true)+go("➕ Load a map file or a PDF map…", "layersTab_('files')", "lvLoad")+(refN?go("🎨 Change how reference layers look…", "layersTab_('style');$('lgroupRef').open=true", "lvRefLook"):""));
+  put("lvCrewBox", sw(cw, "👤 Where the crew are", "toggleCrewWhere();renderLayerVis_()", "lvCrew"));
+  /* the line under each heading says what is in it now, so it need not be opened to find out */
+  const pl=(n,w)=>n+" "+w+(n===1?"":"s"), nRef=(typeof REFL!=="undefined"&&REFL)?REFL.length:0;
+  put("lvSumPlots", (plotTotal_?pl(plotTotal_,"plot")+(plotsAnyOn_()?"":" (hidden)"):"No plots yet")+(bndN?" · "+pl(bndN,"compartment")+(layerVis.bound!==false?"":" (hidden)"):"")+(spN?" · "+pl(spN,"sample point"):""));
+  put("lvSumFiles", [nRef?pl(nRef,"reference layer"):(refN?"Reference layers":""), hasPdf?"PDF map":"", trkN?(nRef||refN||hasPdf?"the":"The")+" track you walked":""].filter(Boolean).join(" · ")||"None loaded yet");
 }
+/* v608 — the drop-downs of the Layers tab: one open at a time, as in ☰ Menu, and the one used last is open next time (fi_lvopen). The
+   heading just opened is kept in view when a long one above it closes. */
+function lvShow_(d){ [...$("layerVisList").querySelectorAll(":scope>details.lgroup")].forEach(o=>{ if(o!==d) o.open=false; }); }
+function lvInit_(){ const box=$("layerVisList"); if(!box||!box.querySelectorAll) return; const gs=[...box.querySelectorAll(":scope>details.lgroup")]; if(!gs.length) return;
+  let k=""; try{ k=(STORE&&STORE.getItem("fi_lvopen"))||""; }catch(e){} const cur=gs.find(d=>d.id===k)||gs[0]; gs.forEach(d=>{ d.open=d===cur; });
+  gs.forEach(d=>{ if(d._lv) return; d._lv=true; d.addEventListener("toggle",()=>{ if(!d.open) return; lvShow_(d);
+    try{ STORE&&STORE.setItem("fi_lvopen",d.id); }catch(e){}
+    try{ const m=$("layersMenu"), top=m.querySelector(".lvTop").getBoundingClientRect().bottom, y=d.getBoundingClientRect().top; if(y<top||y>m.getBoundingClientRect().bottom-120) m.scrollTop+=y-top-6; }catch(e){} }); }); }
 /* v483 — Chris, 2026-11-21: "the ability to remove a reference point and line such as having a little X in the layers
    menu beside each one that was imported". Under 📍 Reference layers, a row for each: its swatch and name, ✕ remove,
    ON/OFF (⤢ on the 📍 row zooms to them all; refZoom_ is kept for one). Its look is set in Style → 📍 Reference layers. */
@@ -11229,7 +11271,7 @@ function exportTrackShp(){
 }
 
 function toggleLayersMenu(){ const m=$("layersMenu"); const show=m.style.display==="none"; if(show){ try{ propBarClose_(); findClose_(); }catch(e){} try{ closeMore(); }catch(e){}      /* v565: one panel at a time — Layers and the 🏠 Property panel were open together, one over the other */
-    try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} try{ wlFetch_(false); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ if(show){ try{ navOpen_("layers","layers","",false); navBtn_("layers"); }catch(e){} } m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
+    try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} try{ wlFetch_(false); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); try{ lvInit_(); }catch(e){} const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ if(show){ try{ navOpen_("layers","layers","",false); navBtn_("layers"); }catch(e){} } m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
 /* v560 — one button per thing (track, route, area) and one question: which kind of file. Was six buttons named by format. */
 function fmtAsk_(k){ const F={track:["The track you walked",exportTrackShp,exportTrack],route:["The cruise route",exportRouteShp,exportRoute],poly:["The area you drew",exportPolyShp,exportPoly]}[k]; if(!F) return;
   window.__fmt=F; const B=(i,t,sub)=>`<button type="button" onclick="closeInfoSheet_();window.__fmt[${i}]()" style="display:block;width:100%;text-align:left;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:16px">${t}<div style="font-size:13px;color:#a9c9b0;margin-top:3px">${sub}</div></button>`;
@@ -11259,15 +11301,16 @@ function updateLayerStatus(){
   const rows=[
     `${dot("#e8b84b")}<span>On this device: <b>${nMine}</b> ${nMine==1?"plot":"plots"}</span>`,
   ].concat(nImp?[`${dot("#4aa3e0")}<span>Imported plots: <b>${nImp}</b> ${nImp==1?"plot":"plots"}</span>`]:[])
-   .concat(nb?[`${dot("#8fd18a")}<span>Stand boundaries: <b>${nb}</b> ${nb==1?"file":"files"} <span class="ls-muted">· ${plural(npoly,"polygon")}</span></span>`]:[])
+   .concat(nb?[`${dot("#8fd18a")}<span>Compartments: <b>${nb}</b> ${nb==1?"file":"files"} <span class="ls-muted">· ${plural(npoly,"polygon")}</span></span>`]:[])
    .concat(nref||npt?[`${dot("#ffffff")}<span>Reference: <b>${nref}</b> ${nref==1?"feature":"features"} <span class="ls-muted">· ${plural(npt,"point")}</span></span>`]:[])
    .concat(pdfOverlay?[`${dot("#90caf9")}<span>PDF map: <b>1</b>${pdfName?` <span class="ls-muted">· ${esc(pdfName)}</span>`:""}</span>`]:[])
-   .concat(trackLog.length?[`${dot("#e8b84b")}<span>Track log: <b>${trackLog.length}</b> ${trackLog.length==1?"point":"points"}</span>`]:[])
+   .concat(trackLog.length?[`${dot("#e8b84b")}<span>Track you walked: <b>${trackLog.length}</b> ${trackLog.length==1?"point":"points"}</span>`]:[])
    .concat(routePts.length?[`${dot("#3fb7ff")}<span>Cruise route: <b>${routePts.length}</b> ${routePts.length==1?"point":"points"}${routePts.length>1?` <span class="ls-muted">· ${fmtDist_(routeLen())}</span>`:""}</span>`]:[])
    .concat(nArea?[`${dot("#b56cff")}<span>Area polygons: <b>${nArea}</b> <span class="ls-muted">· ${fmtArea_(polys.reduce((a,pg)=>a+polyAreaOf_(pg.pts),0)+(polyPts.length>=3?polyAreaOf_(polyPts):0))} total</span></span>`]:[]);
   el.innerHTML=`<div class="ls-hd">Loaded layers</div>`+rows.map(r=>`<div class="ls-row">${r}</div>`).join("")
     +`<div class="ls-row ls-muted" style="margin-top:2px"><span>Space the app uses on this device${near}</span><span style="flex:1"></span><span>${pct}%</span></div>`
     +`<div class="ls-bar"><i style="width:${pct}%;background:${barCol}"></i></div>`;
+  { const sm=$("lvSumLoaded"); if(sm) sm.innerHTML="Space used: "+pct+"%"+(near?" —"+near:""); }
   const cb=$("clearRefBtn"); if(cb) cb.style.display = refFeatCount>0 ? "block" : "none";
   try{ refPolyFields_(); }catch(e){}
 }
@@ -12303,7 +12346,7 @@ const HELP_ROWS=[
   ["count","#️⃣","Count","How many plots and reference points there are: everything on the map, just what's on the screen, inside a compartment you tap, or inside an area you draw — with the area and plots per hectare."],
   ["select","☒","Select","Tap corners around plots or ⊞ sample points to pick them out, then delete, export or email just those (sample points: shapefile, GPX or CSV, or delete them — the others keep their numbers)."],
   ["pdf","🗺","PDF","Appears once a georeferenced PDF is loaded. Shows or hides it; the slider sets how see-through it is."],
-  ["layers","◫","Layers (top)","Four tabs. Layers: what shows on the map — each layer on or off, provincial layers, the aerial photo. Property: the property shown, its details and its maps. Style: colours and sizes. Files: load a map file, plots or a PDF map, and save your track, route or area as a file."],
+  ["layers","◫","Layers (top)","Four tabs. Layers: what shows on the map, under headings — plots and compartments, the aerial photo, provincial layers, names and labels, your map files and track, the crew. Property: the property shown, its details and its maps. Style: colours and sizes. Files: load a map file, plots or a PDF map, and save your track, route or area as a file."],
   ["menu","☰","Menu (top)","See the results, Excel, photos and reports, printed maps, GIS data, back up and restore, phone space, and settings & help (your name, sunlight mode). Office tools appear after Show all tools at the bottom."],
   ["net","●","Status dot (top)","Green: everything sent. Amber: offline, or plots waiting to send. Orange: the Sheet hasn't answered lately. Tap it to see what's waiting, send now, and recent problems."],
 ];
@@ -12486,7 +12529,7 @@ function showMapHelp(){
   h+=row("🗺","<b>Show / hide PDF</b> — appears when a georeferenced PDF is loaded; toggles it on the map.");
   h+=hd("Top bar");
   h+=row("‹","<b>Form</b> — back to the data-entry form.");
-  h+=row("＋","<b>Layers</b> — load boundaries, reference points, or a PDF; show/hide crew, track and each layer; <b>⤢</b> zoom to a layer; <b>🏷</b> labels on/off.");
+  h+=row("＋","<b>Layers</b> — load boundaries, reference points, or a PDF; show/hide crew, track and each layer; <b>⤢</b> zoom to a layer; <b>🏷 Names and labels</b> turns names on/off.");
   h+=row("＋ / −","<b>Zoom</b> the map (bottom-right).");
   h+=hd("Bottom");
   h+=row("📍","<b>Drop plot at my location</b> — creates a plot at your current GPS fix and opens the form.");
@@ -15478,24 +15521,26 @@ async function lioViewRun_(){ if(!lioViewOn||typeof fmap==="undefined"||!fmap) r
       if(!lioViewOn) return; lioViewData=lioViewMerge_(recs); lioRender_(); }
     lioStatus_(failed?`🌐 Some provincial layers didn't come back here (${failed}) — they are asked again next time.`:fetched?"🌐 Provincial layers shown for this area.":"");
   } finally { _lioViewBusy=false; if(_lioViewAgain){ _lioViewAgain=false; lioViewSoon_(300); } } }
+const LIO_ORD_=["lots","roads","building","water","waterbody","wetland","contour","woodland"], LIO_HD_={lots:"Lots, roads and buildings", water:"Water", contour:"Land"};
 let _lioMoreOpen=false;      /* v565: ➕ More provincial layers stays as it was left while the list is redrawn */
 function lioTogglesHtml_(){
   const SRC=lioSrc_();
-  return `<div class="layer-hd lsec" style="margin-top:2px">Provincial layers <small>— tap a name to turn it on or off</small></div>`+
-    `<div class="visrow"><span onclick="lioViewSet_(${!lioViewOn})" style="flex:1;cursor:pointer">🌐 Show wherever I look <small style="display:block;color:#8fae95">${lioViewOn?"On: fetched for the area on screen when zoomed in":"Off: shown around the chosen property"}</small></span><span class="visdot ${lioViewOn?"on":""}" onclick="lioViewSet_(${!lioViewOn})" style="cursor:pointer">${lioViewOn?"ON":"OFF"}</span></div>`+
+  return `<div class="visrow"><span onclick="lioViewSet_(${!lioViewOn})" style="flex:1;cursor:pointer">🌐 Show wherever I look <small style="display:block;color:#8fae95">${lioViewOn?"On: fetched for the area on screen when zoomed in":"Off: shown around the chosen property"}</small></span><span class="visdot ${lioViewOn?"on":""}" onclick="lioViewSet_(${!lioViewOn})" style="cursor:pointer">${lioViewOn?"ON":"OFF"}</span></div>`+
     (function(){ const row=L_=>{ const n=(SRC&&SRC.layers&&SRC.layers[L_.k]&&SRC.layers[L_.k].n)||0, on=!!lioVis[L_.k];
-    const lb=LIO_LBL_KEYS[L_.k]?`<span class="visdot ${lioLbl[L_.k]!==false&&on?"on":""}" title="${esc(LIO_LBL_KEYS[L_.k])} on the map" onclick="lioLblToggle_('${L_.k}')" style="cursor:pointer;margin-right:6px;${on?"":"opacity:.45"}">Names ${lioLbl[L_.k]!==false?"ON":"OFF"}</span>`:"";
+    const got=!!(SRC&&SRC.layers&&SRC.layers[L_.k]&&SRC.layers[L_.k].fc);
+    const lb=LIO_LBL_KEYS[L_.k]&&on?`<span class="visdot ${lioLbl[L_.k]!==false?"on":""}" title="${esc(LIO_LBL_KEYS[L_.k])} on the map" onclick="lioLblToggle_('${L_.k}')" style="cursor:pointer">Names ${lioLbl[L_.k]!==false?"ON":"OFF"}</span>`:"";
     /* v560: the specialist layers fetched when turned on (soils, ecology, heritage & planning) only with ☰ Menu → Show all tools, unless one is on */
     /* v565 (Chris, 2026-12-13: "The additional provincial layers should be accessible without needing to go to menu, show more tools"):
        never behind Show all tools now — they sit in "➕ More provincial layers", folded, one tap away */
     const adv="";
-    return (L_.grp?`<div class="layer-hd lsec lsub" style="margin-top:14px">${esc(L_.grp)} <small>— fetched when turned on</small></div>`:"")+`<div class="visrow"${adv}><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)} <small>(${n})</small></span>`+lb+
-      `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span>`+(L_.shared?`<span class="visdot" role="button" title="Rename or remove" aria-label="Rename or remove ${esc(L_.label)}" onclick="wlEdit_('${L_.shared}')" style="cursor:pointer;margin-left:6px;background:#16271a;color:#e8f0e6;border-color:#33623a">⋯</span>`:"")+`</div>`+
+    return (L_.grp||LIO_HD_[L_.k]?`<div class="lvsec">${esc(L_.grp||LIO_HD_[L_.k])}</div>`:"")+`<div class="visrow"${adv}><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)}${n?` <small>(${n})</small>`:got&&on?` <small>(none here)</small>`:""}</span>`+lb+
+      `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span>`+(L_.shared?`<span class="visdot" role="button" title="Rename or remove" aria-label="Rename or remove ${esc(L_.label)}" onclick="wlEdit_('${L_.shared}')" style="cursor:pointer;background:#16271a;color:#e8f0e6;border-color:#33623a">⋯</span>`:"")+`</div>`+
       /* v545: how many contour heights on the screen (the printed maps have their own choice in the map options) */
       (L_.k==="contour"&&on&&lioLbl.contour!==false?`<div class="visrow" style="padding-left:14px"><span style="flex:1;font-size:12px">Contour height labels</span><select id="lioCtSel" onchange="lioCtSet_(this.value)" style="width:auto;flex:none;font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
         [["fewer","Fewer"],["normal","Normal"],["more","More"]].map(x=>`<option value="${x[0]}"${lioCtLbl===x[0]?" selected":""}>${x[1]}</option>`).join("")+`</select></div>`:""); };
       const all=LIO_LAYERS.filter(L_=>L_.k!=="towns"&&!L_.shared), base=all.filter(L_=>!L_.lazy), more=all.filter(L_=>L_.lazy), anyOn=more.some(L_=>lioVis[L_.k]);
-      return base.map(row).join("")+(more.length?`<details id="lioMore" class="lgroup" style="margin:12px 0 4px"${(_lioMoreOpen||anyOn)?" open":""} ontoggle="_lioMoreOpen=this.open"><summary>➕ More provincial layers — soils, ecology, heritage &amp; planning</summary><div class="lgroup-body">`+more.map(row).join("")+`</div></details>`:"")+wlLayersHtml_(row); })()+
+      base.sort((a,b)=>LIO_ORD_.indexOf(a.k)-LIO_ORD_.indexOf(b.k));      /* v608: under small headings */
+      return base.map(row).join("")+(more.length?`<details id="lioMore" class="lgroup" style="margin:12px 0 4px"${(_lioMoreOpen||anyOn)?" open":""} ontoggle="_lioMoreOpen=this.open"><summary>➕ More provincial layers — soils, ecology, heritage &amp; planning</summary><div class="lgroup-body"><div class="ls-muted" style="font-size:11px;padding:2px">Each is fetched when you turn it on.</div>`+more.map(row).join("")+`</div></details>`:"")+wlLayersHtml_(row); })()+
     `<div class="ls-muted" style="font-size:11px;padding:2px 2px 6px">“Names” shows or hides the names on the map (roads, rivers, lakes, wetlands, lots, contour heights). Tap the map for what's there.</div>`+
     "";
 }
@@ -15693,6 +15738,7 @@ function twMapRender_(fromFetch){
 function lioLayerVis_(){ if(!lioLayer||!fmap) return; const d=mapDetail_(); try{ const pane=fmap.getPane("lioPane"); if(pane) pane.style.display=d?"":"none"; }catch(e){} }
 function lioRender_(){
   const box=$("lioToggles"); if(box) box.innerHTML=lioTogglesHtml_();
+  { const sm=$("lvSumLio"); if(sm){ const on=LIO_LAYERS.filter(L_=>L_.k!=="towns"&&lioVis[L_.k]).length; sm.textContent=!propActiveTract_()&&!lioViewOn?"No property chosen":"Lots, roads, water, wetlands, contours · "+(on?on+" on":"all off"); } }
   { const st0=$("lioStatus"); if(st0 && (propActiveTract_()||lioViewOn) && /class="lio-none"/.test(st0.innerHTML||"")) st0.innerHTML=""; }      /* the note below goes once a property is chosen */
   if(!propActiveTract_() && !lioViewOn){ const st=$("lioStatus"); if(st) st.innerHTML=`<span class="lio-none" style="font-size:14px;color:#e8d8a8">No property chosen. Choose one in 🏠 Property (on the map) to see its provincial layers, or turn on “Show wherever I look”.</span>`; }      /* v565 */
   { const a=$("lioActive"), t0=propActiveTract_(); if(a) a.innerHTML=t0?`<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px;padding:7px 9px;border:1px solid #2f7a44;border-radius:9px;background:#10240f"><span style="flex:1;min-width:0;font-size:14px;color:#eafae8">Showing <b>${esc(t0)}</b></span><button type="button" onclick="propUnselect_()" style="flex:none;width:auto;margin:0;padding:8px 12px;border-radius:8px;border:1px solid #7a5a2f;background:#2a1f12;color:#f3e2c8;font:600 14px system-ui">✕ Unselect</button></div>`:""; }      /* v562 */
@@ -16442,7 +16488,7 @@ async function wlTakeLayer_(u){
 function wlOn_(s){ const k="u_"+s.id; if(!lioVis[k]) lioToggle_(k); }
 /* the added layers' own section, under the provincial ones */
 function wlLayersHtml_(row){ const ls=LIO_LAYERS.filter(L_=>L_.shared);
-  return (ls.length?`<div class="layer-hd lsec lsub" style="margin-top:14px">Layers added by your crew</div>`:"")+ls.map(row).join("")+
+  return (ls.length?`<div class="lvsec">Layers added by your crew</div>`:"")+ls.map(row).join("")+
     `<button type="button" data-adv="1" onclick="wlAddLayer_()">➕ Add a map layer from a web address</button>`; }
 /* a layer that is on, but not in the copy this property's layers came from: fetched once */
 function wlFill_(tract,cache){ if(isOffline()||lioViewOn||propK_(propActiveTract_())!==propK_(tract)) return;
@@ -16583,7 +16629,7 @@ function imgNotLoading_(src, why){ _imgNotLoading=src.id;
   const nm=$("imgName"); if(nm) nm.textContent=src.name+" — not loading";
   try{ toast(src.name+" is not loading",true); }catch(e){} }
 function imgNotLoadingClear_(keepFlag){ const el=$("imgNotice"); if(el&&el.parentNode) el.parentNode.removeChild(el); if(!keepFlag) _imgNotLoading=""; }
-function imgNotLoadingPick_(){ imgNotLoadingClear_(true); try{ const m=$("layersMenu"); if(m&&m.style.display==="none") toggleLayersMenu(); layersTab_("layers"); const g=$("lgroupImg"); if(g){ g.open=true; g.scrollIntoView({block:"start"}); } }catch(e){} }
+function imgNotLoadingPick_(){ imgNotLoadingClear_(true); try{ const m=$("layersMenu"); if(m&&m.style.display==="none") toggleLayersMenu(); layersTab_("layers"); const g=$("lgroupImg"); if(g){ lvShow_(g); g.open=true; g.scrollIntoView({block:"start"}); } }catch(e){} }
 /* v562: true when a loaded photo tile is one flat near-white colour (a service drawing nothing). False when it cannot be read. */
 function imgTileBlank_(img){ try{ if(!img||!img.naturalWidth) return false; const c=document.createElement("canvas"); c.width=c.height=16;
     const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0,16,16); const d=g.getImageData(0,0,16,16).data;
@@ -16621,7 +16667,7 @@ function imgRender_(){
   const box=$("imgList"); if(!box) return;
   const ORD=["esri","york2026","york2025","york2022","durham","simcoe2026","simcoe2022","simcoe2018"], ord=s=>{ const i=ORD.indexOf(s.id); return s.id==="custom"?99:i<0?50:i; };      /* v566: newest first within each region */
   let hd=false;      /* v602: the ones people added, under their own heading, each with ⋯ to rename or remove it */
-  box.innerHTML=IMAGERY.slice().sort((a,b)=>ord(a)-ord(b)).map(s=>{ const h=s.shared&&!hd?`<div class="layer-hd lsec lsub" style="margin-top:12px">Photos added by your crew</div>`:""; if(s.shared) hd=true;
+  box.innerHTML=IMAGERY.slice().sort((a,b)=>ord(a)-ord(b)).map(s=>{ const h=s.shared&&!hd?`<div class="lvsec">Photos added by your crew</div>`:""; if(s.shared) hd=true;
     const b=`<button type="button"${s.id==="custom"?' data-adv="1"':""} onclick="setImagery_('${s.id}')">${s.id===imageryId?"✓ ":""}${esc(s.name)}<div style="color:#8fae95;font-size:11px;margin-top:2px">${esc(s.note)}</div></button>`;
     return h+(s.shared?`<div class="wlRow">${b}<button type="button" class="wlMore" title="Rename or remove" aria-label="Rename or remove ${esc(s.name)}" onclick="wlEdit_('${s.id}')">⋯</button></div>`:b); }).join("")+
     `<button type="button" id="imgTestBtn" onclick="imgTest_()">🔎 Test these over this view</button>`+
@@ -22149,7 +22195,7 @@ function spBar_(){ if(!_sp) return;
       `<div style="font-size:12px;color:#cfe3d2;margin:4px 0 2px">Keep from the edge: ${[["0","None"],["10","10 m"],["20","20 m"],["30","30 m"]].map(([v,l])=>chip("edge",v,l,String(_sp.edge||"0")===v)).join("")}<input id="spEdgeOther" type="number" inputmode="decimal" min="0" step="any" placeholder="other m" value="${["0","10","20","30"].includes(String(_sp.edge||"0"))?"":esc(_sp.edge)}" onchange="spSet_('edge',this.value)" style="width:80px;font-size:15px;padding:5px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div>`+
       `<div style="margin:6px 0;padding:8px;border-radius:8px;background:#0f2412;border:1px solid #2a4030;font-size:13px">${s>0?`<b style="font-size:16px;color:#ffd24a">${n.toLocaleString()}</b> point${n===1?"":"s"} · <b>${s.toFixed(1)} m</b> apart · ${per.toFixed(per<10?1:0)}/ha${spEdge_()?` · ${spEdge_()} m in from the edge`:""}${n>3000?" · too many to preview":""}`:"Choose a density, a spacing or a %"}${s>0&&!n?`<div style="color:#ffd24a;margin-top:3px">No grid point falls inside${spEdge_()?" "+spEdge_()+" m from the edge — less edge distance,":" —"} closer spacing, or 🎲</div>`:""}</div>`+
       `<div style="display:flex;gap:6px">`+B("spMake_()","✓ Make points",true,!n)+B("spReroll_()","🎲 New start",false,!(s>0))+B("_sp.step='pick';_sp.area=null;spTmpClear_();spBar_()","◂ Back")+`</div>`+
-      `<div style="color:#8fae95;font-size:11px;margin-top:6px;line-height:1.4">🎲 shifts the grid to a new random start. Rows run west–east; numbers follow the walking order (snaking down the rows from the north-west). Every crew device gets them; tap a point → Place plot here. Your choices are kept for next time. Layers → ⊞ Sample points switches them on/off or removes them.</div>`; }
+      `<div style="color:#8fae95;font-size:11px;margin-top:6px;line-height:1.4">🎲 shifts the grid to a new random start. Rows run west–east; numbers follow the walking order (snaking down the rows from the north-west). Every crew device gets them; tap a point → Place plot here. Your choices are kept for next time. Layers → 📍 Plots and compartments → ⊞ Sample points switches them on/off or removes them.</div>`; }
   else if(st==="done"){ const d=_sp.made;
     h=head("⊞ Sample points made")+`<div style="color:#cfe3d2;line-height:1.45;margin-bottom:8px"><b>${d.n.toLocaleString()}</b> points in <b>${esc(d.stand||"the area")}</b>, ${d.s.toFixed(1)} m apart${d.edge?`, at least ${d.edge} m in from the edge`:""}, numbered 1–${d.n} in walking order. They go to every crew device with the next sync.</div>`+
       `<div style="display:flex;gap:6px;margin-bottom:6px">`+B(`spExport_('${d.gid}','shp')`,"⬇ Shapefile")+B(`spExport_('${d.gid}','gpx')`,"⬇ GPX")+B(`spExport_('${d.gid}','csv')`,"⬇ CSV")+`</div>`+
