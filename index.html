@@ -603,6 +603,10 @@ try{ (function(){
   .modal-card{ background:var(--card); border:1px solid var(--line2); border-radius:14px; padding:18px; width:100%; max-width:380px; box-shadow:0 20px 60px rgba(0,0,0,.55); max-height:calc(100vh - 40px); overflow-y:auto; -webkit-overflow-scrolling:touch }
   .modal-title{ font-weight:700; font-size:15px; margin-bottom:12px; color:var(--text) }
   .modal-card input{ margin-bottom:14px }
+  /* v607: ◂ Back, top left of every page opened from another */
+  .navBack{ flex:none; min-height:44px; padding:8px 14px 8px 11px; margin:0 10px 0 0; border-radius:10px; border:2px solid #6fd08a; background:#1f5a2c; color:#fff; font:700 16px system-ui,-apple-system,sans-serif; white-space:nowrap; cursor:pointer; vertical-align:middle; }
+  .modal-title.navHd{ display:flex; align-items:center; }
+  body.sun .navBack{ background:#000; border-color:#fff; }
   /* Four buttons right-aligned in a row that could not wrap pushed the first one off the left edge
      of a device. Let them wrap, and let each shrink to its text rather than overflowing. */
   .modal-actions{ display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
@@ -941,6 +945,7 @@ try{ (function(){
   </div>
   <div class="layers-menu" id="layersMenu" style="display:none">
     <div class="layers-scroll">
+    <button type="button" class="navBack" id="navBack_layers" style="display:none;margin:0 0 4px;align-self:flex-start" onclick="navBack_('layers')" aria-label="Back to the page before">◂ Back</button>
     <div class="ltabs" id="ltabs">
       <button type="button" data-tab="layers" class="on" onclick="layersTab_('layers')">Layers</button>
       <button type="button" data-tab="prop" onclick="layersTab_('prop')">Property</button>
@@ -1599,7 +1604,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-25 · v606";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-25 · v607";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -4785,7 +4790,7 @@ function updateArchiveBadge(){
   const set=n=>btn.textContent=`📁 On-device photos (${n})`;
   if(HAS_IDB) idbAll().then(l=>set(l.length)).catch(()=>set(0)); else set(pendingMem.length);
 }
-function openArchive(){ $("photoArchive").style.display="flex"; renderArchive();
+function openArchive(){ navModal_("photoArchive"); renderArchive();
   // Show how many are actually confirmed on Drive vs. only on this device.
   (async ()=>{ try{ if(!connected||isOffline()) return; const conf=await photoConfirmSet_(); if(!conf) return;
     const list = HAS_IDB ? await idbAll() : pendingMem.slice(); if(!list.length) return;
@@ -4983,6 +4988,85 @@ function zipStore(files){   // ZIP with "stored" (uncompressed) entries — enou
 
 /* ====================== FIELD TOOLS ====================== */
 
+/* ============ v607 — ◂ Back on every menu page ============
+   (Chris, 2026-12-25: "Add back buttons throughout the menu system and sub menus so the user can go backwards rather than exiting to the
+   map and starting again".) A page opened by a tap in a menu, a panel or another page remembers where it was opened from, and has ◂ Back at
+   its top left. Back closes the page and shows the one before as it was left: the same ☰ Menu heading open, the same ◫ Layers tab, what was
+   typed still there. Close / Done / ✕ still go straight to the map. A page opened from the map itself, or that comes up by itself, has no Back.
+     _navFrom  the page the last tap was on (null: the map, or a tap that closed the page)
+     _navCur   the page in each place: info, data (the two shared sheets), more, layers, prop, pw, nur, and each pop-up by its id
+   A page record: {slot, key, title, parent, …how to show it again}. The same page opened again further along goes back to its first place in
+   the line, so Back never goes round in circles. */
+let _navFrom=null, _navBusy=false; const _navCur={};
+const NAV_SEL_="#moreMenu,#layersMenu,#propBar,#pwBar,#nurScreen,#infoSheet,#dataSheet,.modal";
+const NAV_MODALS_={photoArchive:()=>closeArchive(), cruiserModal:()=>closeCruiser(), standSummary:()=>closeSummary(), reportModal:()=>closeReportModal(), plotCardModal:()=>closePlotCard(), deletedPlotsModal:()=>closeDeletedPlots(), tractAssignModal:()=>closeTractAssign()};
+/* pages that are used up once answered: Back from what follows goes past them */
+const NAV_ONCE_=/^(What is .+\?|Load (?!a layer).+|Move plot|Moved —|Plots removed in|No location in this PDF|Match the fields|Which property is this file|One shape|Already recorded|Correct “|No tree or regen|⤓ |All plot data → |All plots \+ full summary → |Plots \+ analysis → )/;
+/* pages whose lists may have changed meanwhile are made again rather than shown as they were left */
+const NAV_AGAIN_={"Points on the map":()=>ftOpen_(), "Lines on the map":()=>lnOpen_(), "Planned activities":()=>acOpen_(), "Notes and arrows":()=>mnOpen_(), "🖨 Make a map":()=>mmMenuSheet_(),
+  "💼 Saved client setups":()=>csetOpen_(), "Storage on this device":()=>storagePanel_(), "Saved for each property":()=>bigStorePanel_(), "Plot data":()=>openDataTable(), "Add a map layer":()=>wlAsk_()};
+function navShown_(slot){ const e=$({info:"infoSheet",data:"dataSheet",more:"moreMenu",layers:"layersMenu",prop:"propBar",pw:"pwBar",nur:"nurScreen"}[slot]||slot); return !!(e&&e.style.display&&e.style.display!=="none"); }
+/* a page is being shown: whose Back it is. `open` = it was on the screen already, so the same page drawn again keeps its Back */
+function navOpen_(slot, key, title, open){ const cur=_navCur[slot]; if(open&&cur&&cur.key===key) return cur;
+  let p=_navFrom; for(let q=p;q;q=q.parent) if(q.key===key){ p=q.parent; break; }
+  while(p&&p.once) p=p.parent;
+  return (_navCur[slot]={slot, key, title, parent:p||null, once:(slot==="info"||slot==="data")&&NAV_ONCE_.test(String(title||""))}); }
+/* the shared sheets: what the page before had in it is kept (not copied — what was typed stays) for Back */
+function navStash_(slot){ const r=_navCur[slot], b=$(slot+"SheetBody"); if(!r||!b||!b.childNodes) return;
+  const f=document.createDocumentFragment(); [...b.childNodes].forEach(n=>f.appendChild(n)); r.frag=f; r.go=null;
+  if(slot==="info"){ const g=$("infoSheetGo"); if(g&&g.childNodes&&g.childNodes.length){ r.go=document.createDocumentFragment(); [...g.childNodes].forEach(n=>r.go.appendChild(n)); } } }
+function navSheet_(slot, title, key){ try{ key=slot+":"+(key||title); const was=_navCur[slot], open=navShown_(slot); if(was&&!(open&&was.key===key)) navStash_(slot); navOpen_(slot,key,title,open); }catch(e){} }
+/* a page's own ◂ Back among its buttons */
+function navOwn_(slot){ const m=$(slot+"Sheet"); return m&&m.querySelectorAll?[...m.querySelectorAll("button")].find(b=>!b.classList.contains("navBack")&&navIsBack_(b)):null; }
+function navIsBack_(b){ return /^\s*[◂‹←] ?(Back|All (points|lines))\b/.test(b.textContent||""); }
+function navBtn_(slot){ try{ const b=$("navBack_"+slot), r=_navCur[slot]; if(b) b.style.display=(r&&r.parent)||((slot==="info"||slot==="data")&&navOwn_(slot))?"":"none"; }catch(e){} }
+function navBtnHtml_(slot){ return `<button type="button" class="navBack" id="navBack_${slot}" style="display:none" onclick="navBack_('${slot}')" aria-label="Back to the page before">◂ Back</button>`; }
+/* the pop-ups (results, the Excel page, your name…) */
+function navModal_(id){ const m=$(id), open=m.style.display==="flex"; m.style.display="flex";
+  try{ navOpen_(id,id,id,open); if(!$("navBack_"+id)){ const t=m.querySelector(".modal-title"); if(t){ t.insertAdjacentHTML("afterbegin",navBtnHtml_(id)); t.classList.add("navHd"); } } navBtn_(id); }catch(e){} }
+/* where a tap was, before what it does closes the page */
+function navRec_(el){ const id=el.id, slot={moreMenu:"more",layersMenu:"layers",propBar:"prop",pwBar:"pw",nurScreen:"nur",infoSheet:"info",dataSheet:"data"}[id]||id;
+  if(!slot||(el.classList.contains("modal")&&id!=="moreMenu"&&!NAV_MODALS_[id])) return null;
+  const r=_navCur[slot]||(_navCur[slot]={slot,key:slot,title:"",parent:null}), top=e=>e?e.scrollTop:0;
+  if(slot==="more"){ const d=el.querySelector("details.mgroup[open]"); r.group=d?d.id:""; r.at=top(el.querySelector(".modal-card")); }
+  else if(slot==="layers"){ const t=el.querySelector("#ltabs button.on"); r.tab=t?t.getAttribute("data-tab"):"layers"; r.open=[...el.querySelectorAll("details")].map(d=>d.open); r.at=top(el); }
+  else if(slot==="pw"){ r.tract=_pw&&_pw.tract||""; }
+  else if(slot==="info"){ r.at=top($("infoSheetBody")); r.onClose=_infoSheetOnClose; }
+  else if(slot==="data") r.at=top($("dataSheetBody"));
+  else if(slot==="reportModal"){ const s=$("reportTractSel"); r.tract=s?s.value:""; }
+  return r; }
+function navTap_(e){ if(_navBusy) return; try{ const t=e.target, el=t&&t.closest&&t.closest(NAV_SEL_);
+  if(!el){ if(e.isTrusted) _navFrom=null; return; }      /* a tap on the map; a file chooser or a download the app starts itself is not a tap */
+  if(t===el&&el.id!=="layersMenu"&&el.id!=="propBar"&&el.id!=="pwBar"&&el.id!=="nurScreen"){ _navFrom=null; return; }      /* beside the page: it closes */
+  const b=t.closest("button,a"); if(b&&b.classList.contains("navBack")) return;
+  if(b&&/^\s*\w*close\w*\(\)\s*;?\s*$/i.test(b.getAttribute("onclick")||"")){ _navFrom=null; return; }      /* Close, Done, ✕ */
+  const r=navRec_(el), back=b&&navIsBack_(b);
+  if(back&&r&&r.parent&&(r.slot==="info"||r.slot==="data")&&/^\s*◂ Back\s*$/.test(b.textContent)&&!b.classList.contains("csetBack")){ e.preventDefault(); e.stopPropagation(); navBack_(r.slot); return; }      /* a plain ◂ Back in the page does the same as the one at its top */
+  _navFrom=back&&r?r.parent:r; }catch(x){ _navFrom=null; } }
+try{ document.addEventListener("click",navTap_,true); }catch(e){}
+function navBack_(slot){ const r=_navCur[slot]; if(!r) return; const p=r.parent, sheet=slot==="info"||slot==="data", own=sheet?navOwn_(slot):null;
+  /* a page that asks before it is left (a client setup) uses its own Back; so does one opened from the map that has a list to go to */
+  if(own&&(!p||own.classList.contains("csetBack"))){ _navFrom=p; _navBusy=true; try{ own.click(); }finally{ _navBusy=false; } return; }
+  _navFrom=null;
+  if(slot==="info") closeInfoSheet_(); else if(slot==="data"){ if(_cfm) cfmEnd_(false); else closeDataSheet_(); } else if(slot==="layers") closeLayersMenu(); else if(slot==="pw") pwClose_(); else if(slot==="nur") nurClose_(); else if(NAV_MODALS_[slot]) NAV_MODALS_[slot]();
+  navTo_(p); }
+function navTo_(p){ if(!p) return; const s=p.slot; _navFrom=p; const later=f=>{ f(); try{ requestAnimationFrame(f); }catch(e){} };
+  if(s==="more"){ openMore(); const d=p.group&&$(p.group); if(d) d.open=true; later(()=>{ const c=$("moreMenu").querySelector(".modal-card"); if(c) c.scrollTop=p.at||0; }); }
+  else if(s==="layers"){ const m=$("layersMenu"); if(!navShown_("layers")) toggleLayersMenu(); layersTab_(p.tab||"layers"); const ds=[...m.querySelectorAll("details")]; if(p.open&&p.open.length===ds.length) ds.forEach((d,i)=>{ d.open=p.open[i]; }); later(()=>{ m.scrollTop=p.at||0; }); }
+  else if(s==="prop"){ if(!navShown_("prop")) propBarOpen_(); }
+  else if(s==="pw"){ if(!_pw) pwOpen_(p.tract||undefined); }
+  else if(s==="nur"){ if(!navShown_("nur")) nurOpen_(); }
+  else if(s==="info"||s==="data") navSheetBack_(p);
+  else if(s==="reportModal"){ if(!navShown_(s)) openReportModal(p.tract?[p.tract]:undefined); }
+  else if(NAV_MODALS_[s]){ if(!navShown_(s)){ $(s).style.display="flex"; _navCur[s]=p; navBtn_(s); } } }
+function navSheetBack_(p){ const s=p.slot, body=$(s+"SheetBody"), at=()=>{ if(body) body.scrollTop=p.at||0; };
+  if(navShown_(s)&&_navCur[s]===p) return;      /* it was only covered */
+  const again=p.key===s+":"+p.title&&NAV_AGAIN_[p.title]; if(again){ try{ again(); }catch(e){} if(navShown_(s)&&(_navCur[s]||{}).key===p.key){ at(); return; } }
+  if(_navCur[s]!==p){ if(!p.frag) return; navStash_(s); body.innerHTML=""; body.appendChild(p.frag); p.frag=null; $(s+"SheetTitle").textContent=p.title; _navCur[s]=p;
+    if(s==="info"){ const g=$("infoSheetGo"); g.innerHTML=""; if(p.go) g.appendChild(p.go); g.style.display=p.go?"block":"none"; p.go=null; } }
+  if(s==="info") _infoSheetOnClose=p.onClose||null;
+  const m=$(s+"Sheet"); m.style.display="flex"; sheetTop_(m); navBtn_(s); at();
+  if(p.title==="Property details") try{ propRefreshIfOpen_(); at(); }catch(e){} }
 /* ---------- More menu ---------- */
 function openMore(){ const mm=$("moreMenu");
   /* v566 (Chris, 2026-12-13, desktop: "when i click menu, another menu appears while the layers is still shown. this menu should
@@ -5568,7 +5652,7 @@ let cruiserEmail = (STORE && (()=>{ try{ return STORE.getItem("fi_cruiser_email"
 function renderCruiser(){ const el=$("cruiserName"); if(el) el.textContent = cruiser || "not set — tap to add your name";
   /* v470: "Later" used to leave "not set" quietly for good; the bar now stands out until a name is in */
   const bar=document.querySelector(".cruiserbar"); if(bar){ bar.classList.toggle("unset", !cruiser); bar.onclick=cruiser?null:(e=>{ if(e.target.closest("button")) return; openCruiser(); }); } }
-function openCruiser(){ $("cruiserInput").value=cruiser; $("cruiserEmail").value=cruiserEmail; $("cruiserModal").style.display="flex"; setTimeout(()=>$("cruiserInput").focus(),40); }
+function openCruiser(){ $("cruiserInput").value=cruiser; $("cruiserEmail").value=cruiserEmail; navModal_("cruiserModal"); setTimeout(()=>$("cruiserInput").focus(),40); }
 function closeCruiser(){ $("cruiserModal").style.display="none"; if(_fr===1) frStep_(2); else gpsPendingShow_(); }
 /* v470 — first open, one thing at a time (it used to stack the name box over "Location is blocked"):
    1 your name → 2 allow location → 3 a property to work in. */
@@ -6993,7 +7077,7 @@ function openTractAssign(){
   $("tractAssignNew").value="";
   const blank=saved.filter(p=>!String(p.TRACT||"").trim()).length;
   $("tractAssignCounts").textContent=`${saved.length} plot${saved.length===1?"":"s"} saved on this device · ${blank} with no tract.`;
-  $("tractAssignModal").style.display="flex";
+  navModal_("tractAssignModal");
 }
 function closeTractAssign(){ $("tractAssignModal").style.display="none"; }
 function applyTractAssign(scope){
@@ -7034,7 +7118,7 @@ function openDeletedPlots(){
   if(!connected){ toast("Connect to a Sheet first",true); return; }
   if(isOffline()){ toast("Need internet to load deleted plots",true); return; }
   $("deletedPlotsList").innerHTML="<div class='hint'>Loading…</div>";
-  $("deletedPlotsModal").style.display="flex";
+  navModal_("deletedPlotsModal");
   fetchJson_("deletedplots",(r,err)=>{
     if(!(r&&r.ok)){ $("deletedPlotsList").innerHTML="<div class='hint'>Couldn't load: "+esc((r&&r.error)||err||"error")+"</div>"; return; }
     renderDeletedPlots(r.plots||[]);
@@ -7253,7 +7337,7 @@ function openReportModal(again){ _repAgain=(Array.isArray(again)&&again.length)?
   /* v523: properties with compartments are offered at once; those the Sheet has plots for are replaced by its list below */
   try{ areaTracts_().forEach(t=>sel.insertAdjacentHTML("beforeend",`<option value="${esc(AREA_ONLY_+t)}">${esc(t)} — compartment areas only (no plots)</option>`)); }catch(e){}
   repSelGroup_();      /* v590: by place */
-  $("reportModal").style.display="flex";
+  navModal_("reportModal");
   _repInfo=null; const _ro=$("reportOpts"); if(_ro) _ro.innerHTML="";
   fetchTractList_(curT);   // preselect the current tract only if it still has plots
   repOptsLoad_();
@@ -8064,7 +8148,7 @@ function openSummary(){
   populateSummaryCollectors_();
   populateSummaryTracts_();
   populateSummaryStands_();
-  $("standSummary").style.display="flex"; renderSummary();
+  navModal_("standSummary"); renderSummary();
 }
 let summaryInclSmall=false;   // false = trees ≥10 cm only (default); true = all trees ≥6 cm
 function setSumThreshold(small){
@@ -10603,7 +10687,7 @@ function plotCard(i,isAudit){
   $("plotCardActions").innerHTML = isAudit
     ? `<button class="btn ghost" type="button" onclick="closePlotCard()">Close</button><button class="btn ghost" type="button" onclick="plotCardMove()">📍 Move</button><button class="btn submit" type="button" onclick="plotCardEdit()">🔍 Review / edit</button>`
     : `<button class="btn ghost" type="button" onclick="closePlotCard()">Close</button><button class="btn ghost" type="button" style="color:#e9a89f" onclick="plotCardMove()">📍 Move</button><button class="btn ghost" type="button" style="color:#e9a89f" onclick="plotCardDelete()">🗑 Delete</button><button class="btn submit" type="button" onclick="plotCardEdit()">✎ Edit</button>`;
-  $("plotCardModal").style.display="flex";
+  navModal_("plotCardModal");
 }
 function closePlotCard(){ $("plotCardModal").style.display="none"; _pcWait=0; }
 let _pcWait=0;
@@ -10617,7 +10701,7 @@ function pcLoading_(an, stand, plot){ const st=(an&&an.stand)||stand||"—", pl=
       <div style="font-size:12px;color:#a9c9b0;margin-top:4px">Getting ${esc(st)} · plot ${esc(pl)} from the Sheet${who?" — collected by "+esc(who):""}${dt?", "+esc(dt):""}. This can take a few seconds on a weak signal.</div></div></div>
     <style>@keyframes pcspin{to{transform:rotate(360deg)}}</style>`;
   $("plotCardActions").innerHTML=`<button class="btn ghost" type="button" onclick="closePlotCard()">Close</button>`;
-  $("plotCardModal").style.display="flex"; }
+  navModal_("plotCardModal"); }
 
 /* ── A plot that lives on the Sheet, not on this device ─────────────────────────────────────────
    Why this exists. `saved` is this device's localStorage and is never synced down, and
@@ -10694,7 +10778,7 @@ function plotCardOffline_(an, why){
     (connected&&!isOffline()
       ? `<button class="btn submit" type="button" onclick="openSheetPlot_('${esc(an.id||"")}','${esc(an.stand||"")}','${esc(an.plot||"")}')">↻ Try again</button>`
       : "");
-  $("plotCardModal").style.display="flex";
+  navModal_("plotCardModal");
 }
 function plotCardSheet_(){
   const s=_sheetPlot; if(!s) return;
@@ -10713,7 +10797,7 @@ function plotCardSheet_(){
   $("plotCardActions").innerHTML = banner +
     `<button class="btn ghost" type="button" onclick="closePlotCard()">Close</button>`+
     `<button class="btn submit" type="button" onclick="sheetPlotEdit_()">✎ Edit</button>`;
-  $("plotCardModal").style.display="flex";
+  navModal_("plotCardModal");
 }
 function sheetPlotIsMine_(p){
   const me=String(cruiserEmail||"").trim().toLowerCase(), meName=String(cruiser||"").trim().toLowerCase();
@@ -10965,20 +11049,21 @@ function progRender_(){ const b=$("progBody"); if(!b||!_prog) return;
       ((x.p.comps||[]).some(c=>c.survey)&&!_progSurvey?`<div style="opacity:.7;margin-top:4px">Survival survey compartments left out: ${(x.p.comps||[]).filter(c=>c.survey).map(c=>esc(c.c)).join(", ")}</div>`:"")+`</td></tr>`; });
   h+=`</table></div><div style="font-size:11px;opacity:.65;margin-top:8px;line-height:1.4">From the Sheet: field plots in the analysis (plots marked "not in analysis" and imported plots left out). "Area with plots" counts a compartment's whole area once it has a plot. A survival survey compartment: no tree tally on any plot and 10 or more plots a hectare.</div>`;
   b.innerHTML=h; }
-function showDataSheet_(title,html){
+function showDataSheet_(title,html,key){
+  navSheet_("data",title,key);
   try{ _ftPlace=null; }catch(e){}      // v388: opening any sheet ends a point placement left armed, so a tap minutes later does not drop a point
   let m=$("dataSheet");
   if(!m){ m=document.createElement("div"); m.id="dataSheet";
     m.style.cssText="position:fixed;inset:0;z-index:5650;display:none;flex-direction:column;background:#0b160a";
     m.innerHTML=`<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #33623a;padding-top:calc(12px + env(safe-area-inset-top))">`+
-      `<div id="dataSheetTitle" style="flex:1;font:700 15px system-ui;color:#eafae8"></div>`+
-      `<button class="btn submit" type="button" onclick="closeDataSheet_()">Done</button></div>`+
+      navBtnHtml_("data")+`<div id="dataSheetTitle" style="flex:1;min-width:0;font:700 15px system-ui;color:#eafae8"></div>`+
+      `<button class="btn submit" id="dataSheetDone" type="button" onclick="closeDataSheet_()">Done</button></div>`+
       `<div id="dataSheetBody" style="flex:1;overflow:auto;padding:10px 12px"></div>`;
     document.body.appendChild(m); }
   /* v597 (Chris, 2026-12-24: "when map 4 is selected the menu appears mid way through"): one scrolling box serves every sheet, so it kept the
      last sheet's place. A sheet opens at its top; only the same sheet filled again while it is open keeps its place. */
   const db=$("dataSheetBody"), same=m.style.display==="flex"&&$("dataSheetTitle").textContent===title, at=same?db.scrollTop:0;
-  $("dataSheetTitle").textContent=title; db.innerHTML=html; m.style.display="flex"; db.scrollTop=at; sheetTop_(m);
+  $("dataSheetTitle").textContent=title; db.innerHTML=html; m.style.display="flex"; db.scrollTop=at; sheetTop_(m); navBtn_("data");
 }
 /* v514: the panel opened last is on top (Chris: "when I save the map, the save details are hidden only to appear when done is
    selected" — "Save this setup as…" opened its small panel under the map's options). Between 5600 and 5690: under the
@@ -11144,7 +11229,7 @@ function exportTrackShp(){
 }
 
 function toggleLayersMenu(){ const m=$("layersMenu"); const show=m.style.display==="none"; if(show){ try{ propBarClose_(); findClose_(); }catch(e){} try{ closeMore(); }catch(e){}      /* v565: one panel at a time — Layers and the 🏠 Property panel were open together, one over the other */
-    try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} try{ wlFetch_(false); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
+    try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} try{ wlFetch_(false); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ if(show){ try{ navOpen_("layers","layers","",false); navBtn_("layers"); }catch(e){} } m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
 /* v560 — one button per thing (track, route, area) and one question: which kind of file. Was six buttons named by format. */
 function fmtAsk_(k){ const F={track:["The track you walked",exportTrackShp,exportTrack],route:["The cruise route",exportRouteShp,exportRoute],poly:["The area you drew",exportPolyShp,exportPoly]}[k]; if(!F) return;
   window.__fmt=F; const B=(i,t,sub)=>`<button type="button" onclick="closeInfoSheet_();window.__fmt[${i}]()" style="display:block;width:100%;text-align:left;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:16px">${t}<div style="font-size:13px;color:#a9c9b0;margin-top:3px">${sub}</div></button>`;
@@ -12301,20 +12386,21 @@ function countInPolygon(){
 // A scrollable info popup that sits ABOVE the map (map view is z-index 5000, generic .modal is lower,
 // which is why it used to only appear after leaving the map). Close via Done or tapping the backdrop.
 let _infoSheetOnClose=null;
-function showInfoSheet_(title, html, onClose){
+function showInfoSheet_(title, html, onClose, key){
+  navSheet_("info",title,key);
   _infoSheetOnClose = (typeof onClose==="function") ? onClose : null;
   let m=$("infoSheet");
   if(!m){ m=document.createElement("div"); m.id="infoSheet";
     m.style.cssText="position:fixed;inset:0;z-index:5600;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:16px";
     m.innerHTML=`<div style="background:#0f1e0d;border:1px solid #33623a;border-radius:14px;max-width:440px;width:100%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.6)">`+
-      `<div id="infoSheetTitle" style="font:700 15px system-ui;color:#eafae8;padding:14px 16px 8px"></div>`+
+      `<div style="display:flex;align-items:center;padding:14px 16px 8px">${navBtnHtml_("info")}<div id="infoSheetTitle" style="flex:1;min-width:0;font:700 15px system-ui;color:#eafae8"></div></div>`+
       `<div id="infoSheetBody" style="overflow:auto;padding:0 16px 4px;flex:1;-webkit-overflow-scrolling:touch;color:#e8f0e6;font-size:13px"></div>`+
       `<div id="infoSheetGo" style="display:none;padding:10px 16px 0;border-top:2px solid #46a45a"></div>`+
       `<div style="padding:12px 16px;text-align:right"><button class="btn ghost" id="infoSheetClose" type="button" onclick="closeInfoSheet_()">Close</button></div>`+
     `</div>`;
     m.addEventListener("click",e=>{ if(e.target===m) closeInfoSheet_(); });   // tap outside the card to close
     document.body.appendChild(m); }
-  $("infoSheetTitle").textContent=title; $("infoSheetBody").innerHTML=html; sheetGoPin_(); m.style.display="flex"; $("infoSheetBody").scrollTop=0; sheetTop_(m);
+  $("infoSheetTitle").textContent=title; $("infoSheetBody").innerHTML=html; sheetGoPin_(); m.style.display="flex"; $("infoSheetBody").scrollTop=0; sheetTop_(m); navBtn_("info");
 }
 /* v599 (Chris, 2026-12-24, screen review, "The 9 faults"): on a tall sheet the button that makes the file was below the part in view, with only
    Close showing. Whatever a sheet marks class="sheetGo" (the button, its progress line) sits beside Close, always in view. Called
@@ -16303,7 +16389,7 @@ function wlRename_(id){ const s=WL_LIST.find(x=>x.id===id), c=s&&wlClean_(Object
 function wlDelete_(id){ const s=WL_LIST.find(x=>x.id===id); if(!s||!confirm("Remove “"+s.name+"”"+(s._local?" from this device?":" from everyone's list?"))) return;
   _wlMut++; WL_LIST=WL_LIST.filter(x=>x.id!==id); if(!s._local) imgLsSet_("fi_weblayerdel",wlDels_().filter(x=>x!==id).concat(id)); wlPersist_(); wlApply_(); wlSend_(); closeInfoSheet_(); toast("Removed “"+s.name+"”"); }
 /* ---- adding a map layer ---- */
-function wlSay_(t,bad){ showInfoSheet_("Add a map layer",`<div style="font-size:14px;line-height:1.5;color:${bad?"#ffd6a0":"#e8f0e6"}">${t}</div>`+(bad?`<button type="button" class="btn ghost" style="width:100%;margin-top:12px" onclick="wlAddLayer_()">← Back to the address</button>`:"")); }
+function wlSay_(t,bad){ showInfoSheet_("Add a map layer",`<div style="font-size:14px;line-height:1.5;color:${bad?"#ffd6a0":"#e8f0e6"}">${t}</div>`+(bad?`<button type="button" class="btn ghost" style="width:100%;margin-top:12px" onclick="wlAddLayer_()">← Back to the address</button>`:""), null, "the answer"); }
 /* v603 (Chris, 2026-12-24: "a web link to the provincial layers that the user can search, that could be put as a link in the app"): the address is
    typed on a sheet with the province's own search page, what to copy there, and a real address as an example. GEOHUB_URL opens on data only. */
 const GEOHUB_URL="https://geohub.lio.gov.on.ca/search?collection=dataset", WL_EG=LIO_BASE+"LIO_Open01/MapServer/11";
@@ -17805,7 +17891,7 @@ function mmShowResult_(){
     `<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" class="btn ghost" style="flex:1" onclick="mmDownload_('pdf','share')">Share PDF… (other apps)</button><button type="button" class="btn ghost" style="flex:1" onclick="mmDownload_('jpg','share')">Share JPEG…</button></div>`+
     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:8px" onclick="mmGisZip_()">🌐 Save for GIS — JPEG + world file (.jgw/.prj) in a zip</button>`+
     (m.frozen?"":`<button type="button" class="btn ghost" style="width:100%;margin-bottom:8px" onclick="mvSave_()">🗂 Keep this finished map (an exact copy)</button>`)+
-    `<button type="button" class="btn ghost" style="width:100%" onclick="mmBack_()">◂ Back</button>`);
+    `<button type="button" class="btn ghost" style="width:100%" onclick="mmBack_()">◂ Back</button>`, "made map");
 }
 /* v395: the map as a GIS layer — the JPEG with a world file and a .prj beside it, zipped, so it drops into
    ArcGIS Pro, QGIS, Avenza or the field-map-viewer as a georeferenced overlay. The page is the raster; the
@@ -19723,7 +19809,7 @@ function pkShowResult_(){ const m=_pkLast; if(!m) return;
     (m.notes.length?`<div style="font-size:12px;color:#e8c35a;margin:0 0 8px;line-height:1.5">${m.notes.map(esc).join("<br>")}</div>`:"")+
     `<button type="button" class="btn ghost" style="width:100%;margin-bottom:8px" onclick="pkMail_()">✉ Email the PDF to me</button>`+
     `<div style="display:flex;gap:8px;margin-bottom:8px"><button type="button" class="btn submit" style="flex:1" onclick="pkDownload_('dl')">⬇ Download PDF</button><button type="button" class="btn ghost" style="flex:1" onclick="pkDownload_('share')">Share PDF…</button></div>`+
-    `<button type="button" class="btn ghost" style="width:100%" onclick="openPropSheet_(_ppTract)">◂ Back to the property</button>`); }
+    `<button type="button" class="btn ghost" style="width:100%" onclick="openPropSheet_(_ppTract)">◂ Back to the property</button>`, "made package"); }
 function pkDownload_(how){ const m=_pkLast; if(!m) return; const name=m.base+".pdf";
   if(how!=="dl") try{ if(typeof File!=="undefined" && navigator.canShare){ const f=new File([m.blob],name,{type:"application/pdf"}); if(navigator.canShare({files:[f]})){ navigator.share({files:[f],title:name}).catch(()=>{}); return; } } }catch(e){}
   const url=URL.createObjectURL(m.blob), a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000); }
@@ -21313,13 +21399,13 @@ function csEdit_(tract, opt){
   const t=tract||_ppTract||propActiveTract_(); if(!t){ toast("Choose the property first",true); return; }
   if(!csOf_(t).length && !(opt&&opt.outline&&csOutline_(t).length) && !csFromOutline_(t)) return;      // v466: the outline's corners can be moved before it is divided
   propSetActive_(t); closeDataSheet_(); try{ mnCancel_(true); ftCancel_(true); lnCancel_(true); }catch(e){}     // v389: nothing else being placed or drawn
-  _csEd={tract:t, mode:"idle", line:[], pick:null};
+  _csEd={tract:t, mode:"idle", line:[], pick:null, from:_navFrom};
   csRender_(); csBar_(); csZoom_();
 }
 function csZoom_(){ try{ const b=[]; csOf_(_csEd.tract).forEach(c=>c.rings[0].forEach(p=>b.push(p))); if(b.length&&fmap) fmap.fitBounds(b,{padding:[30,30]}); }catch(e){} }
 function csDone_(){ if(_pw && _pw.step==="cut"){ _csEd=null; csTmpClear_(); csBarRemove_(); csRender_(); pwGo_("names"); return; }      // v465: ＋ Set up goes on to the names
   if(_pw && _pw.step==="edit"){ _csEd=null; csTmpClear_(); csBarRemove_(); csRender_(); pwGo_("hub"); return; }      // v466: back to the property's page
-  _csEd=null; csTmpClear_(); csBarRemove_(); csRender_(); openPropSheet_(propActiveTract_()); }
+  _navFrom=_csEd&&_csEd.from||null; _csEd=null; csTmpClear_(); csBarRemove_(); csRender_(); openPropSheet_(propActiveTract_()); }
 let _csBarEl=null;
 function csBarRemove_(){ try{ document.body.classList.remove("bar-open"); }catch(e){} const bar=$("csBar")||_csBarEl; _csBarEl=null; try{ if(bar&&bar.parentNode) bar.parentNode.removeChild(bar); else if(bar&&bar.remove) bar.remove(); }catch(e){} }
 function csTmpClear_(){ try{ _csTmp.forEach(m=>fmap.removeLayer(m)); }catch(e){} _csTmp=[]; }
@@ -21695,10 +21781,10 @@ function cfmShow_(){ if(!_cfm) return; const C=_cfm, sel=t=>`<select data-t="${t
     CF_TOP_.map(row).join("")+
     `<details ${moreSet?"open":""} style="margin-top:8px"><summary style="cursor:pointer;color:#8fb89a;font-size:12px;padding:4px 0">More Sheet fields (${more.length})${moreSet?" · "+moreSet+" matched":""}</summary>${more.map(row).join("")}</details>`+
     `<div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn ghost" style="flex:1" onclick="cfmEnd_(false)">Cancel</button><button type="button" class="btn submit" style="flex:2" onclick="cfmEnd_(true)">✓ Bring in with ${n} field${n===1?"":"s"}</button></div>`);
-  try{ const hb=$("dataSheet").querySelector("button"); if(hb){ hb.textContent="Cancel"; hb.className="btn ghost"; hb.onclick=()=>cfmEnd_(false); } }catch(e){} }      /* the header's Done would have left the load waiting */
+  try{ const hb=$("dataSheetDone"); if(hb){ hb.textContent="Cancel"; hb.className="btn ghost"; hb.onclick=()=>cfmEnd_(false); } }catch(e){} }      /* the header's Done would have left the load waiting */
 function cfmSet_(t,k){ if(!_cfm) return; if(k){ Object.keys(_cfm.map).forEach(x=>{ if(_cfm.map[x]===k&&x!==t) delete _cfm.map[x]; }); _cfm.map[t]=k; } else delete _cfm.map[t]; cfmShow_(); }
 function cfmSetName_(k){ if(!_cfm) return; _cfm.name=k||"#"; const w=$("cfmNameWarn"); if(w) w.innerHTML=cfmNameWarn_(); }
-function cfmEnd_(ok){ const C=_cfm; _cfm=null; try{ const hb=$("dataSheet").querySelector("button"); if(hb){ hb.textContent="Done"; hb.className="btn submit"; hb.onclick=()=>closeDataSheet_(); } }catch(e){} try{ closeDataSheet_(); }catch(e){} if(!C) return;
+function cfmEnd_(ok){ const C=_cfm; _cfm=null; try{ const hb=$("dataSheetDone"); if(hb){ hb.textContent="Done"; hb.className="btn submit"; hb.onclick=()=>closeDataSheet_(); } }catch(e){} try{ closeDataSheet_(); }catch(e){} if(!C) return;
   if(!ok){ C.res(null); return; }
   try{ const m=cfmStore_(); m[C.sig]={name:C.name, map:C.map, at:Date.now()}; const ks=Object.keys(m); if(ks.length>40) ks.sort((a,b)=>(m[a].at||0)-(m[b].at||0)).slice(0,ks.length-40).forEach(k=>delete m[k]); STORE.setItem("fi_cfmatch",JSON.stringify(m)); }catch(e){}
   C.res({name:C.name, map:Object.assign({},C.map)}); }
@@ -22207,7 +22293,8 @@ function pwOpen_(tract){
   if(_csEd && !(_pw && _pw.step==="cut")){ toast("Finish the compartment editor first (✓ Done on its bar)",true); return; }
   try{ propBarClose_(); }catch(e){} try{ findClose_(); }catch(e){} try{ taCancel_(); }catch(e){} try{ mnCancel_(true); ftCancel_(true); lnCancel_(true); }catch(e){}
   try{ const r=document.querySelector(".map-rail"); if(r) r.classList.remove("edit-open"); }catch(e){}
-  _pw={step:"start", tract:"", pts:[]};
+  _pw={step:"start", tract:"", pts:[], direct:!!tract};
+  try{ navOpen_("pw","pw","",false); }catch(e){}
   const b=$("toolSetup"); if(b) b.classList.add("on");
   if(tract){ pwPick_(tract); return; }
   pwBar_();
@@ -22326,12 +22413,13 @@ function pwBar_(){
   const steps=["Name","Outline","Compartments","Names & class"], at={start:0,outline:1,draw:1,divide:2,cut:2,names:3}[st];
   const dots=at==null?"":`<div style="display:flex;gap:4px;margin:2px 0 8px">${steps.map((s,i)=>`<div style="flex:1;text-align:center;font-size:10px;padding:3px 0;border-radius:6px;background:${i<at?"#2f7a44":i===at?"#c8952a":"#1d3320"};color:${i===at?"#0b160a":"#cfe3d2"}">${i+1} ${s}</div>`).join("")}</div>`;
   const head=(title)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><b style="flex:1;font-size:15px">${title}</b><button type="button" class="bbar-q" onclick="helpOne_('setup')" title="What does this do?">?</button><button type="button" onclick="pwClose_()" title="Close" style="border:0;background:none;color:#a9c9b0;font-size:20px;line-height:1;padding:0 4px">✕</button></div>`;
+  const from=_navCur.pw&&_navCur.pw.parent, back=st==="hub"&&!_pw.direct?B("pwGo_('start')","◂ Back"):from&&(st==="start"||st==="hub")?B("navBack_('pw')","◂ Back"):"";      /* v607 */
   let h="";
   if(st==="start"){ const list=propTracts_();
     h=head("Set up a property")+dots+
       `<div style="color:#cfe3d2;margin-bottom:6px;line-height:1.45">Name the property, then give it an outline and divide it into compartments.</div>`+
       `<input id="pwNewName" type="text" placeholder="Property name — e.g. Smith Tract" maxlength="60" onkeydown="if(event.key==='Enter') pwName_()" style="width:100%;box-sizing:border-box;font-size:16px;padding:9px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:6px">`+
-      `<div style="display:flex;gap:6px">`+B("pwName_()","Next ▸",true)+`</div>`+
+      `<div style="display:flex;gap:6px">`+back+B("pwName_()","Next ▸",true)+`</div>`+
       (list.length?`<div style="border-top:1px solid #2a4030;margin:10px 0 6px;padding-top:8px;color:#a9c9b0">…or change one already set up</div>`+
         `<select id="pwPickSel" onchange="pwPick_(this.value)" style="width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${propOptsHtml_(list, "", "— choose the property —")}</select>`:""); }      /* v586: grouped by place */
   else if(st==="outline"){ const has=(propGet_(t)||{}).boundary, files=(boundFiles||[]);
@@ -22385,7 +22473,7 @@ function pwBar_(){
       row(pcs.length&&!unnamed&&!noCls,"3 Names & MFTIP class",!pcs.length?"Divide it first":(unnamed?unnamed+" not named yet":"All named")+" · "+(noCls?noCls+" without a class":"every one has a class")+(byCls?`<br>${byCls}`:""),B("pwGo_('names')","🏷 Names & classes",!!pcs.length&&(unnamed||noCls),!pcs.length))+
       (lioBldgs_(t)&&lioBldgs_(t).length?row(true,"Buildings from the online map",(()=>{ const nH=Object.keys(lioHidden_()).filter(id=>lioBldgs_(t).some(f=>String((f.properties||{}).OGF_ID||"")===id)).length; return lioBldgs_(t).length+" near the property"+(nH?" · "+nH+" hidden":""); })(),B("pwGo_('bldg')","🏚 Hide any that aren't there")):"")+
       `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">`+B("pwClose_();_ppTract=propActiveTract_();openPropSheet_(propActiveTract_())","🏠 Owner, roll no. & more")+B("pwClose_();mmMenuShow_()","🖨 Make a map",false,!b.length)+`</div>`+
-      `<div style="display:flex;gap:6px;margin-top:6px">`+B("pwFit_()","🔍 Zoom to it")+B("pwClose_()","✓ Close",true)+`</div>`; }
+      `<div style="display:flex;gap:6px;margin-top:6px">`+back+B("pwFit_()","🔍 Zoom to it")+B("pwClose_()","✓ Close",true)+`</div>`; }
   bar.innerHTML=h; if(bar.getAttribute("data-top")!==st){ bar.scrollTop=0; bar.setAttribute("data-top",st); }
   if(st==="names") setTimeout(pwLabels_,0);
   if(st==="bldg") setTimeout(pwBldgDraw_,0);
@@ -22806,7 +22894,7 @@ function nurEl_(){ let el=$("nurScreen"); if(el) return el;
 #nurScreen label.btn{text-transform:none;letter-spacing:normal;display:flex;align-items:center;justify-content:center;gap:6px}
 #sppPicker,#addModal{z-index:99500 !important}`;
   document.head.appendChild(st); return el; }
-async function nurOpen_(id){ await nurLoad_(); _nurFromMap=!!id; const el=nurEl_(); el.style.display="block";
+async function nurOpen_(id){ try{ navOpen_("nur","nur","",navShown_("nur")); }catch(e){} await nurLoad_(); _nurFromMap=!!id; const el=nurEl_(); el.style.display="block";
   if(!_nurTract) _nurTract=propActiveTract_()||(NUR._last||"");
   if(id&&NUR.plots[id]){ _nurTract=NUR.plots[id].tract; nurGo_("plot",id); } else nurGo_("home");
   setTimeout(()=>{ try{ nurSync_(); }catch(e){} },300); }
@@ -22818,8 +22906,8 @@ function nurLastSp_(){ const p=NUR.plots[_nurPlot]; if(p&&p.trees.length) return
   const ps=nurPlotsOf_(_nurTract).sort((a,b)=>String(a.at).localeCompare(String(b.at))); for(let i=ps.length-1;i>=0;i--){ const t=ps[i].trees; if(t.length) return t[t.length-1].sp; } return ""; }
 function nurDraw_(){ const el=nurEl_(); const p=NUR.plots[_nurPlot];
   const titles={home:"🌱 Nursery plots", plot:p?"Plot "+(p.plotnum||"?"):"Plot", summary:"Summary", key:"Key & codes"};
-  const toMap=_nurView==="home"||(_nurView==="plot"&&_nurFromMap);
-  el.innerHTML=`<div class="nhd"><button type="button" class="nb" onclick="${toMap?"nurClose_()":"nurGo_('home')"}">‹ ${toMap?"Map":"Back"}</button>`+
+  const toMap=_nurView==="home"||(_nurView==="plot"&&_nurFromMap), menu=_nurView==="home"&&_navCur.nur&&_navCur.nur.parent;      /* v607 */
+  el.innerHTML=`<div class="nhd"><button type="button" class="nb" onclick="${menu?"navBack_('nur')":toMap?"nurClose_()":"nurGo_('home')"}">‹ ${toMap&&!menu?"Map":"Back"}</button>`+
     `<h1>${esc(titles[_nurView]||"Nursery plots")}<div class="sub">${esc(_nurTract||"No property chosen")}</div></h1>`+
     `<button type="button" class="nb" style="background:#1d2c23;border-color:#2f4a39" title="Help" onclick="helpOne_('nursery')">?</button></div><main id="nurMain"></main>`;
   const m=$("nurMain"); ({home:nurHome_, plot:nurPlotV_, summary:nurSumV_, key:nurKeyV_}[_nurView]||nurHome_)(m); }
