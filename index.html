@@ -1457,7 +1457,7 @@ try{ (function(){
     <div class="modal-title">📊 Download Excel workbook and photos</div>
     <div class="hint" style="margin-bottom:8px">The analysed results for a property: compartment and plot summaries, species, regeneration and the rest — for the client. Built fresh from the plots in the Sheet. Choose the worksheets below, and tick <b>Include the photos</b> if you want them. <b>📄 Make PDF</b> gives the same tables as a PDF, without the photos.</div>
     <div><label class="n">Property / tract</label><select id="reportTractSel" onchange="repOptsLoad_();var d=document.getElementById('repMore'); if(d) d.open=false;"></select>
-      <details id="repMore" ontoggle="repMoreToggle_(this)" style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">＋ More properties in the same report <span style="color:#8fae95;font-size:12px">(with All properties above: only the ticked ones)</span></summary><div id="repMoreList" style="max-height:180px;overflow:auto;padding:4px 2px"></div><div style="font-size:11px;color:#8fae95">Ticked properties are summarised together with the one chosen above (a survival report needs one property).</div></details></div>
+      <details id="repMore" ontoggle="repMoreToggle_(this)" style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">＋ More properties in the same report <span style="color:#8fae95;font-size:12px">(with All properties above: only the ticked ones)</span></summary><div id="repMoreList" onchange="repMsSync_()" style="max-height:180px;overflow:auto;padding:4px 2px"></div><div style="font-size:11px;color:#8fae95">Ticked properties are summarised together with the one chosen above (a survival report needs one property).</div></details></div>
     <div id="reportOpts" style="max-height:46vh;overflow:auto;margin-top:6px"></div>
     <div id="reportDlv"></div>
     <div class="modal-actions">
@@ -1590,7 +1590,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-24 · v603";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-25 · v605";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7255,7 +7255,7 @@ function repSelGroup_(){ const sel=$("reportTractSel"); if(!sel) return;
   const os=[...sel.querySelectorAll("option")], cur=sel.value, first=os.filter(o=>!o.value), rest=os.filter(o=>o.value).sort((a,b)=>String(keyOf(a.value)).localeCompare(String(keyOf(b.value)))||String(a.value).length-String(b.value).length);
   sel.innerHTML=""; first.concat(rest).forEach(o=>sel.appendChild(o)); try{ sel.value=cur; }catch(e){}
   propSelGroup_(sel, keyOf); }
-function closeReportModal(){ try{ const dv=$("reportDlv"); if(dv) dv.innerHTML=""; }catch(e){}      /* v547: one set of choices on the page at a time */ $("reportModal").style.display="none"; }
+function closeReportModal(){ try{ const dv=$("reportDlv"); if(dv) dv.innerHTML=""; _repSeq++; $("reportOpts").innerHTML=""; }catch(e){}      /* v547: one set of choices on the page at a time (v605: the columns too — a client setup read this page's old ticks) */ $("reportModal").style.display="none"; }
 /* v523 (Chris, 2026-11-30: "when i export data, i want to be able to export the excel file of the compartments for a particular
    property even if it does not contain plots … the Enbridge property has no plots and is not listed but i have created the
    compartments for it. I want the areas … for a map label 2 points is fine but for info in the excel i need more points").
@@ -7347,17 +7347,41 @@ const REP_CS_=[["Forest Type","Forest type (York Region)"],["Forest Type MI","Fo
 const REP_CS_KEY_=["Forest Type","Plots","Area ha","Comp (>9cm)","BA m²/ha","QMD cm","Stems/ha","Age","Age Source","Ht m","% AGS","Adv Comp","Early Comp","Regen Class","Shrub Comp","Vol m³/ha","Stocking Ratio","Crew Notes"];
 /* v573 (Chris: "Include both as options in the list to choose"): the Mississauga forest type is off until ticked, so it is kept as true or false */
 const REP_CS_OFF0_=["Forest Type MI","Water Features","Past Use","Snag DBH","Cavity DBH","CWD DBH","Invasives","Species at Risk","Stick Nests","Wildlife Notes","Sawlog fbm/ha","Total Sawlog fbm"];      /* v583: and the City's other fields */      /* v580: Mississauga's HYDRO and HISTORY, off until ticked */
+/* v605 (Chris, 2026-12-25: David, Kim's W-2, a cedar stand near Stouffville, came out "Elm and willow" — the City of Mississauga's own list, which
+   has no conifer type; the tick was left from the Mississauga export. "Yes we can keep it unchecked"): for properties outside the city the
+   Mississauga forest type starts unticked and York Region's ticked, whatever was remembered. It can still be ticked by hand, for that time;
+   the choice kept for the Mississauga exports is not touched. A property whose place is not known keeps the remembered choice.
+   Same on the Excel/PDF page, the client package and a client setup made again for properties outside the city. */
+const MS_FTK_="Forest Type MI", YR_FTK_="Forest Type", MS_BOX_=[43.46,-79.83,43.75,-79.52];      /* the box round the city, for a property not looked up yet */
+function msPlace_(t){ let r=null, at=null; try{ r=propLocMemo_()[propK_(t)]; }catch(e){} if(r&&r.lo) return r.lo==="Mississauga";
+  try{ at=propLocAt_(t); }catch(e){} return at&&(at[0]<MS_BOX_[0]||at[0]>MS_BOX_[2]||at[1]<MS_BOX_[1]||at[1]>MS_BOX_[3])?false:null; }      /* true, false, or null = not known */
+function msNone_(ts){ return !!(ts&&ts.length)&&ts.every(t=>msPlace_(t)===false); }
+function msFtFix_(o){ o=o||{}; if(o[MS_FTK_]!==true) return o; const r=Object.assign({},o); delete r[MS_FTK_]; delete r[YR_FTK_]; return r; }
+function msFtKeep_(n,was){ if(was[MS_FTK_]!==true){ n[MS_FTK_]=false; return n; } n[MS_FTK_]=true; if(was[YR_FTK_]===false) n[YR_FTK_]=false; else delete n[YR_FTK_]; return n; }
+function repMsOut_(){ let ts=[]; try{ const t=repTracts_(); ts=t?String(t).split("\n").filter(Boolean):[...$("reportTractSel").options].map(o=>o.value).filter(v=>v&&String(v).indexOf(AREA_ONLY_)!==0); }catch(e){} return msNone_(ts); }
+function repInRep_(id){ const b=$(id); return !!(b&&b.closest&&b.closest("#reportOpts")); }      /* the report page's list, not a client setup's */
+let _repMsWas=false, _repMsHeld=null;
+/* the properties changed while the lists are open: only going in or out of the city moves the two ticks, so a tick by hand stays */
+function repMsSync_(){ if(!$("repC_0")) return; const rep=repInRep_("repC_0"), out=rep?repMsOut_():msNone_(csetChosen_("csetT")); if(out===_repMsWas) return; _repMsWas=out;
+  const L=[["repC_",REP_CS_,repCsGet_],["repP_",REP_PS_,repPsGet_]], box=(l,k)=>$(l[0]+l[1].findIndex(c=>c[0]===k));
+  const read=()=>L.map(l=>[MS_FTK_,YR_FTK_].map(k=>!!(box(l,k)||{}).checked)), held=rep?null:_repMsHeld; if(!rep) _repMsHeld=out?read():null;
+  L.forEach((l,i)=>{ const o=l[2](), m=box(l,MS_FTK_), y=box(l,YR_FTK_); if(!m||!y) return;
+    if(rep){ const f=out?msFtFix_(o):o; m.checked=repCsOn_(f,MS_FTK_); y.checked=repCsOn_(f,YR_FTK_); }
+    else if(out){ if(m.checked){ m.checked=false; y.checked=true; } } else if(held){ m.checked=held[i][0]; y.checked=held[i][1]; } });
+  if(rep){ repColsN_("repCsN","repC_",REP_CS_); repColsN_("repPsN","repP_",REP_PS_); } else { repCsSave_(); repPsSave_(); } }
+function repColsN_(id,pfx,list){ const n=$(id); if(n) n.textContent=`· ${list.filter((c,i)=>($(pfx+i)||{}).checked).length} of ${list.length}`; }
 function repCsOn_(o,k){ return REP_CS_OFF0_.indexOf(k)>=0?o[k]===true:o[k]!==false; }
 function repCsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repCs"))||"{}")||{}; }catch(e){ o={}; } return o; }
-function repCsHtml_(){ const off=repCsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
+function repCsHtml_(out){ const off=out?msFtFix_(repCsGet_()):repCsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
   const n=REP_CS_.filter(c=>repCsOn_(off,c[0])).length; let word=false; try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){}
   return `<details id="repCsBox" style="margin:10px 0 4px;border:1px solid #33623a;border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:14px;font-weight:600;color:#eafae8">Compartment Summary columns <span id="repCsN" style="color:#8fae95;font-weight:400;font-size:12px">· ${n} of ${REP_CS_.length}</span></summary>`+
     `<div class="hint" style="margin:4px 0">Stand ID is always shown. Kept on this device.</div>`+
     `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repCsAll_(1)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repCsAll_(2)">Key figures</button></div>`+
     repGrpHtml_(REP_CS_,(c,i)=>`<label ${lbl}><input type="checkbox" id="repC_${i}" data-c="${esc(c[0])}" ${repCsOn_(off,c[0])?"checked":""} onchange="repCsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`)+`</details>`+
     `<label ${lbl} style="display:flex;align-items:center;gap:8px;padding:8px 0 2px;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" id="repWord" ${word?"checked":""} onchange="repCsSave_()" style="width:20px;height:20px;flex:none"> Also send the Compartment Summary as a Word table (Calibri 10 pt)</label>`; }
-function repCsSave_(){ const o={}; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(!x) return; if(REP_CS_OFF0_.indexOf(c[0])>=0) o[c[0]]=x.checked; else if(!x.checked) o[c[0]]=false; }); try{ if(STORE){ STORE.setItem("fi_repCs",JSON.stringify(o)); const w=$("repWord"); if(w) STORE.setItem("fi_repWord",w.checked?"1":"0"); } }catch(e){}
-  const n=$("repCsN"); if(n) n.textContent=`· ${REP_CS_.length-Object.keys(o).length} of ${REP_CS_.length}`; }
+function repCsRead_(){ const o={}; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(!x) return; if(REP_CS_OFF0_.indexOf(c[0])>=0) o[c[0]]=x.checked; else if(!x.checked) o[c[0]]=false; }); return o; }
+function repCsSave_(){ let o=repCsRead_(); if(repInRep_("repC_0")&&repMsOut_()) o=msFtKeep_(o,repCsGet_()); try{ if(STORE){ STORE.setItem("fi_repCs",JSON.stringify(o)); const w=$("repWord"); if(w) STORE.setItem("fi_repWord",w.checked?"1":"0"); } }catch(e){}
+  repColsN_("repCsN","repC_",REP_CS_); }
 function repCsAll_(m){ const key=new Set(REP_CS_KEY_); REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repCsSave_(); }
 function repCsParam_(){ const on=[], g=repCsGet_(); let ms=false; let extra=false; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(c[0]==="Forest Type MI"){ ms=v; return; } if(REP_CS_OFF0_.indexOf(c[0])>=0){ if(v){ on.push(c[0]); extra=true; } return; } if(v) on.push(c[0]); });
   const w=$("repWord"); let word=w?w.checked:false; if(!w){ try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){} }
@@ -7376,14 +7400,15 @@ const REP_PS_=[["Lat","Latitude"],["Long","Longitude"],["Forest Type","Forest ty
   ["Plot Comments","Plot comments"]];
 const REP_PS_KEY_=["Forest Type","Comp (>9cm)","BA m²/ha","QMD cm","Stems/ha","Age","Ht m","% AGS","Regen Class","Vol m³/ha","Plot Comments"];
 function repPsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repPs"))||"{}")||{}; }catch(e){ o={}; } return o; }
-function repPsHtml_(){ const off=repPsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
+function repPsHtml_(out){ const off=out?msFtFix_(repPsGet_()):repPsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
   const n=REP_PS_.filter(c=>repCsOn_(off,c[0])).length;
   return `<details id="repPsBox" style="margin:10px 0 4px;border:1px solid #33623a;border-radius:10px;padding:6px 10px"><summary style="cursor:pointer;font-size:14px;font-weight:600;color:#eafae8">Plot Summary columns <span id="repPsN" style="color:#8fae95;font-weight:400;font-size:12px">· ${n} of ${REP_PS_.length}</span></summary>`+
     `<div class="hint" style="margin:4px 0">Stand, Stand ID and Plot are always shown. Kept on this device.</div>`+
     `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repPsAll_(1)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="repPsAll_(2)">Key figures</button></div>`+
     repGrpHtml_(REP_PS_,(c,i)=>`<label ${lbl}><input type="checkbox" id="repP_${i}" data-c="${esc(c[0])}" ${repCsOn_(off,c[0])?"checked":""} onchange="repPsSave_()" style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`)+`</details>`; }
-function repPsSave_(){ const o={}; let on=0; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(!x) return; if(x.checked) on++; if(REP_CS_OFF0_.indexOf(c[0])>=0) o[c[0]]=x.checked; else if(!x.checked) o[c[0]]=false; }); try{ if(STORE) STORE.setItem("fi_repPs",JSON.stringify(o)); }catch(e){}
-  const n=$("repPsN"); if(n) n.textContent=`· ${on} of ${REP_PS_.length}`; }
+function repPsRead_(){ const o={}; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(!x) return; if(REP_CS_OFF0_.indexOf(c[0])>=0) o[c[0]]=x.checked; else if(!x.checked) o[c[0]]=false; }); return o; }
+function repPsSave_(){ let o=repPsRead_(); if(repInRep_("repP_0")&&repMsOut_()) o=msFtKeep_(o,repPsGet_()); try{ if(STORE) STORE.setItem("fi_repPs",JSON.stringify(o)); }catch(e){}
+  repColsN_("repPsN","repP_",REP_PS_); }
 function repPsAll_(m){ const key=new Set(REP_PS_KEY_); REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repPsSave_(); }
 function repPsParam_(){ const on=[], g=repPsGet_(); let ms=false; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(REP_CS_OFF0_.indexOf(c[0])>=0){ ms=v; return; } if(v) on.push(c[0]); });
   /* v574: the Mississauga forest type is off until ticked, and sent on its own (msftp=1) so the usual columns stay the full set */
@@ -7440,7 +7465,7 @@ function repOptsRender_(){
           `<div id="repSB_${i}" style="display:none;padding:0 0 6px 28px"><div style="display:flex;gap:6px;align-items:center"><input id="repSph_${i}" inputmode="numeric" placeholder="stems/ha" value="${esc(p.sph||"")}" style="width:110px;font-size:16px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"> <span style="font-size:12px;color:#a9c9b0">prescribed stems/ha</span></div>`+
           `<input id="repBy_${i}" placeholder="planted species (optional) — e.g. Ce Ta Pw Sw, or Pw 800; Or 600" value="${esc(p.by||"")}" style="width:100%;box-sizing:border-box;margin-top:5px;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div></div>`; }).join("")+`</details>`;
   } else if(!t) h+=`<div class="hint" style="margin-top:6px">Choose one property to add a survival report.</div>`;
-  box.innerHTML=h+repTabsHtml_()+repPhHtml_()+repNoQlHtml_()+repCsHtml_()+repPsHtml_();
+  const out=_repMsWas=repMsOut_(); box.innerHTML=h+repTabsHtml_()+repPhHtml_()+repNoQlHtml_()+repCsHtml_(out)+repPsHtml_(out);
 }
 function repSurvTick_(i){ const c=$("repS_"+i), b=$("repSB_"+i); if(b) b.style.display=(c&&c.checked)?"block":"none"; if(c&&c.checked){ const p=$("repSph_"+i); if(p&&!p.value) try{ p.focus(); }catch(e){} } }
 /* The panel's choices as request parameters; null (with a toast) if something ticked has no density. */
@@ -7471,13 +7496,13 @@ function fetchTractList_(preselect){
       try{ const has=new Set(((resp&&resp.tracts)||[]).map(t=>propK_(t))); [...sel.options].forEach(o=>{ if(String(o.value).indexOf(AREA_ONLY_)===0&&has.has(propK_(o.value.slice(AREA_ONLY_.length)))) o.remove(); }); }catch(e){}
       try{ repSelGroup_(); }catch(e){}      /* v590: by place, A–Z within each place */
       if(keep && [...sel.options].some(o=>o.value.toLowerCase()===String(keep).toLowerCase())){ setSel(sel,keep); repOptsLoad_(); }
-      if(_repAgain&&_repAgain.length>1){ const want=new Set(_repAgain.map(propK_)), d=$("repMore"), b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); document.querySelectorAll(".repMt").forEach(i=>{ i.checked=want.has(propK_(i.value)); }); if(d){ d._keep=true; d.open=true; } } _repAgain=null; }catch(e){} cleanup(); };
+      if(_repAgain&&_repAgain.length>1){ const want=new Set(_repAgain.map(propK_)), d=$("repMore"), b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); document.querySelectorAll(".repMt").forEach(i=>{ i.checked=want.has(propK_(i.value)); }); if(d){ d._keep=true; d.open=true; } repMsSync_(); } _repAgain=null; }catch(e){} cleanup(); };
   sc.onerror=cleanup; sc.src=SCRIPT_URL+sep+tokQ_()+"action=tractlist&callback="+cb; document.body.appendChild(sc);
 }
 /* v551 — the report for several properties: the chosen one plus those ticked under "＋ More properties", one per line */
 function repMoreHtml_(){ const sel=$("reportTractSel"); if(!sel) return ""; const cur=sel.value; const ts=[...sel.options].map(o=>o.value).filter(v=>v&&String(v).indexOf(AREA_ONLY_)!==0&&v!==cur);
   return ts.length?propChecksHtml_(ts, t=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0"><input type="checkbox" class="repMt" value="${esc(t)}"><span>${esc(t)}</span></label>`):`<div style="font-size:12px;color:#8fae95">No other properties with plots.</div>`; }
-function repMoreToggle_(d){ if(d&&d.open&&d._keep){ d._keep=false; return; } if(d&&d.open){ const b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); } }
+function repMoreToggle_(d){ if(d&&d.open&&d._keep){ d._keep=false; return; } if(d&&d.open){ const b=$("repMoreList"); if(b) b.innerHTML=repMoreHtml_(); try{ repMsSync_(); }catch(e){} } }
 /* v591 (Chris, 2026-12-17: "The box at the top said all properties, and I selected the Mississauga properties with the checkbox, I thought that
    they would be the only ones selected"): with All properties at the top, the ticked ones ARE the report; nothing ticked = every property. */
 function repTracts_(){ const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0) return t; const more=[...document.querySelectorAll(".repMt")].filter(i=>i.checked).map(i=>i.value).filter(v=>v&&v!==t);
@@ -15890,6 +15915,7 @@ function propLocRefresh_(){ const busy=id=>{ const el=$(id); return !el||documen
   try{ if(!busy("mmSheetSel")) $("mmSheetSel").innerHTML=propOptsHtml_(propTracts_(), propActiveTract_(), "— choose the property —"); }catch(e){}
   try{ if(!busy("pwPickSel")) $("pwPickSel").innerHTML=propOptsHtml_(propTracts_(), "", "— choose the property —"); }catch(e){}
   try{ const m=$("reportModal"); if(m&&m.style.display!=="none"&&!busy("reportTractSel")) repSelGroup_(); }catch(e){}      /* v590 */
+  try{ repMsSync_(); cpMsSync_(); }catch(e){}      /* v605 */
   ["tractAssignSel","summaryTract","taTract","csTract","nurTr"].forEach(id=>{ try{ if(!busy(id)) propSelGroup_($(id)); }catch(e){} }); }
 /* the place each property goes under: [[place, [properties]], …], places A–Z, "Not placed yet" last */
 function propLocOf_(t, cnt){ const r=propLocMemo_()[propK_(t)]; if(!r||!r.lo) return "";
@@ -19773,14 +19799,16 @@ function csetListHtml_(){ const L=CSET_LIST.slice().sort((a,b)=>String(a.name).l
 /* ---- making or changing one ---- */
 function csetTractsHtml_(chosen, pfx){ const ch=new Set((chosen||[]).map(propK_)), all=csetAllTracts_(chosen);
   if(!all.length) return `<div class="hint">No properties on this device yet.</div>`;
-  return `<div style="display:flex;gap:6px;margin:0 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="document.querySelectorAll('.${pfx}').forEach(function(i){i.checked=true})">All</button><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="document.querySelectorAll('.${pfx}').forEach(function(i){i.checked=false})">None</button></div>`+
-    `<div style="max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">`+propChecksHtml_(all, t=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" class="${pfx}" value="${esc(t)}"${ch.has(propK_(t))?" checked":""} style="width:20px;height:20px;flex:none"><span>${esc(t)}${csetKnown_(t)?"":` <span style="color:#e9c46a;font-size:12px">· not on this device (renamed or deleted?)</span>`}</span></label>`)+`</div>`; }      /* v586: by place */
+  return `<div style="display:flex;gap:6px;margin:0 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="document.querySelectorAll('.${pfx}').forEach(function(i){i.checked=true});repMsSync_()">All</button><button type="button" class="btn ghost" style="flex:1;padding:5px" onclick="document.querySelectorAll('.${pfx}').forEach(function(i){i.checked=false});repMsSync_()">None</button></div>`+
+    `<div onchange="repMsSync_()" style="max-height:220px;overflow:auto;border:1px solid #33623a;border-radius:8px;padding:6px 8px">`+propChecksHtml_(all, t=>`<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"><input type="checkbox" class="${pfx}" value="${esc(t)}"${ch.has(propK_(t))?" checked":""} style="width:20px;height:20px;flex:none"><span>${esc(t)}${csetKnown_(t)?"":` <span style="color:#e9c46a;font-size:12px">· not on this device (renamed or deleted?)</span>`}</span></label>`)+`</div>`; }      /* v586: by place */
 function csetChosen_(pfx){ return [...document.querySelectorAll("."+pfx)].filter(i=>i.checked).map(i=>i.value); }
 function csetEdit_(id, preset){ const s=id?CSET_LIST.find(x=>x.id===id):null; if(id&&!s) return;
   if(!_csetSnap) _csetSnap=csetSnap_();      /* the pickers below save as they are ticked: the device's own choices come back after */
   const o=s?JSON.parse(JSON.stringify(s.opts||{})):Object.assign(csetFromDevice_(), {outs:{xlsx:true}}, (preset&&preset.opts)||{});
-  csetToDevice_(o);
-  const tr=s?(s.tracts||[]):((preset&&preset.tracts)||[propActiveTract_()].filter(Boolean)), outs=o.outs||{}, pk=Object.assign({}, cpOpts_(), o.pkg||{});      /* csetToDevice_ has just put the setup there */
+  const tr=s?(s.tracts||[]):((preset&&preset.tracts)||[propActiveTract_()].filter(Boolean));
+  if(!s&&!(preset&&preset.opts&&preset.opts.cs)&&msNone_(tr)){ o.cs=msFtFix_(o.cs); o.ps=msFtFix_(o.ps); }      /* v605 */
+  csetToDevice_(o); _repMsWas=msNone_(tr); _repMsHeld=null;
+  const outs=o.outs||{}, pk=Object.assign({}, cpOpts_(), o.pkg||{});      /* csetToDevice_ has just put the setup there */
   const lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"', cb='style="width:20px;height:20px;flex:none"';
   const out=(k,inner)=>{ const x=CSET_OUTS_.find(q=>q[0]===k); return `<div style="border:1px solid #33623a;border-radius:10px;padding:6px 10px;margin:0 0 8px"><label ${lbl} style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:15px;font-weight:600;color:#eafae8;text-transform:none;letter-spacing:normal"><input type="checkbox" id="csetO_${k}" ${outs[k]?"checked":""} ${cb}> ${x[1]}</label>${x[2]?`<div style="font-size:11px;color:#8fae95;margin:0 0 2px 28px">${x[2]}</div>`:""}${inner||""}</div>`; };
   showInfoSheet_(s?"✎ Change the setup":"＋ New client setup",
@@ -19838,8 +19866,9 @@ async function csetGo_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s||_csetBu
   const tracts=csetChosen_("csetR"); if(!tracts.length){ toast("Tick at least one property",true); return; }
   const outs={}; CSET_OUTS_.forEach(x=>{ const c=$("csetRO_"+x[0]); if(c&&c.checked) outs[x[0]]=true; }); if(!Object.keys(outs).length){ toast("Tick at least one thing to make",true); return; }
   if(!connected||isOffline()){ if(outs.xlsx||outs.pdf||outs.gx||outs.pkg){ toast("Needs a connection to the Sheet",true); return; } }
+  const own=(s.tracts||[]).slice(), fix=q=>Object.assign({},q,{cs:msFtFix_(q.cs), ps:msFtFix_(q.ps)});      /* v605: a setup made for the city, run for properties outside it */
   if(($("csetKeep")||{}).checked){ s.tracts=tracts.slice(); s.at=new Date().toISOString(); s._pending=true; s._rev=(s._rev||0)+1; _csetMut++; csetPersist_(); csetPush_(); }
-  const o=s.opts||{}, how=o.deliver==="dl"?"dl":"mail", dl=how==="dl"?"&dl=1":"", joined=tracts.join("\n"), snap=csetSnap_();
+  const o=msNone_(tracts)&&!msNone_(own)?fix(s.opts||{}):(s.opts||{}), how=o.deliver==="dl"?"dl":"mail", dl=how==="dl"?"&dl=1":"", joined=tracts.join("\n"), snap=csetSnap_();
   _csetBusy=true; const b=$("csetGo"); if(b) b.disabled=true; const pe=$("csetProg"); if(pe) pe.innerHTML="";
   try{
     csetToDevice_(o);
@@ -19852,14 +19881,14 @@ async function csetGo_(id){ const s=CSET_LIST.find(x=>x.id===id); if(!s||_csetBu
     if(outs.gx){ csetSay_("🗂 Geodatabase for "+esc(tracts.join(", "))+" — building…");
       try{ await gxRun_({tract:tracts.length===1?tracts[0]:joined, photos:o.gxPhotos!=="link"}); csetSay_("🗂 Geodatabase — done"); }catch(e){ csetSay_("⚠ 🗂 Geodatabase: "+esc(String(e&&e.message||e))); } }
     if(outs.pkg){ const pk=cpOpts_(); for(const t of tracts){ csetSay_("📦 Client package — "+esc(t)+"…");
-        try{ await cpMake_(t, pk, how); }catch(e){ csetSay_("⚠ 📦 "+esc(t)+": "+esc(String(e&&e.message||e))); } } }
+        try{ await cpMake_(t, msNone_([t])&&!msNone_(own)?Object.assign({},pk,{cs:cpMsFix_(pk.cs), ps:cpMsFix_(pk.ps)}):pk, how); }catch(e){ csetSay_("⚠ 📦 "+esc(t)+": "+esc(String(e&&e.message||e))); } } }
     csetSay_("<b>✓ All started.</b> The Excel and PDF reports follow in the panel at the bottom of the screen.");
   } finally { csetRestore_(snap); _csetBusy=false; if(b) b.disabled=false; } }
 
 /* ---- 💾 Save as a client setup — from the Inventory report, the geodatabase and the client package ---- */
 function csetSaveFromReport_(){ let t=""; try{ t=repTracts_(); }catch(e){} if(String(t).indexOf(AREA_ONLY_)===0){ toast("A setup needs properties with plots — or tick 📐 Compartment areas in ＋ New setup",true); return; }
-  try{ repTabsSave_(); repCsSave_(); repPsSave_(); }catch(e){}
-  const tr=t?String(t).split("\n").filter(Boolean):propTracts_(); try{ closeReportModal(); }catch(e){} csetEdit_(null, {tracts:tr, opts:{outs:{xlsx:true}}, back:()=>openReportModal(t?tr:[])}); }
+  let cs=null, ps=null; try{ repTabsSave_(); repCsSave_(); repPsSave_(); if($("repC_0")){ cs=repCsRead_(); ps=repPsRead_(); } }catch(e){}      /* v605: the columns as ticked on the page */
+  const tr=t?String(t).split("\n").filter(Boolean):propTracts_(); try{ closeReportModal(); }catch(e){} csetEdit_(null, {tracts:tr, opts:Object.assign({outs:{xlsx:true}}, cs?{cs,ps}:{}), back:()=>openReportModal(t?tr:[])}); }
 function csetSaveFromGx_(){ let tv=(($("gxTract")||{}).value)||"*"; const tr=tv==="~"?[...document.querySelectorAll(".gxMt")].filter(i=>i.checked).map(i=>i.value):(tv==="*"?propTracts_():[tv]);
   try{ gxFldRead_(); }catch(e){} const ph=((document.querySelector('input[name="gxPh"]:checked')||{}).value==="link")?"link":"in";
   csetEdit_(null, {tracts:tr, opts:{outs:{gx:true}, gxPhotos:ph, gxCols:gxCfChosen_(), gxV:GX_CF_V_}, back:gxOpen_}); }
@@ -19884,6 +19913,13 @@ function cpSaveOpts_(o){ try{ STORE&&STORE.setItem("fi_cpkg",JSON.stringify(o));
 function cpCols_(list, chosen, pfx, keyList){ const on=new Set(Array.isArray(chosen)?chosen:list.map(c=>c[0]).filter(k=>REP_CS_OFF0_.indexOf(k)<0)),      /* v577: the Mississauga type off until ticked, as in the Excel */ lbl='style="display:flex;align-items:center;gap:8px;padding:3px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
   return `<div style="display:flex;gap:8px;margin:4px 0 6px"><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="cpColsSet_('${pfx}',${list.length},null)">All</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="cpColsSet_('${pfx}',${list.length},${esc(JSON.stringify(keyList))})">Key figures</button><button type="button" class="btn ghost" style="flex:1;padding:6px" onclick="cpColsSet_('${pfx}',${list.length},[])">None</button></div>`+
     list.map((c,i)=>`<label ${lbl}><input type="checkbox" id="${pfx}${i}" data-c="${esc(c[0])}" ${on.has(c[0])?"checked":""} style="width:20px;height:20px;flex:none"> ${esc(c[1])}</label>`).join(""); }
+/* v605: as msFtFix_ / msFtKeep_, for the package's lists of chosen columns */
+function cpMsFix_(a){ return Array.isArray(a)&&a.indexOf(MS_FTK_)>=0?a.filter(k=>k!==MS_FTK_&&k!==YR_FTK_).concat(YR_FTK_):a; }
+function cpMsKeep_(n,was){ const w=Array.isArray(was)&&was.indexOf(MS_FTK_)>=0; return w?n.filter(k=>k!==MS_FTK_&&k!==YR_FTK_).concat(was.filter(k=>k===MS_FTK_||k===YR_FTK_)):n.filter(k=>k!==MS_FTK_); }
+let _cpMsWas=false;
+function cpMsSync_(){ const t=$("cpTract"); if(!t||!$("cpC_0")) return; const out=msNone_([t.value]); if(out===_cpMsWas) return; _cpMsWas=out; const o=cpOpts_();
+  [["cpC_",REP_CS_,o.cs],["cpP_",REP_PS_,o.ps]].forEach(([p,L,a])=>{ if(!Array.isArray(a)) a=L.map(c=>c[0]).filter(k=>REP_CS_OFF0_.indexOf(k)<0); if(out) a=cpMsFix_(a);
+    L.forEach((c,i)=>{ if(c[0]===MS_FTK_||c[0]===YR_FTK_) $(p+i).checked=a.indexOf(c[0])>=0; }); }); }
 function cpColsSet_(pfx,n,keys){ for(let i=0;i<n;i++){ const x=$(pfx+i); if(x) x.checked=keys===null?true:keys.indexOf(x.getAttribute("data-c"))>=0; } }
 function cpColsRead_(pfx,list){ const on=[]; list.forEach((c,i)=>{ const x=$(pfx+i); if(x?x.checked:true) on.push(c[0]); }); return on; }
 /* v565: the MFTIP maps in one PDF = the Client package with Maps 4, 6 and 7 and the page per compartment ticked, for that property */
@@ -19899,7 +19935,7 @@ function cpOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     pickRow_("cpAs","jpg",o.as==="jpg","🖼 Just the maps, as JPEG pictures","One picture for each map, to put in a forest plan or another document",'onchange="cpAs_()"')+
     pickRow_("cpAs","both",o.as==="both","📄🖼 Both — the PDF, and each map as a JPEG","Together in one zip file",'onchange="cpAs_()"')+
     `<div id="cpHow" style="font-size:13px;line-height:1.45;color:#cfe6d4;margin:8px 0 10px"></div>`+
-    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="cpTract" onchange="cpSavedFill_()" style="width:100%;padding:8px;border-radius:8px;margin-bottom:6px">${propOptsHtml_(ts,cur,null)}</select>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="cpTract" onchange="cpSavedFill_();cpMsSync_()" style="width:100%;padding:8px;border-radius:8px;margin-bottom:6px">${propOptsHtml_(ts,cur,null)}</select>`+
     pdf(chk("cpTitle",o.title,"Title page and contents")+box(`<textarea id="cpIntro" rows="2" placeholder="A few lines for the title page (optional)" style="width:100%;box-sizing:border-box;font-size:14px;padding:7px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">${esc(o.intro||"")}</textarea>`))+
     chk("cpMaps",o.maps,"Maps","Drawn with your 🖨 Make a map settings (title, layers, plot dots)")+box(sel("cpMapMode",[["auto","One map, or one for each group of compartments when they are far apart"],["one","One map of the whole property"],["groups","One map for each group of compartments"]],o.mapMode))+
     chk("cpMftip",o.mftip,"MFTIP Maps 4, 6 and 7",`Surrounding area, detailed aerial map, planned activities<span class="cpPdf"> — with the schedule of planned activities</span>`)+
@@ -19911,7 +19947,7 @@ function cpOpen_(){ const ts=propTracts_(), cur=(typeof propActiveTract_==="func
     deliverPick_(`<span class="cpPdf">a photo book is often too big to email; it then downloads</span><span class="cpJpg"> Several files come together in one zip file.</span>`)+
     `<div id="cpProg" class="sheetGo" style="font-size:14px;margin:0 0 6px;color:#e8f0e6;max-height:40vh;overflow:auto"></div>`+
     `<button type="button" id="cpGo" class="btn submit sheetGo" style="width:100%" onclick="cpGo_()">Make the package</button>`+
-    `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="csetSaveFromPkg_()">💾 Save as a client setup</button>`); cpAs_(true); try{ msFetch_(false); }catch(e){} }
+    `<button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="csetSaveFromPkg_()">💾 Save as a client setup</button>`); _cpMsWas=false; cpMsSync_(); cpAs_(true); try{ msFetch_(false); }catch(e){} }
 /* v600 (Chris, 2026-12-24: "instead of just PDF, can we also have JPEG maps? Only?"): the maps alone, one JPEG each. What only the PDF has is
    put out of sight, its ticks kept for the next PDF. */
 const CP_AS_={pdf:"One PDF of the parts ticked below", jpg:"Just the maps ticked below, as JPEG pictures", both:"Both: the PDF, and each map as a JPEG"};
@@ -19929,7 +19965,8 @@ function cpSay_(h){ const e=$("cpProg"); if(e) e.innerHTML=h; else toast(String(
 function cpGo_(){ const o=cpOpts_(), v=id=>$(id);
   ["title","maps","mftip","saved","comps","compPages","plots","photos"].forEach(k=>{ const el=v("cp"+k.charAt(0).toUpperCase()+k.slice(1)); if(el) o[k]=!!el.checked; });
   o.mapMode=(v("cpMapMode")||{}).value||"auto"; o.per=+((v("cpPer")||{}).value||4); o.intro=String((v("cpIntro")||{}).value||"").slice(0,600); o.as=cpAsGet_();
-  o.cs=cpColsRead_("cpC_",REP_CS_); o.ps=cpColsRead_("cpP_",REP_PS_); cpSaveOpts_(o);
+  o.cs=cpColsRead_("cpC_",REP_CS_); o.ps=cpColsRead_("cpP_",REP_PS_);
+  { const was=cpOpts_(); cpSaveOpts_(msNone_([(v("cpTract")||{}).value||""])?Object.assign({},o,{cs:cpMsKeep_(o.cs,was.cs), ps:cpMsKeep_(o.ps,was.ps)}):o); }      /* v605 */
   cpMake_(((v("cpTract")||{}).value)||"", o, deliverHow_()); }
 
 /* ---- the maps: one, or one for each group of compartments ---- */
