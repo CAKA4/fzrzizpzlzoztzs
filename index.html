@@ -1633,7 +1633,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-26 · v611";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-26 · v616";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -18043,10 +18043,10 @@ function yearEst_(age, yr){ const s=String(age==null?"":age).trim(); if(!s) retu
    current year"; "all the ages are true to 2026"). A compartment's AGE is true for its AGEYR (set when it is typed in the app),
    else AGE_BASE_YEAR_; read now it is AGE + (this year − that year). */
 const AGE_BASE_YEAR_=2026;
-/* Which year the AGE was true for: AGEYR (typed in the app) first; else the file's YEAREST is the fact itself; else the year of its
-   INVEDATE (a compartment file's inventory date — the 2022 Mississauga file: AGE + YEAREST = 2022); else AGE_BASE_YEAR_. */
+/* Which year the AGE was true for: AGEYR (typed in the app) first; else the file's YEAREST is the fact itself; else AGE_BASE_YEAR_.
+   v616: never the INVEDATE — the York records carry 2015–2021 inventory dates beside ages already true to 2026. */
 function ageYrOf_(v){ const m=String(v==null?"":(v instanceof Date&&!isNaN(v)?v.getFullYear():v)).match(/(?:^|\D)((?:18|19|20|21)\d\d)(?:\D|$)/); const y=m?+m[1]:NaN; return (y>=1800&&y<=new Date().getFullYear())?y:null; }
-function ageYr_(f){ const a=ageYrOf_(f&&f.AGEYR); if(a) return a; const i=ageYrOf_(f&&f.INVEDATE); return i||AGE_BASE_YEAR_; }
+function ageYr_(f){ const a=ageYrOf_(f&&f.AGEYR); return a||AGE_BASE_YEAR_; }
 function ageYrEstFix_(f){ if(f&&ageYrOf_(f.AGEYR)) return null; const y=parseInt(f&&f.YEAREST,10); return (y>=1700&&y<=new Date().getFullYear())?y:null; }      // the file's own year established
 function ageNowTxt_(f){ const s=String(f&&f.AGE!=null?f.AGE:"").trim(); if(!s||!(parseFloat(s)>0)) return ""; const Y=new Date().getFullYear(), ye=ageYrEstFix_(f);
   if(ye&&!/\d\s*[-–—]\s*\d/.test(s)) return String(Y-ye);
