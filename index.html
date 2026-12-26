@@ -1330,6 +1330,7 @@ try{ (function(){
         <button type="button" onclick="closeMore();openProgress_()">🗺 How much of the inventory is done<span class="msub">Plots, compartments and area done for each property</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openFullAnalysis('main')">📈 Look at the summary tables<span class="msub">All the analysis tables from the Sheet, on the screen</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openDataTable()">▦ Every plot, in a table<span class="msub">Every field of every plot</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();gapOpen_()">🔎 Missed entries<span class="msub">Species at risk, invasives, pests and disease that were tallied or described, but not entered in their own field</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openPlotFinder()">👥 Who did which plots<span class="msub">Each crew member's plots, and when</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openNoteGen()">✎ Write the compartment summaries<span class="msub">Writes a summary for every compartment that doesn't have one yet — they appear in the reports</span></button>
       </details>
@@ -1501,6 +1502,7 @@ try{ (function(){
     <div class="hint" style="margin-bottom:8px">The inventory results, built fresh from the plots in the Sheet. Choose the property, tick the files you want, then tap <b>📊 Make Excel</b>. <b>📄 Make PDF</b> gives the same tables as a PDF instead, without the photos or the Word file.</div>
     <div><label class="n">Property / tract</label><select id="reportTractSel" onchange="repOptsLoad_();var d=document.getElementById('repMore'); if(d) d.open=false;"></select>
       <details id="repMore" ontoggle="repMoreToggle_(this)" style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">＋ More properties in the same report <span style="color:#8fae95;font-size:12px">(with All properties above: only the ticked ones)</span></summary><div id="repMoreList" onchange="repMsSync_()" style="max-height:180px;overflow:auto;padding:4px 2px"></div><div style="font-size:11px;color:#8fae95">Ticked properties are summarised together with the one chosen above (a survival report needs one property).</div></details></div>
+    <div id="repGaps"></div>
     <div id="reportOpts" style="max-height:46vh;overflow:auto;margin-top:6px"></div>
     <div id="reportDlv"></div>
     <div class="modal-actions">
@@ -1633,7 +1635,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-26 · v616";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-26 · v618";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3491,8 +3493,105 @@ function tsStamp_(d){ if(!TS_ON||!_ts) return; const now=Date.now(); tsCredit_(n
   _ts=tsNew_(); tsSave_(); }
 function tsReset_(){ if(!TS_ON) return; _ts=tsNew_(); tsSave_(); }
 /* ===== end TIME STUDY ===== */
+/* === GAP TALLY — identical in Code.gs and index.html (t_gaps checks) ===
+   Chris, 2026-12-26: butternut tallied but not entered as a species at risk, buckthorn tallied where the field says None: "perhaps add
+   a tool to auto fix that following data collection or when analysed". What the tally itself proves is filled in; an entry a person
+   made is never changed (only None or blank is). The amount follows how the crews themselves entered it on the plots that have both
+   (3,260 plots, 2026-12-26): 1 to 3 stems Few, 4 to 10 Medium, 11 or more Large. */
+const GAP_SAR_ = { Bn: "Butternut", Ab: "Black Ash", Cd: "American Chestnut", Aq: "Blue Ash", Fp: "Pumpkin Ash", Mo: "Red Mulberry", Ct: "Cucumber Tree" };
+const GAP_SHRUB_ = [[/multiflora rose/i, "Multiflora rose"], [/autumn olive/i, "Autumn olive"], [/burning bush|winged euonymus/i, "Winged Euonymus"], [/honeysuckle.*invasive/i, "Honeysuckle"]];
+function gapTxt_(v) { return String(v == null ? "" : v).trim(); }
+function gapNone_(v) { return /^(none|no|n|nil|0|0\.0|-|—)?$/i.test(gapTxt_(v)); }
+function gapTally_(p) {
+  const T = {}, R = {}, out = [], seen = {};
+  const nameOf = function (sp) { const s = gapTxt_(sp); return /buckthorn/i.test(s) ? "Bt" : /^butternut$/i.test(s) ? "Bn" : /^black ash$/i.test(s) ? "Ab" : /^manitoba maple$/i.test(s) ? "Mm" : /^norway maple$/i.test(s) ? "Mn" : s; };
+  for (let i = 1; i <= 28; i++) { const c = nameOf(p["T" + i + "SP"]); if (c) { T[c] = (T[c] || 0) + 1; seen[c] = 1; } }
+  ["ADRGN", "EARGN", "SHRUB"].forEach(function (k) { for (let i = 1; i <= 5; i++) { const c = nameOf(p[k + "SP" + i]), n = parseFloat(p[k + "N" + i]);
+    if (c) { seen[c] = 1; if (n > 0) R[c] = (R[c] || 0) + n; } } });
+  const sum = function (o, L) { return L.reduce(function (a, c) { return a + (o[c] || 0); }, 0); };
+  const say = function (t, r) { return [t ? t + (t === 1 ? " tree" : " trees") : "", r ? r + (r === 1 ? " stem" : " stems") : ""].filter(String).join(" and ") + " tallied"; };
+  const stems = function (r) { return r >= 11 ? "Large" : r >= 4 ? "Medium" : "Few"; };
+  /* species at risk */
+  const sar = Object.keys(GAP_SAR_).filter(function (c) { return seen[c]; });
+  if (sar.length && gapNone_(p.SAROSPEC)) out.push({ k: "SAROSPEC", set: { SAROSPEC: sar.map(function (c) { return GAP_SAR_[c]; }).join("; ") }, why: sar.map(function (c) { return GAP_SAR_[c] + ": " + (T[c] || R[c] ? say(T[c] || 0, R[c] || 0) : "in the tally"); }).join("; ") });
+  /* buckthorn */
+  { const t = sum(T, ["Bt"]), r = sum(R, ["Bt"]); let v = stems(r); if (t >= 2 && v === "Few") v = "Medium";
+    if ((t || r) && gapNone_(p.EUROBUCK)) out.push({ k: "EUROBUCK", set: { EUROBUCK: v }, why: say(t, r) }); }
+  /* Manitoba and Norway maple (one field) */
+  { const t = sum(T, ["Mm", "Mn"]), r = sum(R, ["Mm", "Mn"]); let v = stems(r); if (t >= 3 && v !== "Large") v = "Medium"; else if (t && v === "Few") v = "Small";
+    if ((t || r) && gapNone_(p.MANIMAPL)) out.push({ k: "MANIMAPL", set: { MANIMAPL: v }, why: say(t, r) }); }
+  /* another invasive shrub: the field holds one, so the commonest */
+  if (gapNone_(p.INVASP)) { const S = {}; for (let i = 1; i <= 5; i++) { const n = parseFloat(p["SHRUBN" + i]), h = GAP_SHRUB_.filter(function (x) { return x[0].test(gapTxt_(p["SHRUBSP" + i])); })[0]; if (h && n > 0) S[h[1]] = (S[h[1]] || 0) + n; }
+    const b = Object.keys(S).sort(function (a, c) { return S[c] - S[a]; })[0];
+    if (b) out.push({ k: "INVASP", set: { INVASP: b, INVAQUAN: stems(S[b]) }, why: b + ": " + say(0, S[b]) }); }
+  /* red pine decline written as the disease, with its severity */
+  { const m = /^(low|medium|high)$/i.exec(gapTxt_(p.DISEQUAN));
+    if (m && gapNone_(p.RPD) && /\brpd\b|red pine decline/i.test(gapTxt_(p.DISEASE))) out.push({ k: "RPD", set: { RPD: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() }, why: "entered as the disease, " + m[1].toLowerCase() + " severity" }); }
+  return out;
+}
+/* === END GAP TALLY === */
+/* At Submit: what the tally proves is filled in, with a note, never a question. On an edit only a gap the edit itself made is filled:
+   an entry a person set back to None stays None, and an older plot's gaps are left to ☰ Menu → Missed entries. */
+const GAP_LBL_={SAROSPEC:"Species at risk",DSV:"Dog-strangling vine",EUROBUCK:"European buckthorn",GARLMUST:"Garlic mustard",MANIMAPL:"Manitoba/Norway maple",POISIVY:"Poison ivy",INVASP:"Other invasive",INVAQUAN:"Other invasive amount",RPD:"Red pine decline",DISEASE:"Disease",PESTS:"Pests"};
+const GAP_FULL_={BBD:"Beech bark disease (BBD)",BLD:"Beech leaf disease (BLD)",EAB:"Emerald ash borer (EAB)"};
+function gapSetTxt_(g){ const v=Object.keys(g.set||{}).map(f=>g.set[f]).join(", "); return (GAP_LBL_[g.k]||g.k)+": "+v; }
+function gapFillPlot_(d,was){ try{
+  const old=was?gapTally_(was).map(g=>g.k):[], keep=((was&&Array.isArray(was._filled))?was._filled:[]).filter(g=>g&&g.set&&Object.keys(g.set).every(f=>String(d[f]||"")===String(g.set[f])));
+  const now=gapTally_(d).filter(g=>!was||(old.indexOf(g.k)<0&&gapNone_(was[g.k])));
+  now.forEach(g=>Object.assign(d,g.set));
+  const all=keep.concat(now); if(all.length) d._filled=all; else delete d._filled;
+  return now; }catch(e){ return []; } }
+function gapNote_(L){ if(L&&L.length) setTimeout(()=>{ try{ toast("Filled in from your tally — "+L.map(gapSetTxt_).join(" · ")); }catch(e){} },3200); }
+/* ☰ Menu → Missed entries: the same check over plots already on the Sheet */
+let _gap={t:"",r:null,seq:0,busy:0};
+function gapOpen_(t){
+  if(!connected){ toast("Connect to a Sheet first",true); return; }
+  if(isOffline()){ toast("Needs a connection — the Sheet does the checking",true); return; }
+  if(t==null) t=propActiveTract_()||""; const ts=propTracts_(); if(t && !ts.some(x=>propK_(x)===propK_(t))) ts.unshift(t);
+  showDataSheet_("🔎 Missed entries",
+    `<div style="font-size:14px;line-height:1.5;color:#cfe6d4;margin-bottom:10px">Species at risk, invasives, pests and disease that a plot's tally or comment shows, but that were not entered in their own field.</div>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="gapT" onchange="gapLoad_(this.value)" style="width:100%;padding:10px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,t,"All properties")}</select><div id="gapBody"></div>`,"gaps");
+  gapLoad_(t); }
+function gapLoad_(t){ const seq=++_gap.seq, box=$("gapBody"); _gap.t=t; _gap.r=null; if(box) box.innerHTML=`<div class="hint">Reading the plots on the Sheet…</div>`;
+  jsonp_("action=gapcheck&tract="+encodeURIComponent(t), (r,why)=>{ if(seq!==_gap.seq) return; const b=$("gapBody"); if(!b) return;
+    if(!(r&&r.ok)){ b.innerHTML=`<div class="hint">The Sheet did not answer (${esc((r&&(r.message||r.error))||why||"error")}). Try again in a moment.</div><button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="gapLoad_(_gap.t)">↻ Try again</button>`; return; }
+    _gap.r=r; gapRender_(); },90000); }
+function gapWhere_(g){ return `<b style="color:#eafae8">${esc(g.s||"?")} plot ${esc(g.p||"?")}</b>${_gap.t?"":` <small style="color:#8fae95">${esc(g.t)}</small>`}`; }
+function gapRender_(){ const b=$("gapBody"), r=_gap.r; if(!b||!r) return;
+  const card='style="border:1px solid #2a4030;border-radius:10px;padding:10px;margin:0 0 8px;font-size:14px;line-height:1.45"', H=x=>`<div style="font:700 16px system-ui;color:#eafae8;margin:16px 0 6px">${x}</div>`;
+  const A=r.sure, Q=r.ask, D=r.past, B=(i,v,l,no)=>`<button type="button" class="btn ghost" style="flex:1 1 auto;min-width:64px;padding:10px 8px${no?";opacity:.85":""}" onclick="gapAns_(${i},'${v}')">${l}</button>`;
+  let h=H(`1 · Shown by the tally (${A.length})`);
+  if(!A.length) h+=`<div class="hint">Nothing missed.</div>`;
+  else h+=`<div class="hint" style="margin-bottom:8px;line-height:1.5">The crew tallied these, so they can all be filled in at once. The amount comes from the number tallied. Only entries left at None or blank are changed, and each one can be put back.</div>`+
+    `<button type="button" id="gapFillBtn" class="btn submit" style="width:100%;margin-bottom:8px" onclick="gapFillAll_()">✓ Fill in ${A.length===1?"this one":"all "+A.length}</button>`+
+    `<details ${A.length<=12?"open":""}><summary style="cursor:pointer;padding:6px 0;color:#cfe6d4">Show the list</summary>`+A.map(g=>`<div ${card}>${gapWhere_(g)}<div>${esc(gapSetTxt_(g))}</div><div class="hint">${esc(g.why)}</div></div>`).join("")+`</details>`;
+  h+=H(`2 · Described in words (${Q.filter(g=>!g.done).length})`);
+  if(!Q.length) h+=`<div class="hint">Nothing to look at.</div>`;
+  else h+=`<div class="hint" style="margin-bottom:8px;line-height:1.5">Read what the crew wrote, then tap how much there was, or No. Nothing is changed until you tap.</div>`+
+    Q.map((g,i)=>`<div ${card}>${gapWhere_(g)}<div><b>${esc(GAP_FULL_[g.name]||g.name||GAP_LBL_[g.k]||g.k)}</b> <small style="color:#8fae95">${g.name?esc(GAP_LBL_[g.k]||""):""}</small></div>`+
+      `<div style="margin:4px 0;color:#cfe6d4">${g.src==="ground"?"On the ground plant list: ":""}“${esc(g.text)}”</div>`+(g.note?`<div style="color:#f0d48a;font-size:13px">Take care: ${esc(g.note)}.</div>`:"")+
+      (g.done?`<div style="color:#7fd0a0;font-weight:700">${esc(g.done)}</div>`:`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${(g.opts==="a"?["Few","Small","Medium","Large"]:g.opts==="s"?["Low","Medium","High"]:[]).map(v=>B(i,v,v)).join("")}${g.opts?"":B(i,"yes","Yes, enter it")}${B(i,"no","No",1)}</div>`)+`</div>`).join("");
+  if(D.length) h+=H(`3 · Filled in already (${D.length})`)+`<details><summary style="cursor:pointer;padding:6px 0;color:#cfe6d4">Show the list, or put one back</summary>`+
+    D.map((g,i)=>`<div ${card}>${gapWhere_(g)}<div>${g.what.map(esc).join(" · ")}</div><div class="hint">${esc(g.why)}${g.by?" · "+esc(g.by):""}</div>`+(g.done?`<div style="color:#7fd0a0;font-weight:700">${esc(g.done)}</div>`:`<button type="button" class="btn ghost" style="margin-top:6px;padding:8px 12px" onclick="gapBack_(${i})">↩ Put back what it was</button>`)+`</div>`).join("")+`</details>`;
+  b.innerHTML=h; }
+function gapSay_(r,why){ return (r&&(r.message||(r.error==="busy, try again"?"The Sheet is busy. Try again in a moment.":r.error)))||("The Sheet did not answer ("+(why||"error")+"). Check the list again before you retry."); }
+function gapFillAll_(){ const r=_gap.r, t=_gap.t, seq=_gap.seq, b=$("gapFillBtn"); if(!r||!r.sure.length) return; if(b){ b.disabled=true; b.textContent="Filling in on the Sheet…"; }
+  jsonp_("action=gapfill&tract="+encodeURIComponent(t)+"&sig="+encodeURIComponent(r.sig)+"&by="+encodeURIComponent(cruiser||""), (x,why)=>{
+    toast(x&&x.ok?`Filled in ${x.filled} ${x.filled===1?"entry":"entries"} on the Sheet`:gapSay_(x,why),!(x&&x.ok)); if(seq===_gap.seq) gapLoad_(t); },180000); }
+/* one at a time: each answer waits for the one before it */
+let _gapQ=Promise.resolve();
+function gapSend_(q,g,ok){ g.done="Saving…"; gapKeep_(); _gapQ=_gapQ.then(()=>new Promise(res=>jsonp_(q+"&by="+encodeURIComponent(cruiser||""),(x,why)=>{ if(x&&x.ok) g.done=ok; else { delete g.done; toast(gapSay_(x,why),true); } gapKeep_(); res(); },90000))); }
+function gapKeep_(){ const s=$("dataSheetBody"), y=s?s.scrollTop:0, op=[...document.querySelectorAll("#gapBody details")].map(d=>d.open); gapRender_(); [...document.querySelectorAll("#gapBody details")].forEach((d,i)=>{ if(op[i]!=null) d.open=op[i]; }); if(s) s.scrollTop=y; }
+function gapAns_(i,v){ const g=_gap.r&&_gap.r.ask[i]; if(!g||g.done) return; gapSend_("action=gapanswer&id="+encodeURIComponent(g.id)+"&f="+g.k+"&v="+v,g,v==="no"?"✓ Left as it was":"✓ Entered"+(v==="yes"?"":": "+v)); }
+function gapBack_(i){ const g=_gap.r&&_gap.r.past[i]; if(!g||g.done) return; gapSend_("action=gapundo&id="+encodeURIComponent(g.id)+"&key="+encodeURIComponent(g.key),g,"✓ Put back"); }
+/* on the Excel panel: one line, only when something was missed; nothing waits for it */
+let _gapRep=0;
+function gapRepLine_(t){ const n=++_gapRep, b=$("repGaps"); if(!b) return; b.innerHTML=""; if(String(t).indexOf(AREA_ONLY_)===0) return;
+  jsonp_("action=gapcheck&brief=1&tract="+encodeURIComponent(t||""), r=>{ if(n!==_gapRep||!(r&&r.ok)||!(r.sure+r.ask)) return;
+    b.innerHTML=`<button type="button" class="btn ghost" style="width:100%;text-align:left;margin:8px 0;padding:10px;border-color:#7a6a2a;color:#f0e2b0;white-space:normal;font-size:13.5px;line-height:1.4" onclick="closeReportModal();gapOpen_(this.dataset.t)">🔎 ${[r.sure?`${r.sure} missed ${r.sure===1?"entry":"entries"} shown by the tally`:"",r.ask?`${r.ask} described in words`:""].filter(Boolean).join(", ")}. Look at them before making the report ›</button>`; b.firstChild.dataset.t=t||""; },60000); }
 function finalizeSubmit(d){
   d._sent=false; d._ts=nowStr();
+  gapNote_(gapFillPlot_(d, editingAudit!=null?auditPlots[editingAudit]:editingIndex!=null?saved[editingIndex]:null));
   const me_=d.CRUISER||"";
   // Editing an imported audit plot: keep it in the audit set (push to Sheet later, deliberately).
   if(editingAudit!=null){
@@ -7424,7 +7523,7 @@ function areaXlsxOpen_(){ const ts=areaTracts_(), cur=propActiveTract_();
 let _repInfo=null, _repSeq=0;
 function repPrescLocal_(t){ try{ return JSON.parse((STORE&&STORE.getItem("fi_presc_"+String(t).toLowerCase()))||"{}")||{}; }catch(e){ return {}; } }
 function repOptsLoad_(){
-  const box=$("reportOpts"); if(!box) return; const t=$("reportTractSel").value, seq=++_repSeq;
+  const box=$("reportOpts"); if(!box) return; const t=$("reportTractSel").value, seq=++_repSeq; try{ gapRepLine_(t); }catch(e){}
   if(String(t).indexOf(AREA_ONLY_)===0){ _repInfo=null; box.innerHTML=`<div class="hint" style="padding:6px 0;line-height:1.45">No plots yet — <b>📊 Excel</b> downloads its compartment areas (m², ha, ac and adjusted ac, to 4 decimals) to this device.</div>`; return; }
   box.innerHTML=`<div class="hint" style="padding:4px 0">Reading ${t?esc(t)+"'s":"the"} plots…</div>`; _repInfo=null;
   jsonpAction_("exportinfo"+(t?"&tract="+encodeURIComponent(t):""), r=>{ if(seq!==_repSeq) return; _repInfo=(r&&r.ok)?r:{years:{},stands:[],presc:{}}; repOptsRender_(); });
@@ -10618,6 +10717,7 @@ function plotCardHtml_(p, an){
   let sample=""; Object.keys(PLOTCARD_SAMPLE_).forEach(k=>{ if(pcHas_(p[k])) sample+=pcRow_(PLOTCARD_SAMPLE_[k], pcVal_(p[k])); });
   // SAR & invasives (only observed)
   let sar=""; Object.keys(PLOTCARD_SAR_).forEach(k=>{ if(pcHas_(p[k])) sar+=pcRow_(PLOTCARD_SAR_[k], pcVal_(p[k])); });
+  if(Array.isArray(p._filled)&&p._filled.length) sar+=`<div style="padding:4px 0;color:#f0d48a;font-size:13px">Filled in from the tally: ${esc(p._filled.map(gapSetTxt_).join(" · "))}</div>`;
   // Pest / disease (only observed)
   let pest=""; Object.keys(PLOTCARD_PEST_).forEach(k=>{ if(pcHas_(p[k])) pest+=pcRow_(PLOTCARD_PEST_[k], pcVal_(p[k])); });
   // Site & management
