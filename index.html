@@ -1635,7 +1635,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-26 · v618";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-27 · v623";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7603,7 +7603,11 @@ function repCsRead_(){ const o={}; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i)
 function repCsSave_(){ let o=repCsRead_(); if(repInRep_("repC_0")&&repMsOut_()) o=msFtKeep_(o,repCsGet_()); try{ if(STORE){ STORE.setItem("fi_repCs",JSON.stringify(o)); } }catch(e){}
   repColsN_("repCsN","repC_",REP_CS_); }
 function repCsAll_(m){ const key=new Set(REP_CS_KEY_); REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repCsSave_(); }
-function repCsParam_(){ const on=[], g=repCsGet_(); let ms=false; let extra=false; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(c[0]==="Forest Type MI"){ ms=v; return; } if(REP_CS_OFF0_.indexOf(c[0])>=0){ if(v){ on.push(c[0]); extra=true; } return; } if(v) on.push(c[0]); });
+/* v623: Make Excel tapped while the page still says "Reading …'s plots…" has no ticks to read, so it goes by the remembered ones; for a
+   property outside the city those get the same change as the ticks would (v605), or York's column gives way to Mississauga's (Scout). rep = asked
+   from the report page; a client setup sends its own choices as they are */
+function repParamGet_(o, id, rep){ if(!rep||$(id)) return o; let out=false; try{ out=repMsOut_(); }catch(e){} return out?msFtFix_(o):o; }
+function repCsParam_(rep){ const on=[], g=repParamGet_(repCsGet_(),"repC_0",rep); let ms=false; let extra=false; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(c[0]==="Forest Type MI"){ ms=v; return; } if(REP_CS_OFF0_.indexOf(c[0])>=0){ if(v){ on.push(c[0]); extra=true; } return; } if(v) on.push(c[0]); });
   const w=$("repWord"); const word=w?w.checked:repWordOn_();
   return (!extra&&on.length===REP_CS_.length-REP_CS_OFF0_.length?"":"&csCols="+encodeURIComponent(JSON.stringify(on)))+(word?"&word=1":"")+(ms?"&msft=1":""); }
 /* v545 (Chris, 2026-12-09: "in the plot summary worksheet, the app should include plot comments and also have an ability to select
@@ -7630,7 +7634,7 @@ function repPsRead_(){ const o={}; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i)
 function repPsSave_(){ let o=repPsRead_(); if(repInRep_("repP_0")&&repMsOut_()) o=msFtKeep_(o,repPsGet_()); try{ if(STORE) STORE.setItem("fi_repPs",JSON.stringify(o)); }catch(e){}
   repColsN_("repPsN","repP_",REP_PS_); }
 function repPsAll_(m){ const key=new Set(REP_PS_KEY_); REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repPsSave_(); }
-function repPsParam_(){ const on=[], g=repPsGet_(); let ms=false; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(REP_CS_OFF0_.indexOf(c[0])>=0){ ms=v; return; } if(v) on.push(c[0]); });
+function repPsParam_(rep){ const on=[], g=repParamGet_(repPsGet_(),"repP_0",rep); let ms=false; REP_PS_.forEach((c,i)=>{ const x=$("repP_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(REP_CS_OFF0_.indexOf(c[0])>=0){ ms=v; return; } if(v) on.push(c[0]); });
   /* v574: the Mississauga forest type is off until ticked, and sent on its own (msftp=1) so the usual columns stay the full set */
   return (on.length===REP_PS_.length-REP_PS_.filter(c=>REP_CS_OFF0_.indexOf(c[0])>=0).length?"":"&psCols="+encodeURIComponent(JSON.stringify(on.length?on:["Plot"])))+(ms?"&msftp=1":"")+(repNoQlOn_()?"&noql=1":""); }      /* v577: noql */
 function repTabsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repTabs"))||"{}")||{}; }catch(e){ o={}; } return o; }      // {name:false} = left out
@@ -7713,7 +7717,7 @@ function repOptsParams_(){
   return q;
 }
 /* v540: the Excel button adds the worksheet choice (v561: the PDF too) */
-function repOptsParamsXlsx_(){ const q=repOptsParams_(); if(q===null) return null; const tb=repTabsParam_(); if(tb===null){ toast("Tick at least one worksheet",true); return null; } return q+tb+repCsParam_()+repPsParam_();
+function repOptsParamsXlsx_(){ const q=repOptsParams_(); if(q===null) return null; const tb=repTabsParam_(); if(tb===null){ toast("Tick at least one worksheet",true); return null; } return q+tb+repCsParam_(1)+repPsParam_(1);
 }
 function fetchTractList_(preselect){
   const cb="__tl"+Date.now(), sep=SCRIPT_URL.includes("?")?"&":"?", sc=document.createElement("script");
@@ -7740,7 +7744,7 @@ function repTracts_(){ const t=$("reportTractSel").value; if(String(t).indexOf(A
 function runReport(){ const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q+(how==="dl"?"&dl=1":"")); }
 function runReportPdf(){ const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q0=repOptsParams_(); if(q0===null) return;
   /* v561: the PDF is made from the client workbook, so it takes the same worksheets and columns as the Excel (none ticked: the usual ones) */
-  const q=q0+(repTabsParam_()||"")+repCsParam_()+repPsParam_(); closeReportModal(); emailSummaryPdf(t,q+(how==="dl"?"&dl=1":"")); }
+  const q=q0+(repTabsParam_()||"")+repCsParam_(1)+repPsParam_(1); closeReportModal(); emailSummaryPdf(t,q+(how==="dl"?"&dl=1":"")); }
 // Email the workbook (data + all summary tabs) to the person's own address. A tract analyses that property alone.
 /* ---------- v496: the export's progress, with "Send as is" ----------
    Chris (2026-11-24): pressing export gave no sign it was working or how far along it was, and no way to have the file
@@ -8137,7 +8141,8 @@ function treeBA(dbh){ return Math.PI/4*Math.pow(dbh/100,2); }   // m² per tree
    the stems that expand from a diameter; dividing full BA by sized stems raises the mean diameter of a
    tree nobody measured. */
 function qmdFromApp_(baHa,stemsHa){ return (baHa>0&&stemsHa>0)?100*Math.sqrt(baHa/(Math.PI/4*stemsHa)):0; }
-const HAB_LABEL={Sng:"Snags",CWD:"Coarse woody debris",CAV:"Cavity trees"};
+const SNAG_MIN_=10;   /* v623 (Chris, 2026-12-27: "Only 10 cm and over"), as SNAG_MIN_ in Code.gs */
+const HAB_LABEL={Sng:"Snags, 10 cm and over",CWD:"Coarse woody debris",CAV:"Cavity trees"};
 // Mirrors ageValue_ in Code.gs — keep the two in step or the device and the Sheet will disagree on age.
 function ageValue_(v){
   if(v==null||v==="") return null;
@@ -8156,7 +8161,7 @@ function computeStand(plots, includeSmall){
   const hab={}; PETT_SKIP.forEach(h=>hab[h]={count:0,baSum:0,stemsSum:0});
   plots.forEach(p=>{ plotTrees(p).forEach(t=>{
       const hb=structBucket_(t.sp);   // case-insensitive over all five codes, same as the Sheet
-      if(hb){ const H=hab[hb]; H.count++; H.baSum+=BAF; if(t.dbh) H.stemsSum+=BAF/treeBA(t.dbh); }   // habitat — kept out of live metrics
+      if(hb){ if(hb==="Sng"&&t.dbh!=null&&t.dbh<SNAG_MIN_) return; const H=hab[hb]; H.count++; H.baSum+=BAF; if(t.dbh) H.stemsSum+=BAF/treeBA(t.dbh); }   // habitat — kept out of live metrics
       // default: live metrics use trees ≥10 cm. A tree with no diameter is not known to be small, and
       // the prism did count it, so it stays in — see noDbh above.
       else { if(!includeSmall && t.dbh!=null && t.dbh<10) return;
