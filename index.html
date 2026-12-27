@@ -1638,7 +1638,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-27 · v635";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-27 · v637";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3541,7 +3541,7 @@ function gapSetTxt_(g){ const v=Object.keys(g.set||{}).map(f=>g.set[f]).join(", 
 function gapFillPlot_(d,was){ try{
   const old=was?gapTally_(was).map(g=>g.k):[], keep=((was&&Array.isArray(was._filled))?was._filled:[]).filter(g=>g&&g.set&&Object.keys(g.set).every(f=>String(d[f]||"")===String(g.set[f])));
   const now=gapTally_(d).filter(g=>!was||(old.indexOf(g.k)<0&&gapNone_(was[g.k])));
-  now.forEach(g=>Object.assign(d,g.set));
+  now.forEach(g=>{ if(g.k==="INVASP"&&!gapNone_(d.INVAQUAN)) delete g.set.INVAQUAN; Object.assign(d,g.set); });      // v637: an amount a person entered stays
   const all=keep.concat(now); if(all.length) d._filled=all; else delete d._filled;
   return now; }catch(e){ return []; } }
 function gapNote_(L){ if(L&&L.length) setTimeout(()=>{ try{ toast("Filled in from your tally — "+L.map(gapSetTxt_).join(" · ")); }catch(e){} },3200); }
@@ -8006,6 +8006,15 @@ function resumeDraft(){ let draft; try{ draft=JSON.parse(STORE.getItem(DRAFTKEY)
 function discardDraft(){ clearDraft(); $("draftRestore").style.display="none"; toast("Draft discarded"); }
 
 /* ---------- pre-submit validation ---------- */
+/* v637 (Chris, 2026-12-27: "If the user enters an invasive species but not the abundance, or enters the abundance without the species, do they
+   get prompted"): a name and its amount belong together. None counts as not entered. What the tally is about to fill in at Submit is not asked. */
+const PAIRS_=[{n:"INVASP",a:"INVAQUAN",t:"Other invasive",name:"species",amt:"amount"},{n:"PESTS",a:"PESTQUAN",t:"Pests",name:"pest",amt:"severity"},{n:"DISEASE",a:"DISEQUAN",t:"Disease",name:"disease",amt:"severity"}];
+function pairWarns_(d,was){ const e=Object.assign({},d); gapFillPlot_(e,was); const out=[];
+  PAIRS_.forEach(p=>{ const n=!gapNone_(e[p.n]), a=!gapNone_(e[p.a]); if(n===a) return;
+    if(n){ if(p.n==="DISEASE" && !gapNone_(e.RPD) && /\brpd\b|red pine decline/i.test(gapTxt_(e.DISEASE))) return;      // its severity is in Red pine decline
+      out.push({m:`${p.t}: ${gapTxt_(e[p.n])} is entered, but its ${p.amt} is missing.`,f:p.a}); }
+    else out.push({m:`${p.t}: the ${p.amt} is ${gapTxt_(e[p.a])}, but no ${p.name} is entered. Choose the ${p.name}, or set the ${p.amt} to None.`,f:p.n}); });
+  return out; }
 function validatePlot(d){
   const blocks=[], warns=[];
   const isAuditEdit = (typeof editingAudit!=="undefined" && editingAudit!=null);
@@ -8015,6 +8024,8 @@ function validatePlot(d){
     if(!String(d.STANDID||"").trim() || d.STANDID==="-") blocks.push({m:"Stand ID is required.",f:"STANDID"});
     if(!String(d.PLOTNUM||"").trim()) blocks.push({m:"Plot number is required.",f:"PLOTNUM"});
   }
+  /* v637: first, so that "Fill it in" goes to the missing half even when something else is left out on purpose */
+  warns.push(...pairWarns_(d, isAuditEdit?auditPlots[editingAudit]:editingIndex!=null?saved[editingIndex]:null));
   // DATE was checked by nothing at all before v344, which is how two plots reached the
   // Sheet with a blank date and nobody noticed until the data was audited.
   if(dateRestored_)
