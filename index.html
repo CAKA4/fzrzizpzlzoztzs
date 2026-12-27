@@ -1638,7 +1638,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-27 · v634";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-27 · v635";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3571,9 +3571,9 @@ function gapRender_(){ const b=$("gapBody"), r=_gap.r; if(!b||!r) return;
   h+=H(`2 · Described in words (${Q.filter(g=>!g.done).length})`);
   if(!Q.length) h+=`<div class="hint">Nothing to look at.</div>`;
   else h+=`<div class="hint" style="margin-bottom:8px;line-height:1.5">Read what the crew wrote, then tap how much there was, or No. Nothing is changed until you tap.</div>`+
-    Q.map((g,i)=>`<div ${card}>${gapWhere_(g)}<div><b>${esc(GAP_FULL_[g.name]||g.name||GAP_LBL_[g.k]||g.k)}</b> <small style="color:#8fae95">${g.name?esc(GAP_LBL_[g.k]||""):""}</small></div>`+
-      `<div style="margin:4px 0;color:#cfe6d4">${g.src==="ground"?"On the ground plant list: ":""}“${esc(g.text)}”</div>`+(g.note?`<div style="color:#f0d48a;font-size:13px">Take care: ${esc(g.note)}.</div>`:"")+
-      (g.done?`<div style="color:#7fd0a0;font-weight:700">${esc(g.done)}</div>`:`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${(g.opts==="a"?["Few","Small","Medium","Large"]:g.opts==="s"?["Low","Medium","High"]:[]).map(v=>B(i,v,v)).join("")}${g.opts?"":B(i,"yes","Yes, enter it")}${B(i,"no","No",1)}</div>`)+`</div>`).join("");
+    Q.map((g,i)=>`<div ${card}>${gapWhere_(g)}<div><b>${g.kind==="n"?"This is entered as an invasive species, but it is not a plant name the app knows":esc(GAP_FULL_[g.name]||g.name||GAP_LBL_[g.k]||g.k)}</b> <small style="color:#8fae95">${g.name?esc(GAP_LBL_[g.k]||""):""}</small></div>`+
+      `<div style="margin:4px 0;color:#cfe6d4">${g.src==="ground"?"On the ground plant list: ":""}“${esc(g.text)}”</div>`+(g.kind==="n"?`<div class="hint">It is left out of the reports for now. To enter the right plant, correct it on the plot.</div>`:"")+(g.note?`<div style="color:#f0d48a;font-size:13px">Take care: ${esc(g.note)}.</div>`:"")+
+      (g.done?`<div style="color:#7fd0a0;font-weight:700">${esc(g.done)}</div>`:`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${(g.opts==="a"?["Few","Small","Medium","Large"]:g.opts==="s"?["Low","Medium","High"]:[]).map(v=>B(i,v,v)).join("")}${g.opts?"":B(i,"yes",g.kind==="n"?"Not a plant: clear it":"Yes, enter it")}${B(i,"no",g.kind==="n"?"It is a plant: keep it":"No",1)}</div>`)+`</div>`).join("");
   if(D.length) h+=H(`3 · Filled in already (${D.length})`)+`<details><summary style="cursor:pointer;padding:6px 0;color:#cfe6d4">Show the list, or put one back</summary>`+
     D.map((g,i)=>`<div ${card}>${gapWhere_(g)}<div>${g.what.map(esc).join(" · ")}</div><div class="hint">${esc(g.why)}${g.by?" · "+esc(g.by):""}</div>`+(g.done?`<div style="color:#7fd0a0;font-weight:700">${esc(g.done)}</div>`:`<button type="button" class="btn ghost" style="margin-top:6px;padding:8px 12px" onclick="gapBack_(${i})">↩ Put back what it was</button>`)+`</div>`).join("")+`</details>`;
   b.innerHTML=h; }
@@ -3585,7 +3585,7 @@ function gapFillAll_(){ const r=_gap.r, t=_gap.t, seq=_gap.seq, b=$("gapFillBtn"
 let _gapQ=Promise.resolve();
 function gapSend_(q,g,ok){ g.done="Saving…"; gapKeep_(); _gapQ=_gapQ.then(()=>new Promise(res=>jsonp_(q+"&by="+encodeURIComponent(cruiser||""),(x,why)=>{ if(x&&x.ok) g.done=ok; else { delete g.done; toast(gapSay_(x,why),true); } gapKeep_(); res(); },90000))); }
 function gapKeep_(){ const s=$("dataSheetBody"), y=s?s.scrollTop:0, op=[...document.querySelectorAll("#gapBody details")].map(d=>d.open); gapRender_(); [...document.querySelectorAll("#gapBody details")].forEach((d,i)=>{ if(op[i]!=null) d.open=op[i]; }); if(s) s.scrollTop=y; }
-function gapAns_(i,v){ const g=_gap.r&&_gap.r.ask[i]; if(!g||g.done) return; gapSend_("action=gapanswer&id="+encodeURIComponent(g.id)+"&f="+g.k+"&v="+v,g,v==="no"?"✓ Left as it was":"✓ Entered"+(v==="yes"?"":": "+v)); }
+function gapAns_(i,v){ const g=_gap.r&&_gap.r.ask[i]; if(!g||g.done) return; gapSend_("action=gapanswer&id="+encodeURIComponent(g.id)+"&f="+g.k+"&v="+v,g,g.kind==="n"?(v==="no"?"✓ Kept as a plant":"✓ Cleared"):v==="no"?"✓ Left as it was":"✓ Entered"+(v==="yes"?"":": "+v)); }
 function gapBack_(i){ const g=_gap.r&&_gap.r.past[i]; if(!g||g.done) return; gapSend_("action=gapundo&id="+encodeURIComponent(g.id)+"&key="+encodeURIComponent(g.key),g,"✓ Put back"); }
 /* on the Excel panel: one line, only when something was missed; nothing waits for it */
 let _gapRep=0;
@@ -18972,8 +18972,8 @@ const RAW_FULL_ = { PlotID: "Plot record ID", SubmittedAt: "Received in the Shee
   AGE: "Age (years)", HT: "Height (m)", FLAG: "Edit flag", TEXTURE: "Soil texture", MOISTURE: "Soil moisture regime", DEPTH: "Soil depth", TOPOGRAPHY: "Topography",
   ROCKINESS: "Surface rockiness", ACCESS: "Access", HARVEST: "Harvest history", RENEWAL: "Renewal treatment", TENDING: "Tending treatment", COMMENT: "Crew comment",
   CC: "Canopy closure (%)", HTDBH: "Site tree diameter (cm)", AGECORED: "Site tree cored age (years)", HTSPP: "Site tree species", CAI: "Current annual increment",
-  X: "Longitude", Y: "Latitude", Z: "Elevation (m)", STBNDRY: "Near a stand boundary", STICNEST: "Stick nest", HERBS: "Herb cover (%)", MOSS: "Moss cover (%)",
-  GRASSEDG: "Grass and sedge cover (%)", GRNDSPEC: "Ground vegetation species", SAROSPEC: "Species at risk observed", DSV: "Dog-strangling vine",
+  X: "Longitude", Y: "Latitude", Z: "Elevation (m)", STBNDRY: "Near a stand boundary", STICNEST: "Stick nest", HERBS: "Herb cover, as entered by the crew", MOSS: "Moss cover, as entered by the crew",
+  GRASSEDG: "Grass and sedge cover, as entered by the crew", GRNDSPEC: "Ground vegetation species", SAROSPEC: "Species at risk observed", DSV: "Dog-strangling vine",
   EUROBUCK: "European buckthorn", GARLMUST: "Garlic mustard", MANIMAPL: "Manitoba maple", INVASP: "Other invasive species", INVAQUAN: "Invasive abundance",
   POISIVY: "Poison ivy", PHOTONUM: "Photo numbers", PESTS: "Pests", PESTQUAN: "Pest severity", DISEASE: "Disease", DISEQUAN: "Disease severity",
   RPD: "Red pine decline", TRACT: "Property", AGECLASS: "Age class (years)", CRUISER: "Cruiser", CRUISER_EMAIL: "Cruiser email",
