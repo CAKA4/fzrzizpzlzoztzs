@@ -1638,7 +1638,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-27 · v637";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-27 · v639";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -18682,7 +18682,7 @@ function msNotePick_(comments, kind, hand) {
   (comments || []).forEach(c => String(c == null ? "" : c).split(/(?<=[.!?;])\s+|\n+/).forEach(s => {
     s = s.trim().replace(/[.;,\s]+$/, ""); if (!s || !rx.test(s.replace(kind === "water" ? MS_WATER_NOT_RX_ : kind === "history" ? MS_HIST_NOT_RX_ : MS_WILD_NOT_RX_, " "))) return;
     if (kind === "history" && MS_ADVICE_RX_.test(s)) return;      // v592: advice ("Recommendation: … fill-plant", "could be planted") is not past use
-    const k = s.toLowerCase().replace(/\s+/g, " "); if (seen[k]) return; seen[k] = 1; out.push(s.charAt(0).toUpperCase() + s.slice(1)); }));
+    const k = s.toLowerCase().replace(/\s+/g, " "); if (seen[k]) return; seen[k] = 1; out.push((s.charAt(0).toUpperCase() + s.slice(1)).replace(/\bRPD\b/g, "red pine decline").replace(/\bCWD\b/g, "coarse woody debris")); }));      // v639: the crew's short forms in words
   let t = ""; for (const s of out) { if (t && t.length + s.length + 2 > 600) break; t += (t ? "; " : "") + s; }      // v628: whole sentences only
   return t; }
 /* one compartment's values: the Excel's row (Compartment Summary + Site Conditions), else the standanalysis feed, then the worked-out ones */
@@ -18715,6 +18715,7 @@ function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
   if(o.VTOTPETHA!==undefined) o.VHAFUEL=o.VTOTPETHA; if(o.VTOTPET!==undefined) o.VFUELTOT=o.VTOTPET;      /* Chris: "the fuel wood volumes are the total volumes" */
   ["SOILS","PHYSIO","LANDFORM"].forEach(k=>{ if(own[k]) o[k]=own[k]; });
   o.HYDRO=msNotePick_(own.notes, "water", own.HYDRO); o.HISTORY=msNotePick_(own.notes, "history", own.HISTORY);      /* v580 */
+  ["HYDRO","HISTORY"].forEach(k=>{ const x=cell(own.__ms,k); if(x!==undefined&&x!==null) o[k]=x; });      /* v639: as corrected for reports, when the script sends it */
   if(plotDates&&plotDates.length) o.INVEDATE=plotDates.slice().sort().pop();
   return o; }
 /* v593 (Chris, 2026-12-17: "I changed their land class manually in the app to meadow, and I don't think that got transferred over …
