@@ -252,6 +252,7 @@ try{ (function(){
   #railField{ grid-template-columns:repeat(2,52px); }
   body.bar-open .toast{ bottom:150px; }   /* above an editing bar, not on it */
   body.pw-open .toast{ bottom:auto; top:calc(64px + env(safe-area-inset-top)); }   /* v465: ＋ Set up's bar is taller — messages at the top */
+  body.xp-open .toast:not(.up){ bottom:auto; top:calc(64px + env(safe-area-inset-top)); }   /* v625: an export's progress panel has the bottom — messages under the top bar */
   .map-rail.edit-open #toolEdit{ border-color:#c8952a; color:#e8b84b; background:#1c2e14; }
   body.bar-open .map-drop, body.bar-open .map-chips, body.bar-open .map-legend{ display:none !important; }   /* an editing bar has the bottom of the screen */
   #dataSheet label:has(input[type=checkbox]), #infoSheet label:has(input[type=checkbox]){ text-transform:none; letter-spacing:0; }
@@ -642,8 +643,8 @@ try{ (function(){
     font-size:10px; padding:0 4px; border-radius:4px }
   .toast{ position:fixed; left:50%; bottom:98px; transform:translateX(-50%) translateY(20px); opacity:0;
     background:#05221350; background:#0a3320; border:1px solid #2f9d59; color:#dffbe9; padding:11px 18px; border-radius:999px;
-    font-size:13.5px; font-weight:600; z-index:5700; transition:opacity .25s,transform .25s; pointer-events:none; box-shadow:0 8px 26px rgba(0,0,0,.5);
-    border-radius:12px; width:max-content; max-width:min(92vw,520px); text-align:center; line-height:1.4; }      /* v470: a bar, not a big oval */      /* v599: this note was never closed, so everything down to the v474 note was ignored — no message at the bottom of the screen has shown since v470 */
+    font-size:13.5px; font-weight:600; z-index:100001; transition:opacity .25s,transform .25s; pointer-events:none; box-shadow:0 8px 26px rgba(0,0,0,.5);
+    border-radius:12px; width:max-content; max-width:min(92vw,520px); text-align:center; line-height:1.4; }      /* v470: a bar, not a big oval; v625: above every page and panel (5700 was behind the export panel, the nursery screens and the darkening of a pop-up on the map) */      /* v599: this note was never closed, so everything down to the v474 note was ignored — no message at the bottom of the screen has shown since v470 */
   .toast.show{ opacity:1; transform:translateX(-50%) translateY(0) }
   .toast.up{ bottom:auto; top:calc(12px + env(safe-area-inset-top)); }
   .toast.err{ background:#2a1813; border-color:#5a3324; color:#ffd9c9 }
@@ -1635,7 +1636,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-27 · v624";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-27 · v625";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7757,7 +7758,9 @@ function xpOpen_(job, tract, what){ xpClose_(true); let el=$("xpPanel");
   _xp={job, tract:tract||"", pdf:!!(what&&what.pdf), want:(what&&what.dl)?"dl":"mail", t0:Date.now(), stage:"Starting", done:null, total:null, stopping:false, finished:false, timer:null, hidden:false};
   xpAwake_(); xpRender_(); _xp.timer=setInterval(xpPoll_, 3000); setTimeout(xpPoll_, 1200); }
 function xpFmt_(ms){ const s=Math.max(0,Math.round(ms/1000)); return s<60?s+" s":Math.floor(s/60)+" min "+String(s%60).padStart(2,"0")+" s"; }
-function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; if(_xp.hidden){ el.style.display="none"; return; } el.style.display="block";
+/* v625 (Chris, 2026-12-27: "I saw a message popup periodically at the bottom but it was hidden"): while the panel is up, messages go to the top */
+function xpUp_(on){ try{ document.body.classList.toggle("xp-open",!!on); }catch(e){} }
+function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; xpUp_(!_xp.hidden); if(_xp.hidden){ el.style.display="none"; return; } el.style.display="block";
   const X=_xp, many=String(X.tract||"").split("\n").filter(Boolean).length, notes=/^Writing (compartment notes|the property descriptions)$/.test(X.stage)&&X.total, pct=notes?Math.round(100*(X.done||0)/X.total):null;
   const thing=X.pdf?"PDF":"Workbook", asIs=X.want==="dl"?"⬇ Download as is now":"✉ Send as is now", asIsOn=X.want==="dl"?"Finishing as is…":"Sending as is…";
   const title=X.finished?(X.cancelled?"✕ Cancelled":X.ok?(X.dl?"✓ "+thing+" downloaded":"✓ "+thing+" emailed"):"✗ Export stopped"):"📗 Preparing "+(many>3?many+" properties":X.tract?"“"+esc(X.tract).replace(/\n/g,", ")+"”":"all properties")+"…";
@@ -7839,7 +7842,7 @@ function xpDone_(job, resp){ if(!_xp||_xp.job!==job) return; clearInterval(_xp.t
   const n=resp&&resp.notes; _xp.dl=!!(resp&&resp.dl); _xp.msg=_xp.ok&&_xp.dl?("Saved to this device"+(resp.photosDone!=null?" with "+resp.photosDone+" photo"+(resp.photosDone===1?"":"s")+" (one zip)":"")):_xp.ok?("Sent to "+(resp.to||"you")+(n&&n.total?" · compartment notes "+n.written+" of "+n.total+(n.stopped?" (sent as is — export again to finish them)":""):"")):((resp&&resp.error)||"Couldn't make the report");
   if(_xp.hidden&&!_xp.ok) _xp.hidden=false; xpRender_(); if(_xp.ok) setTimeout(()=>{ if(_xp&&_xp.job===job) xpClose_(); }, 12000);
   if(_xpNext) setTimeout(()=>{ const f=_xpNext; _xpNext=null; if(f) f(); }, 2500); }
-function xpClose_(quiet){ if(_xp){ clearInterval(_xp.timer); xpSleep_(); } _xp=null; const el=$("xpPanel"); if(el) el.style.display="none"; }
+function xpClose_(quiet){ if(_xp){ clearInterval(_xp.timer); xpSleep_(); } _xp=null; xpUp_(false); const el=$("xpPanel"); if(el) el.style.display="none"; }
 function xpJob_(){ return "x"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function emailReport(tract, extra, onDone){      /* v579: onDone(ok, error) — the client setup's list says how it went */
   if(!connected){ toast("Connect to a Sheet first",true); return; }
@@ -14783,7 +14786,9 @@ function propSync_(then, opts){
       /* v420: a property whose compartments came down from the Sheet without an outline gets one from them (Chris, 2026-10-13:
          Pefferlaw showed its compartments when chosen and nothing at all otherwise) */
       /* v421: an outline saved as several parcels is dissolved to its perimeter (once; the dissolved one is saved back) */
-      try{ Object.keys(np).forEach(k=>{ const pr=np[k]; if(!pr||!Array.isArray(pr.boundary)||pr.boundary.length<2) return; const d=bndDissolve_(pr.boundary); if(d!==pr.boundary&&d.length<pr.boundary.length){ propBndSet_(d, "parcel lines dissolved", pr.tract); } }); }catch(e){}
+      /* v625: an outline made from compartments keeps its separate woodlots. They were joined here as if they were parcels, sent to the Sheet, then
+         made again from the compartments and sent again: at every sync, with a message each time, and some stayed joined */
+      try{ Object.keys(np).forEach(k=>{ const pr=np[k]; if(!pr||!Array.isArray(pr.boundary)||pr.boundary.length<2) return; const onC=pr.bndAuto||bndOnComps_(pr.tract,pr.boundary), d=onC?bndDissolveWhy_(pr.boundary,true).rings:bndDissolve_(pr.boundary); if(d!==pr.boundary&&d.length<pr.boundary.length){ propBndSet_(d, onC?"the compartments":"parcel lines dissolved", pr.tract, true); } }); }catch(e){}
       try{ if(propShapesOk){ const seen={}; Object.values(ns).forEach(c=>{ const k=propK_(c.tract); if(seen[k]) return; seen[k]=1; const pr=PROPS.props[k]; if(!pr||!(Array.isArray(pr.boundary)&&pr.boundary.length)||pr.bndAuto){ try{ propAutoOutline_(c.tract,true); }catch(e){} } }); } }catch(e){}      // v432: one tract failing no longer skips the rest
       try{ if(propShapesOk){ const d=csDedupe_(scope?r.scope:null), ks=Object.keys(d); if(ks.length) setTimeout(()=>toast("Removed duplicate compartments: "+ks.map(k=>k+" ×"+d[k]).join(", ")),1200); } }catch(e){}      // v438
       propPersist_(); try{ mnRender_(); }catch(e){} try{ csRender_(); }catch(e){} try{ ftRender_(); }catch(e){} try{ lnRender_(); }catch(e){} try{ ovRender_(); }catch(e){} fin(true);
@@ -15123,7 +15128,8 @@ function propSaveForm_(thenSummary){
   try{ lioEnsure_(f.prop.tract,false,true); }catch(e){}
   if(thenSummary) propShowSummary_(f.prop.tract); else propRender_();
 }
-function propBndSet_(rings, what, tract){
+/* v625: `quiet` — made or tidied in the background (a sync, the map being drawn), so no message; false = the outline was that already */
+function propBndSet_(rings, what, tract, quiet){
   const t=tract||_ppTract; if(!t) return;
   try{ const fromC=/compartments/.test(what||""), d=fromC?(bndDissolveWhy_(rings,true).rings||rings):bndDissolve_(rings); if(d!==rings&&!fromC){ what=(what||"")+" (parcel lines dissolved)"; } if(d&&d.length) rings=d; }catch(e){}      // v421; v520: every part of one made from compartments
   if(rings.length>200){ toast("That outline has "+rings.length+" separate parts — more than the Sheet keeps (200). Use a file with just the property's outline.",true); return; }
@@ -15140,13 +15146,16 @@ function propBndSet_(rings, what, tract){
     if(pts>max){ const keep=max/pts; rings=rings.map(r=>{ const n=Math.max(4,Math.floor(r.length*keep)), step=r.length/n, o=[];
       for(let i=0;i<n;i++) o.push(r[Math.floor(i*step)]); return o; }); } }
   rings=rings.map(r=>r.map(q=>[+Number(q[0]).toFixed(6),+Number(q[1]).toFixed(6)]));
+  /* v625: compared as it is saved (dissolved and thinned) — compared before that, a detailed outline was saved and announced again each time */
+  if(/compartments/.test(what||"")){ try{ if(JSON.stringify((propGet_(t)||{}).boundary)===JSON.stringify(rings)) return false; }catch(e){} }
   propSaveLocal_({tract:t, boundary:rings}, null);
   if(!/compartments/.test(what)){ try{ const k=propK_(t); if(PROPS.props[k]) delete PROPS.props[k].bndAuto; }catch(e){} }
   /* v597 (Chris, 2026-12-24: David, Kim's details "disappears and shows Tom Charter Memorial Park"): a sync remakes the outlines of other
      properties too, and each one was drawn into the open Property details form. Only the form's own property is drawn (and spoken of) here. */
-  if(!_ppTract || propK_(t)===propK_(_ppTract)){ toast("Property outline set from "+what); propRender_(true); }
+  if(!_ppTract || propK_(t)===propK_(_ppTract)){ if(!quiet) toast("Property outline set from "+what); propRender_(true); }
   try{ lioEnsure_(t,false,true); }catch(e){}
   try{ pwOutlineSaved_(t); }catch(e){}      // v465: ＋ Set up goes on to the compartments
+  return true;
 }
 function propUseFile_(id){ if(!id) return; const f=(boundFiles||[]).find(x=>x.id===id); if(!f) return;
   const rings=[]; (f.features||[]).forEach(ft=>featPolys_(ft).forEach(pg=>pg.forEach(r=>{ if(r&&r.length>=3) rings.push(r); })));   // holes too: the area is worked out even-odd
@@ -20737,7 +20746,8 @@ function propAutoOutline_(tract, quiet){
   if(has && !p.bndAuto) return false;
   const r=propOutlineFromComps_(t); if(!r.rings.length){ if(!quiet) toast("No outline could be made from the compartments: "+r.why,true); return false; }
   if(has && JSON.stringify(p.boundary)===JSON.stringify(r.rings.map(rg=>rg.map(q=>[+Number(q[0]).toFixed(6),+Number(q[1]).toFixed(6)])))) return false;      // unchanged
-  propBndSet_(r.rings, "the compartments"+(r.why?" ("+r.why+" — check it)":""), t); { const k=propK_(t); if(PROPS.props[k]) PROPS.props[k].bndAuto=true; propPersist_(); }
+  const set=propBndSet_(r.rings, "the compartments"+(r.why?" ("+r.why+" — check it)":""), t, quiet); { const k=propK_(t); if(PROPS.props[k]) PROPS.props[k].bndAuto=true; propPersist_(); }
+  if(set===false) return false;      // v625: unchanged
   try{ lioRender_(); }catch(e){}
   return true;
 }
