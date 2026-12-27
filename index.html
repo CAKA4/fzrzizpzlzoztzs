@@ -1636,7 +1636,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-27 · v629";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-27 · v630";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7537,7 +7537,7 @@ const REP_TABS_=[["Property Description","Property description (written summary)
   ["Quality Breakdown","Quality Breakdown"],["DBH Range","DBH Range (what comes out, what stays)"],["Regeneration","Regeneration"],["Ground Vegetation","Ground Vegetation"],
   ["Site Conditions","Site Conditions"],["Wildlife Habitat","Wildlife Habitat"],["Species by Tract","Species by property"],["Species List","Species List"],
   ["Plantation Survival","Plantation Survival (when a survival report is added)"],["Plot Data","Plot Data (every field recorded at each plot)"],
-  ["Data Dictionary","Data Dictionary (what each column means; its shapefile field names)"],["Sampling Error","Sampling error — for foresters: ± on basal area, volume and species shares, and how it is worked out (off unless ticked)"],["Past Inventory Comparison","Past inventory comparison — each compartment's archived (past) inventory beside the current one, with the change (off unless ticked; see Menu → 💾 → 🗄 Past inventories)"],["Plonski & Stocking","Plonski tables and the stocking method"],["Petawawa Volume","Petawawa volume equations (how each tree's volume is worked out)"]];
+  ["Data Dictionary","Data Dictionary (what each column means; its shapefile field names)"],["Sampling Error","Sampling error — for foresters: ± on basal area, volume and species shares, and how it is worked out (off unless ticked)"],["Past Inventory Comparison","Past inventory comparison — each compartment's archived (past) inventory beside the current one, with the change (off unless ticked; see Menu → 💾 → 🗄 Past inventories)"],["Plonski & Stocking","Plonski tables and the stocking method"],["Petawawa Volume","Petawawa volume equations (how each tree's volume is worked out)"],["Volume Variables","Volume variables — what each compartment's volume is worked out from, with formulas you can change (off unless ticked)"]];
 /* v577 (Chris, 2026-12-14: "i like how the fields are categorized in the geodatabase fields to select … use the same categories for the
    excel compartment and plot summaries pick list of fields"): the Compartment Summary and Plot Summary columns are listed under the
    geodatabase list's headings (GX_CF_), in its order; Location is the Plot Summary's own. Display only — the worksheets keep their order. */
@@ -7636,7 +7636,7 @@ function repPsParam_(){ const on=[], g=repPsGet_(); let ms=false; REP_PS_.forEac
   return (on.length===REP_PS_.length-REP_PS_.filter(c=>REP_CS_OFF0_.indexOf(c[0])>=0).length?"":"&psCols="+encodeURIComponent(JSON.stringify(on.length?on:["Plot"])))+(ms?"&msftp=1":"")+(repNoQlOn_()?"&noql=1":""); }      /* v577: noql */
 function repTabsGet_(){ let o={}; try{ o=JSON.parse((STORE&&STORE.getItem("fi_repTabs"))||"{}")||{}; }catch(e){ o={}; } return o; }      // {name:false} = left out
 /* v545: the Sampling Error worksheet is for the foresters — left out unless ticked ({"Sampling Error":true}) */
-const REP_TABS_OPTIN_=new Set(["Sampling Error","Past Inventory Comparison"]);      // v576: the comparison too
+const REP_TABS_OPTIN_=new Set(["Sampling Error","Past Inventory Comparison","Volume Variables"]);      // v576: the comparison too
 function repTabOn_(off,name){ return REP_TABS_OPTIN_.has(name)?off[name]===true:off[name]!==false; }
 function repTabsHtml_(){ const off=repTabsGet_(), lbl='style="display:flex;align-items:center;gap:8px;padding:4px 0;margin:0;font-size:14px;color:#e8f0e6;text-transform:none;letter-spacing:normal;font-weight:400"';
   const n=REP_TABS_.filter(t=>repTabOn_(off,t[0])).length;
