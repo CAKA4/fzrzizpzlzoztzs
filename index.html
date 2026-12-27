@@ -1636,7 +1636,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-27 · v626";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-27 · v629";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -18542,18 +18542,23 @@ function gxCfSave_(list){ try{ STORE&&STORE.setItem("fi_gxcols",JSON.stringify(l
    carry no wildlife field, and a few past-use words no longer catch ordinary ones ("Burning bush", "leaf litter", "fill in with native
    species", a fence that is only there now). */
 const MS_HYDRO_RX_ = /\b(creek\w*|streams?|stream ?bed|stream ?bank\w*|river\w*|brooks?|watercourses?|waterway\w*|tributar\w*|ponds?|pools?|puddl\w*|wetlands?|swamp\w*|marsh\w*|bogs?|fens?|flood\w*|standing water|water ?table|ground ?water|seep\w*|ditch\w*|culverts?|riffles?|drain\w*|bull?rush\w*|cattail\w*|phragmites|vernal|ephemeral|wet|wetter|saturated|water(?:'s)?)\b/i;
-const MS_WATER_NOT_RX_ = /\b(river|swamp|water|marsh|bog)[\s-]+(white[\s-]+)?(birch|maple|oak|elm|ash|hickory|tupelo|willow|milkweed|cedar|spruce|rose|aster|candles|marigold|laurel|cranberry|rosemary|horsetail|smartweed|plantain|hemlock|parsnip|lily|lilies|grass|grasses)\b/gi;
-const MS_ADVICE_RX_ = /^recommend|\b(recommend\w*|should|could|would|need to|needs to)\b/i;
+const MS_WATER_NOT_RX_ = /\bpossibly\b[^.;]{0,20}\b(ground ?)?water\b( reservoirs?)?|\b(river|swamp|water|marsh|bog)[\s-]+(white[\s-]+)?(birch|maple|oak|elm|ash|hickory|tupelo|willow|milkweed|cedar|spruce|rose|aster|candles|marigold|laurel|cranberry|rosemary|horsetail|smartweed|plantain|hemlock|parsnip|lily|lilies|grass|grasses)\b/gi;
+/* v628 (the North York copy, Chris 2026-12-27): "Past use" listed any sentence with "clearing", "no boulders", "in the cut rows" or "filled with fern",
+   was cut off in mid-sentence, and "No stick nests were seen" stood under wildlife. These phrases are taken out before a sentence is tested;
+   advice about a future harvest is not past use; the list ends at a whole sentence. */
+const MS_ADVICE_RX_ = /^recommend|\b(recommend\w*|should|could|would|must|need to|needs to|can be|due for|ready for|scheduled?( for)?|no point in|worth it to|before (the )?(harvest\w*|cutting)|if (a |any |the )?harvest\w*|final harvest|next harvest|unclear)\b/i;
+const MS_HIST_NOT_RX_ = /\b(no|not|without|few|occasional)\b[^.;,]{0,30}\bboulders?\b|\bshelterwood\b|\bfilled (in )?(with|by) (?!.{0,20}(garbage|trash|rubble|debris|concrete|gravel|construction|brick|litter|soil|fill))|(?<!\b(land|road|historical|historic|past|previous) )\bclearings?\b(?! (of|for) )|\bcleared (areas?|pathways?)\b|\b(in|along|between|within)( some of)?( the| these)? cut rows?\b|\bcut rows? are filled\b|\b(leaf|needle)( and needle)? litter\b|\blitter from the nest\b|\bcut (off|through)\b|\bharvest (machines?|bowl)\b|\bharvestable\b|\b(no|without)\b[^.;]{0,40}\bash borer\b|\bash borer is suspected\b|\bplantation[- ](grass|style)\b|\b(nearby|adjacent|into|towards?)\b[^.;]{0,40}\bplantations?\b|\bno planted\b|\bstump up-?turns?\b|\bstumpy\b/gi;
+const MS_WILD_NOT_RX_ = /\b(no|without)\b[^.;]{0,30}\b(nests?|dens?|burrows?|scat|droppings|tracks|birds?|wildlife)\b|\b(suitable|suited|conducive|ideal|favou?rable) (for|to)\b[^.;]*/gi;
 const MS_WILD_RX_ = /\b(songbirds?|birds?|woodpeckers?|owls?|hawks?|heron\w*|ducks?|geese|goose|deer|coyotes?|fox(es)?|beavers?|muskrats?|raccoons?|squirrels?|chipmunks?|rabbits?|hares?|groundhogs?|skunks?|turtles?|snakes?|frogs?|toads?|salamanders?|nests?|dens?|burrows?|scat|droppings|(deer|animal|coyote|fox) (tracks|trails?|beds?)|browse[ds]?|browsing|bee ?hives?|hives?|wasps?|hornets?|butterfl\w*|monarchs?|bats?)\b/i;
 const MS_HIST_RX_ = /\b(encampment\w*|homeless|shelter|homestead|foundation|former|old (house|barn|farm|field|fence|road|building|driveway|orchard|path|trail)|fill\b(?![- ](in|plant)\b)|filled|dump\w*|garbage|trash|(?<!leaf )litter|rubble|concrete (slabs?|foundations?|pads?|rubble|blocks?|debris)|stumps?|cut\b(?! down through)|cutting|logged|logging|harvest\w*|thinned|ash borer|eab\b|planted|plantation|plantings?|storm|blowdown|windthrow|fire\b|burn(ed|t)?\b|mowed|mowing|cleared|clearing|vehicle\w*|(page[- ]?wire|barbed[- ]?wire|wire|old|rusted|fallen) fence\w*|fence ?(lines?|rows?)|grazing|pasture|orchard|construction|boulders?|restor\w*)/i;
 function msNotePick_(comments, kind, hand) {
   const h = String(hand == null ? "" : hand).trim(); if (h) return h;
   const rx = kind === "history" ? MS_HIST_RX_ : kind === "wildlife" ? MS_WILD_RX_ : MS_HYDRO_RX_, seen = {}, out = [];
   (comments || []).forEach(c => String(c == null ? "" : c).split(/(?<=[.!?;])\s+|\n+/).forEach(s => {
-    s = s.trim().replace(/[.;,\s]+$/, ""); if (!s || !rx.test(kind === "water" ? s.replace(MS_WATER_NOT_RX_, " ") : s)) return;
+    s = s.trim().replace(/[.;,\s]+$/, ""); if (!s || !rx.test(s.replace(kind === "water" ? MS_WATER_NOT_RX_ : kind === "history" ? MS_HIST_NOT_RX_ : MS_WILD_NOT_RX_, " "))) return;
     if (kind === "history" && MS_ADVICE_RX_.test(s)) return;      // v592: advice ("Recommendation: … fill-plant", "could be planted") is not past use
     const k = s.toLowerCase().replace(/\s+/g, " "); if (seen[k]) return; seen[k] = 1; out.push(s.charAt(0).toUpperCase() + s.slice(1)); }));
-  let t = out.join("; "); if (t.length > 600) { t = t.slice(0, 600); t = t.slice(0, Math.max(t.lastIndexOf(" "), 400)) + " …"; }
+  let t = ""; for (const s of out) { if (t && t.length + s.length + 2 > 600) break; t += (t ? "; " : "") + s; }      // v628: whole sentences only
   return t; }
 /* one compartment's values: the Excel's row (Compartment Summary + Site Conditions), else the standanalysis feed, then the worked-out ones */
 function gxCfValues_(cs, site, a, ha0, plotDates, own){ own=own||{};
