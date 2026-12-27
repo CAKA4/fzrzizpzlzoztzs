@@ -1635,7 +1635,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-26 · v622";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-27 · v624";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -7737,8 +7737,11 @@ function repMoreToggle_(d){ if(d&&d.open&&d._keep){ d._keep=false; return; } if(
 function repTracts_(){ const t=$("reportTractSel").value; if(String(t).indexOf(AREA_ONLY_)===0) return t; const more=[...document.querySelectorAll(".repMt")].filter(i=>i.checked).map(i=>i.value).filter(v=>v&&v!==t);
   if(!t) return more.join("\n");
   return more.length?[t].concat(more).join("\n"):t; }
-function runReport(){ const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q+(how==="dl"?"&dl=1":"")); }
-function runReportPdf(){ const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } const q0=repOptsParams_(); if(q0===null) return;
+/* v623: Make Excel or PDF tapped while the page still says "Reading …'s plots…": the lists are drawn first, so the ticks sent are the ones
+   the page would have shown. Before, the remembered ticks went as they were, and Scout's file had Mississauga's forest type, not York's. */
+function repEarly_(){ if($("reportOpts")&&!$("repC_0")){ _repInfo=_repInfo||{years:{},stands:[],presc:{}}; repOptsRender_(); } }
+function runReport(){ const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } repEarly_(); const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q+(how==="dl"?"&dl=1":"")); }
+function runReportPdf(){ const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } repEarly_(); const q0=repOptsParams_(); if(q0===null) return;
   /* v561: the PDF is made from the client workbook, so it takes the same worksheets and columns as the Excel (none ticked: the usual ones) */
   const q=q0+(repTabsParam_()||"")+repCsParam_()+repPsParam_(); closeReportModal(); emailSummaryPdf(t,q+(how==="dl"?"&dl=1":"")); }
 // Email the workbook (data + all summary tabs) to the person's own address. A tract analyses that property alone.
@@ -8165,7 +8168,8 @@ function treeBA(dbh){ return Math.PI/4*Math.pow(dbh/100,2); }   // m² per tree
    the stems that expand from a diameter; dividing full BA by sized stems raises the mean diameter of a
    tree nobody measured. */
 function qmdFromApp_(baHa,stemsHa){ return (baHa>0&&stemsHa>0)?100*Math.sqrt(baHa/(Math.PI/4*stemsHa)):0; }
-const HAB_LABEL={Sng:"Snags",CWD:"Coarse woody debris",CAV:"Cavity trees"};
+const SNAG_MIN_=10;   /* v623 (Chris, 2026-12-27: "Only 10 cm and over"), as SNAG_MIN_ in Code.gs */
+const HAB_LABEL={Sng:"Snags, 10 cm and over",CWD:"Coarse woody debris",CAV:"Cavity trees"};
 // Mirrors ageValue_ in Code.gs — keep the two in step or the device and the Sheet will disagree on age.
 function ageValue_(v){
   if(v==null||v==="") return null;
@@ -8184,7 +8188,7 @@ function computeStand(plots, includeSmall){
   const hab={}; PETT_SKIP.forEach(h=>hab[h]={count:0,baSum:0,stemsSum:0});
   plots.forEach(p=>{ plotTrees(p).forEach(t=>{
       const hb=structBucket_(t.sp);   // case-insensitive over all five codes, same as the Sheet
-      if(hb){ const H=hab[hb]; H.count++; H.baSum+=BAF; if(t.dbh) H.stemsSum+=BAF/treeBA(t.dbh); }   // habitat — kept out of live metrics
+      if(hb){ if(hb==="Sng"&&t.dbh!=null&&t.dbh<SNAG_MIN_) return; const H=hab[hb]; H.count++; H.baSum+=BAF; if(t.dbh) H.stemsSum+=BAF/treeBA(t.dbh); }   // habitat — kept out of live metrics
       // default: live metrics use trees ≥10 cm. A tree with no diameter is not known to be small, and
       // the prism did count it, so it stays in — see noDbh above.
       else { if(!includeSmall && t.dbh!=null && t.dbh<10) return;
