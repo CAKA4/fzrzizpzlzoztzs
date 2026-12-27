@@ -1332,6 +1332,7 @@ try{ (function(){
         <button type="button" data-adv="1" onclick="closeMore();openFullAnalysis('main')">📈 Look at the summary tables<span class="msub">All the analysis tables from the Sheet, on the screen</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openDataTable()">▦ Every plot, in a table<span class="msub">Every field of every plot</span></button>
         <button type="button" data-adv="1" onclick="closeMore();gapOpen_()">🔎 Missed entries<span class="msub">Species at risk, invasives, pests and disease that were tallied or described, but not entered in their own field</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();wrdOpen_()">🗣 Misheard words in comments<span class="msub">Words the dictation got wrong. You approve each change; a species is never changed by itself</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openPlotFinder()">👥 Who did which plots<span class="msub">Each crew member's plots, and when</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openNoteGen()">✎ Write the compartment summaries<span class="msub">Writes a summary for every compartment that doesn't have one yet — they appear in the reports</span></button>
       </details>
@@ -1504,6 +1505,7 @@ try{ (function(){
     <div><label class="n">Property / tract</label><select id="reportTractSel" onchange="repOptsLoad_();var d=document.getElementById('repMore'); if(d) d.open=false;"></select>
       <details id="repMore" ontoggle="repMoreToggle_(this)" style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">＋ More properties in the same report <span style="color:#8fae95;font-size:12px">(with All properties above: only the ticked ones)</span></summary><div id="repMoreList" onchange="repMsSync_()" style="max-height:180px;overflow:auto;padding:4px 2px"></div><div style="font-size:11px;color:#8fae95">Ticked properties are summarised together with the one chosen above (a survival report needs one property).</div></details></div>
     <div id="repGaps"></div>
+    <div id="repWords"></div>
     <div id="reportOpts" style="max-height:46vh;overflow:auto;margin-top:6px"></div>
     <div id="reportDlv"></div>
     <div class="modal-actions">
@@ -1636,7 +1638,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-27 · v632";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-27 · v633";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3590,6 +3592,58 @@ let _gapRep=0;
 function gapRepLine_(t){ const n=++_gapRep, b=$("repGaps"); if(!b) return; b.innerHTML=""; if(String(t).indexOf(AREA_ONLY_)===0) return;
   jsonp_("action=gapcheck&brief=1&tract="+encodeURIComponent(t||""), r=>{ if(n!==_gapRep||!(r&&r.ok)||!(r.sure+r.ask)) return;
     b.innerHTML=`<button type="button" class="btn ghost" style="width:100%;text-align:left;margin:8px 0;padding:10px;border-color:#7a6a2a;color:#f0e2b0;white-space:normal;font-size:13.5px;line-height:1.4" onclick="closeReportModal();gapOpen_(this.dataset.t)">🔎 ${[r.sure?`${r.sure} missed ${r.sure===1?"entry":"entries"} shown by the tally`:"",r.ask?`${r.ask} described in words`:""].filter(Boolean).join(", ")}. Look at them before making the report ›</button>`; b.firstChild.dataset.t=t||""; },60000); }
+/* ☰ Menu → Misheard words (v633 — Chris, 2026-12-27: "The app lists words that look misheard and you approve each change. It never changes a
+   species by itself."). Opening the page only lists; the check of new comments starts on a tap; each change is one tap, and can be put back. */
+let _wrd={t:"",r:null,seq:0,run:0};
+function wrdOpen_(t){
+  if(!connected){ toast("Connect to a Sheet first",true); return; }
+  if(isOffline()){ toast("Needs a connection — the Sheet does the checking",true); return; }
+  if(t==null) t=propActiveTract_()||""; const ts=propTracts_(); if(t && !ts.some(x=>propK_(x)===propK_(t))) ts.unshift(t);
+  showDataSheet_("🗣 Misheard words",
+    `<div style="font-size:14px;line-height:1.5;color:#cfe6d4;margin-bottom:10px">Words in the crews' comments that the dictation seems to have got wrong. Nothing is changed until you tap.</div>`+
+    `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="wrdT" onchange="wrdLoad_(this.value)" style="width:100%;padding:10px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,t,"All properties")}</select><div id="wrdBody"></div>`,"words");
+  wrdLoad_(t); }
+function wrdLoad_(t){ const seq=++_wrd.seq, box=$("wrdBody"); _wrd.t=t; _wrd.r=null; _wrd.run=0; if(box) box.innerHTML=`<div class="hint">Reading the comments on the Sheet…</div>`;
+  jsonp_("action=wordslist&tract="+encodeURIComponent(t), (r,why)=>{ if(seq!==_wrd.seq) return; const b=$("wrdBody"); if(!b) return;
+    if(!(r&&r.ok)){ b.innerHTML=`<div class="hint">The Sheet did not answer (${esc((r&&(r.message||r.error))||why||"error")}). Try again in a moment.</div><button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="wrdLoad_(_wrd.t)">↻ Try again</button>`; return; }
+    _wrd.r=r; wrdRender_(); },90000); }
+function wrdWhere_(g){ return `<b style="color:#eafae8">${esc(g.s||"?")} plot ${esc(g.p||"?")}</b>${_wrd.t?"":` <small style="color:#8fae95">${esc(g.t)}</small>`}`; }
+/* the sentence around the words, not the whole comment */
+function wrdCut_(s,end){ s=String(s||""); if(s.length<=110) return esc(s); return end?"…"+esc(s.slice(-100).replace(/^\S*\s/,"")):esc(s.slice(0,100).replace(/\s\S*$/,""))+"…"; }
+function wrdRender_(){ const b=$("wrdBody"), r=_wrd.r; if(!b||!r) return;
+  const card='style="border:1px solid #2a4030;border-radius:10px;padding:10px;margin:0 0 8px;font-size:14px;line-height:1.45"', H=x=>`<div style="font:700 16px system-ui;color:#eafae8;margin:16px 0 6px">${x}</div>`;
+  const X=r.wait.map((g,i)=>({g,i})), W=X.filter(x=>!x.g.plant), P=X.filter(x=>x.g.plant), D=r.past, n=L=>L.filter(x=>!x.g.done).length, old='style="background:#5a2f1c;color:#ffd9c2;border-radius:4px;padding:0 3px"', nu='style="background:#1f5a33;color:#d6ffe2;border-radius:4px;padding:0 3px"';
+  const one=({g,i})=>`<div ${card}>${wrdWhere_(g)}`+(g.kind==="wording"
+      ?`<div class="hint" style="margin-top:4px">What the crew's phone wrote:</div><div style="color:#cfe6d4">“${esc(g.from)}”</div><div class="hint" style="margin-top:6px">Suggested wording:</div><div style="color:#cfe6d4">“${esc(g.to)}”</div>`
+      :`<div style="margin:4px 0;color:#cfe6d4">“${wrdCut_(g.pre,1)}<span ${old}>${esc(g.from)}</span>${wrdCut_(g.post,0)}”</div><div>Change to <b ${nu}>${esc(g.to)}</b></div>`)+
+      (g.plant?`<div style="color:#f0d48a;font-size:13px;margin-top:4px">Take care, this changes the plant: ${esc(g.plant)}.</div>`:"")+
+      (g.done?`<div style="color:#7fd0a0;font-weight:700;margin-top:6px">${esc(g.done)}</div>`:`<div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="btn ghost" style="flex:1;padding:10px 8px" onclick="wrdAns_(${i},'yes')">Change it</button><button type="button" class="btn ghost" style="flex:1;padding:10px 8px;opacity:.85" onclick="wrdAns_(${i},'no')">Leave it</button></div>`)+`</div>`;
+  let h="";
+  if(_wrd.run) h+=`<div class="hint" style="padding:10px;border:1px solid #33623a;border-radius:10px">Reading the comments: ${r.left} left. Keep this page open.</div>`;
+  else if(r.left) h+=r.key?`<button type="button" class="btn submit" style="width:100%" onclick="wrdRun_()">Check ${r.left} new ${r.left===1?"comment":"comments"}</button><div class="hint" style="margin-top:4px">Only looks for misheard words. It changes nothing.</div>`:`<div class="hint">${r.left} new ${r.left===1?"comment has":"comments have"} not been checked: the writing service is not set up on this Sheet.</div>`;
+  else h+=`<div class="hint">Every comment has been checked.</div>`;
+  h+=H(`1 · Words that look misheard (${n(W)})`)+(W.length?W.map(one).join(""):`<div class="hint">Nothing to look at.</div>`);
+  if(P.length) h+=H(`2 · A plant would change (${n(P)})`)+`<div class="hint" style="margin-bottom:8px;line-height:1.5">Change these only if you are sure which plant the crew meant.</div>`+P.map(one).join("");
+  if(D.length) h+=H(`${P.length?3:2} · Changed already (${D.length})`)+`<details><summary style="cursor:pointer;padding:6px 0;color:#cfe6d4">Show the list, or put one back</summary>`+
+    D.map((g,i)=>`<div ${card}>${wrdWhere_(g)}<div>“${esc(g.from)}” → “${esc(g.to)}”</div>${g.by?`<div class="hint">${esc(g.by)}</div>`:""}`+(g.done?`<div style="color:#7fd0a0;font-weight:700">${esc(g.done)}</div>`:`<button type="button" class="btn ghost" style="margin-top:6px;padding:8px 12px" onclick="wrdBack_(${i})">↩ Put back what it was</button>`)+`</div>`).join("")+`</details>`;
+  b.innerHTML=h; }
+/* reads the new comments in stages; leaving the page or choosing another property stops it, and what was read is kept */
+function wrdRun_(){ const seq=_wrd.seq, t=_wrd.t; if(_wrd.run||!_wrd.r) return; _wrd.run=1; wrdKeep_();
+  const open=()=>seq===_wrd.seq&&$("wrdBody")&&$("dataSheet").style.display==="flex", end=(m,bad)=>{ if(seq===_wrd.seq){ _wrd.run=0; wrdLoad_(t); } if(m) toast(m,bad); };
+  let found=0; const step=()=>jsonp_("action=wordsread&tract="+encodeURIComponent(t),(x,why)=>{
+    if(!(x&&x.ok)) return end(gapSay_(x,why),true); found+=x.found; if(!open()) return end(""); if(_wrd.r) _wrd.r.left=x.left; wrdKeep_();
+    if(x.left&&!x.stuck) step(); else end(found?`${found} ${found===1?"suggestion":"suggestions"} to look at`:"No misheard words found"); },120000);
+  step(); }
+let _wrdQ=Promise.resolve();
+function wrdSend_(q,g,ok){ g.done="Saving…"; wrdKeep_(); _wrdQ=_wrdQ.then(()=>new Promise(res=>jsonp_(q+"&row="+g.row+"&id="+encodeURIComponent(g.id)+"&by="+encodeURIComponent(cruiser||""),(x,why)=>{ if(x&&x.ok) g.done=ok; else { delete g.done; toast(gapSay_(x,why),true); } wrdKeep_(); res(); },90000))); }
+function wrdKeep_(){ const s=$("dataSheetBody"), y=s?s.scrollTop:0, op=[...document.querySelectorAll("#wrdBody details")].map(d=>d.open); wrdRender_(); [...document.querySelectorAll("#wrdBody details")].forEach((d,i)=>{ if(op[i]!=null) d.open=op[i]; }); if(s) s.scrollTop=y; }
+function wrdAns_(i,v){ const g=_wrd.r&&_wrd.r.wait[i]; if(!g||g.done) return; wrdSend_("action=wordsanswer&v="+v,g,v==="no"?"✓ Left as it was":"✓ Changed"); }
+function wrdBack_(i){ const g=_wrd.r&&_wrd.r.past[i]; if(!g||g.done) return; wrdSend_("action=wordsundo",g,"✓ Put back"); }
+/* on the Excel panel: one line when suggestions wait or new comments were not checked; nothing waits for it */
+let _wrdRep=0;
+function wrdRepLine_(t){ const n=++_wrdRep, b=$("repWords"); if(!b) return; b.innerHTML=""; if(String(t).indexOf(AREA_ONLY_)===0) return;
+  jsonp_("action=wordslist&brief=1&tract="+encodeURIComponent(t||""), r=>{ if(n!==_wrdRep||!(r&&r.ok)||!(r.wait+r.left)) return;
+    b.innerHTML=`<button type="button" class="btn ghost" style="width:100%;text-align:left;margin:8px 0;padding:10px;border-color:#7a6a2a;color:#f0e2b0;white-space:normal;font-size:13.5px;line-height:1.4" onclick="closeReportModal();wrdOpen_(this.dataset.t)">🗣 ${[r.wait?`${r.wait} misheard-word ${r.wait===1?"suggestion":"suggestions"} for the comments`:"",r.left?`${r.left} new ${r.left===1?"comment":"comments"} not checked for misheard words`:""].filter(Boolean).join(", ")}. Look before making the report ›</button>`; b.firstChild.dataset.t=t||""; },60000); }
 function finalizeSubmit(d){
   d._sent=false; d._ts=nowStr();
   gapNote_(gapFillPlot_(d, editingAudit!=null?auditPlots[editingAudit]:editingIndex!=null?saved[editingIndex]:null));
@@ -7524,7 +7578,7 @@ function areaXlsxOpen_(){ const ts=areaTracts_(), cur=propActiveTract_();
 let _repInfo=null, _repSeq=0;
 function repPrescLocal_(t){ try{ return JSON.parse((STORE&&STORE.getItem("fi_presc_"+String(t).toLowerCase()))||"{}")||{}; }catch(e){ return {}; } }
 function repOptsLoad_(){
-  const box=$("reportOpts"); if(!box) return; const t=$("reportTractSel").value, seq=++_repSeq; try{ gapRepLine_(t); }catch(e){}
+  const box=$("reportOpts"); if(!box) return; const t=$("reportTractSel").value, seq=++_repSeq; try{ gapRepLine_(t); }catch(e){} try{ wrdRepLine_(t); }catch(e){}
   if(String(t).indexOf(AREA_ONLY_)===0){ _repInfo=null; box.innerHTML=`<div class="hint" style="padding:6px 0;line-height:1.45">No plots yet — <b>📊 Excel</b> downloads its compartment areas (m², ha, ac and adjusted ac, to 4 decimals) to this device.</div>`; return; }
   box.innerHTML=`<div class="hint" style="padding:4px 0">Reading ${t?esc(t)+"'s":"the"} plots…</div>`; _repInfo=null;
   jsonpAction_("exportinfo"+(t?"&tract="+encodeURIComponent(t):""), r=>{ if(seq!==_repSeq) return; _repInfo=(r&&r.ok)?r:{years:{},stands:[],presc:{}}; repOptsRender_(); });
@@ -10024,7 +10078,7 @@ function tidyComments_(){
   jsonp_("action=tidycomments&tract="+encodeURIComponent(t), (r,why)=>{
     if(!r){ toast("The Sheet did not answer ("+(why||"error")+") — it may still be working; try again in a few minutes",true); return; }
     if(!r.ok){ toast(r.error||"The Sheet could not tidy the comments",true); return; }
-    toast("Comments tidied: "+(r.changed||0)+" reworded, "+(r.unchanged||0)+" already clear"+(r.skipped?", "+r.skipped+" done before":"")+(r.left?" — "+r.left+" still to do: press it again":"")+(r.failed?" ("+r.failed+" not answered)":""));
+    toast("Comments tidied: "+(r.changed||0)+" reworded, "+(r.unchanged||0)+" already clear"+(r.held?", "+r.held+" kept as dictated because the plant would change (see Misheard words)":"")+(r.skipped?", "+r.skipped+" done before":"")+(r.left?" — "+r.left+" still to do: press it again":"")+(r.failed?" ("+r.failed+" not answered)":""));
     try{ if(typeof autoRestore_==="function") autoRestore_(true); }catch(e){} }, 330000);
 }
 function compRptOne_(stand){
