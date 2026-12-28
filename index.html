@@ -655,6 +655,13 @@ try{ (function(){
     .rep.tree{ grid-template-columns:1.3fr .85fr 1fr } .rep.tree .del{ grid-column:3; justify-self:end; width:42px }
   }
   @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+  /* v652 (Chris, 2026-12-28: "can this be more visible perhaps flashing so the user knows to wait?"): while the Sheet is being read, an amber box
+     with a turning ring that brightens and dims (slowly, well under 3 flashes a second); steady where the device asks for less motion */
+  .waitbox{ display:flex; align-items:center; gap:14px; margin:10px 0; padding:14px; border:2px solid #ffc247; border-radius:12px; background:#4a3508; color:#fff3d6; font:400 16px/1.35 system-ui; animation:waitFlash 1.3s ease-in-out infinite; }
+  .waitbox b{ display:block; font-size:18px; color:#fff; }
+  .waitbox i{ flex:none; box-sizing:border-box; width:30px; height:30px; border:4px solid rgba(255,255,255,.25); border-top-color:#ffc247; border-radius:50%; animation:fiSpin 1s linear infinite; }
+  @keyframes waitFlash{ 0%,100%{ background:#2b1f06; border-color:#8a6416 } 50%{ background:#6e4c08; border-color:#ffd06b } }
+  @media (prefers-reduced-motion:reduce){ .waitbox, .waitbox i{ animation:none } }
   /* v474: species · DBH · quality get the row; class and logs only when switched on or already filled */
   #treeRows .rep.tree{ grid-template-columns:1.6fr 1fr 1.15fr auto; }
   #treeRows .cpnote{ grid-column:1/-1; align-items:center; gap:10px; font:600 13px/1.3 system-ui; color:#ffd7d0; } #treeRows .cpnote span{ flex:1; }      /* v599 */
@@ -1640,7 +1647,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-28 · v651";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-28 · v652";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3577,7 +3584,7 @@ function gapOpen_(t){
     `<div style="font-size:14px;line-height:1.5;color:#cfe6d4;margin-bottom:10px">Species at risk, invasives, pests and disease that a plot's tally or comment shows, but that were not entered in their own field.</div>`+
     `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="gapT" onchange="gapLoad_(this.value)" style="width:100%;padding:10px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,t,"All properties")}</select><div id="gapBody"></div>`,"gaps"); try{ propRegion_("gapT"); }catch(e){}
   gapLoad_(t); }
-function gapLoad_(t){ const seq=++_gap.seq, box=$("gapBody"); _gap.t=t; _gap.r=null; if(box) box.innerHTML=`<div class="hint">Reading the plots on the Sheet…</div>`;
+function gapLoad_(t){ const seq=++_gap.seq, box=$("gapBody"); _gap.t=t; _gap.r=null; if(box) box.innerHTML=waitBox_("Reading the plots on the Sheet…");
   jsonp_("action=gapcheck&tract="+encodeURIComponent(t), (r,why)=>{ if(seq!==_gap.seq) return; const b=$("gapBody"); if(!b) return;
     if(!(r&&r.ok)){ b.innerHTML=`<div class="hint">The Sheet did not answer (${esc((r&&(r.message||r.error))||why||"error")}). Try again in a moment.</div><button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="gapLoad_(_gap.t)">↻ Try again</button>`; return; }
     _gap.r=r; gapRender_(); },90000); }
@@ -3631,7 +3638,7 @@ function htOpen_(t,go){
     `<div style="font-size:14px;line-height:1.5;color:#cfe6d4;margin-bottom:10px">Heights that look too short or too tall for the size of the tree. For each one, choose whether to correct it, keep using it, or leave it out.</div>`+
     (go?"":`<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="htT" onchange="htLoad_(this.value)" style="width:100%;padding:10px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,t,"All properties")}</select>`)+`<div id="htBody"></div>`,"heights"); if(go) $("dataSheetDone").textContent="Cancel"; else try{ propRegion_("htT"); }catch(e){}
   htLoad_(t); }
-function htLoad_(t){ const seq=++_ht.seq, box=$("htBody"); _ht.t=t; _ht.r=null; if(box) box.innerHTML=`<div class="hint">Reading the plots on the Sheet…</div>`;
+function htLoad_(t){ const seq=++_ht.seq, box=$("htBody"); _ht.t=t; _ht.r=null; if(box) box.innerHTML=waitBox_("Reading the plots on the Sheet…");
   jsonp_("action=htcheck&tract="+encodeURIComponent(t), (r,why)=>{ if(seq!==_ht.seq) return; const b=$("htBody"); if(!b) return;
     if(!(r&&r.ok)){ b.innerHTML=`<div class="hint">The Sheet did not answer (${esc((r&&(r.message||r.error))||why||"error")}). Try again in a moment.</div><button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="htLoad_(_ht.t)">↻ Try again</button>`+(_ht.go?`<button type="button" class="btn submit" style="width:100%;margin-top:8px" onclick="htGo_()">Make the report anyway</button>`:""); return; }
     htOutKeep_(t,r.out); _ht.r=r; htRender_(); },90000); }
@@ -3688,7 +3695,7 @@ function wrdOpen_(t){
     `<div style="font-size:14px;line-height:1.5;color:#cfe6d4;margin-bottom:10px">Words in the crews' comments that the dictation seems to have got wrong. Nothing is changed until you tap.</div>`+
     `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="wrdT" onchange="wrdLoad_(this.value)" style="width:100%;padding:10px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,t,"All properties")}</select><div id="wrdBody"></div>`,"words"); try{ propRegion_("wrdT"); }catch(e){}
   wrdLoad_(t); }
-function wrdLoad_(t){ const seq=++_wrd.seq, box=$("wrdBody"); _wrd.t=t; _wrd.r=null; _wrd.run=0; if(box) box.innerHTML=`<div class="hint">Reading the comments on the Sheet…</div>`;
+function wrdLoad_(t){ const seq=++_wrd.seq, box=$("wrdBody"); _wrd.t=t; _wrd.r=null; _wrd.run=0; if(box) box.innerHTML=waitBox_("Reading the comments on the Sheet…");
   jsonp_("action=wordslist&tract="+encodeURIComponent(t), (r,why)=>{ if(seq!==_wrd.seq) return; const b=$("wrdBody"); if(!b) return;
     if(!(r&&r.ok)){ b.innerHTML=`<div class="hint">The Sheet did not answer (${esc((r&&(r.message||r.error))||why||"error")}). Try again in a moment.</div><button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="wrdLoad_(_wrd.t)">↻ Try again</button>`; return; }
     _wrd.r=r; wrdRender_(); },90000); }
@@ -4305,7 +4312,9 @@ function fetchJson_(action, cb, ms){
    redeploy". Nothing was wrong with the deployment: the three callers that pass parameters this way
    - the plots shapefile export, the compartments shapefile export, and the imported-plots-in-main
    toggle - had never worked. fetchJson_ has always split correctly; this is the same split. */
-function jsonpAction_(action, cb){
+/* v652: the flashing "Please wait" shown while the Sheet is read (what: already escaped) */
+function waitBox_(what){ return `<div class="waitbox" role="status"><i aria-hidden="true"></i><span><b>Please wait</b>${what}</span></div>`; }
+function jsonpAction_(action, cb, fail){      /* v652: fail (optional) runs when no answer came, so a page does not go on saying "Please wait" */
   const amp=String(action).indexOf("&");
   const name_=amp>=0?String(action).slice(0,amp):String(action);   // the action itself
   const rest_=amp>=0?String(action).slice(amp):"";                 // "&set=main", kept intact
@@ -4314,13 +4323,13 @@ function jsonpAction_(action, cb){
   const clean=()=>{ try{ delete window[name]; }catch(e){} if(sc.parentNode) sc.parentNode.removeChild(sc); };
   window[name]=r=>{ if(settled) return; settled=true; try{ netOk_(); }catch(e){} try{ cb(r); }finally{ clean(); } };
   sc.onerror=()=>{ if(settled) return; settled=true; clean();
-    toast("Couldn't reach the Sheet. Your plots are safe on this device and will go up later.",true); };
+    toast("Couldn't reach the Sheet. Your plots are safe on this device and will go up later.",true); if(fail) fail(); };
   // If the script loads but never calls back (old deployment returns plain text), catch it after a wait.
   /* v566: a slow Sheet (a cold start, a long job) is not a failure — after 12 s it says it is still waiting, and gives up only at 90 s
      (it gave up at 12 s, threw away the answer that came a moment later, and listed "may need redeploying" in Connection) */
   setTimeout(()=>{ if(!settled) toast("Still waiting for the Sheet — it can take a little while…"); }, 12000);
   setTimeout(()=>{ if(settled) return; settled=true; clean();
-    toast("No response from the Sheet. Your plots are safe on this device and will go up later.",true); }, 90000);
+    toast("No response from the Sheet. Your plots are safe on this device and will go up later.",true); if(fail) fail(); }, 90000);
   sc.src=SCRIPT_URL+sep+tokQ_()+"action="+encodeURIComponent(name_)+rest_+"&callback="+name;
   document.body.appendChild(sc);
   toast("Working in the Sheet…");
@@ -7436,11 +7445,11 @@ function archOpen_(t){
   showInfoSheet_("🗄 Past inventories",
     `<div style="font-size:13px;line-height:1.5;color:#cfe6d4;margin-bottom:8px">When new plots replace an old inventory, <b>archive</b> the old plots. They are kept on the Sheet (the Archived Plots tab), but the results, reports and exports use the current plots only. You can still see them on the map, compare them in Excel, and bring them back.</div>`+
     `<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="archT" onchange="archLoad_(this.value)" style="width:100%;padding:8px;border-radius:8px;margin-bottom:10px">${propOptsHtml_(ts,t,null)}</select>`+
-    `<div id="archBody"><div class="hint">Reading the Sheet…</div></div>`);
+    `<div id="archBody">${waitBox_("Reading the Sheet…")}</div>`);
   try{ propRegion_("archT"); }catch(e){} archLoad_(($("archT")||{}).value||t);
 }
 function archLoad_(t){
-  const seq=++_arch.seq; _arch.t=t; _arch.info=null; const box=$("archBody"); if(box) box.innerHTML=`<div class="hint">Reading ${esc(t)}’s plots on the Sheet…</div>`;
+  const seq=++_arch.seq; _arch.t=t; _arch.info=null; const box=$("archBody"); if(box) box.innerHTML=waitBox_(`Reading ${esc(t)}’s plots on the Sheet…`);
   jsonp_("action=archived&plots=1&tract="+encodeURIComponent(t), (r,why)=>{ if(seq!==_arch.seq) return;
     if(!(r&&r.ok)){ if(box) box.innerHTML=`<div class="hint">The Sheet did not answer (${esc((r&&r.error)||why||"error")}). Try again in a moment.</div>`; return; }
     _arch.info=r; archRender_(); });
@@ -7672,8 +7681,9 @@ function repPrescLocal_(t){ try{ return JSON.parse((STORE&&STORE.getItem("fi_pre
 function repOptsLoad_(){
   const box=$("reportOpts"); if(!box) return; const t=repOne_(), seq=++_repSeq, skip=repReg_()&&!t?AREA_ONLY_:t; try{ htRepLine_(skip); }catch(e){} try{ gapRepLine_(skip); }catch(e){} try{ wrdRepLine_(skip); }catch(e){}      /* v634: with a region, those two lines would count every property */
   if(String(t).indexOf(AREA_ONLY_)===0){ _repInfo=null; box.innerHTML=`<div class="hint" style="padding:6px 0;line-height:1.45">No plots yet — <b>📊 Excel</b> downloads its compartment areas (m², ha, ac and adjusted ac, to 4 decimals) to this device.</div>`; return; }
-  box.innerHTML=`<div class="hint" style="padding:4px 0">Reading ${t?esc(t)+"'s":"the"} plots…</div>`; _repInfo=null;
-  jsonpAction_("exportinfo"+(t?"&tract="+encodeURIComponent(t):""), r=>{ if(seq!==_repSeq) return; _repInfo=(r&&r.ok)?r:{years:{},stands:[],presc:{}}; repOptsRender_(); });
+  box.innerHTML=waitBox_(`Reading ${t?esc(t)+"'s":"the"} plots…`); _repInfo=null;
+  jsonpAction_("exportinfo"+(t?"&tract="+encodeURIComponent(t):""), r=>{ if(seq!==_repSeq) return; _repInfo=(r&&r.ok)?r:{years:{},stands:[],presc:{}}; repOptsRender_(); },
+    ()=>{ if(seq!==_repSeq||_repInfo) return; box.innerHTML=`<div class="hint" style="padding:4px 0">The Sheet did not answer. Try again in a moment.</div><button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="repOptsLoad_()">↻ Try again</button>`; });
 }
 /* v540 (Chris, 2026-12-07: "when creating the excel file in analyse and email report show a picklist of worksheets to include /
    exclude in the excel file – not all need to be provided to the client"). The ticks are kept on this device; untick any the
