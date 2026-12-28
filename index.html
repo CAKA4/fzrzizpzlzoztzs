@@ -1640,7 +1640,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-28 · v649";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-28 · v650";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -2966,6 +2966,14 @@ function regenCount_(){ let n=0;
   return n; }
 // A plot with nothing in the overstory and nothing in the regen sub-plot: the case worth asking about.
 function plotIsBare_(d){ return !(d._trees!=null?d._trees:treeCount()) && !regenCount_(); }
+/* v650 (Chris, 2026-12-28: "Yes, ask at Submit"): one tree tallied and nothing recorded about the plot around it — Robinson 80b plots 14 and 15
+   were a butternut's location each, and counted as full plots. What describes that tree or the place (height, age, pest, species at risk,
+   comment, photo) does not make it a sample plot, so it does not stop the question; a cover of 0 does, because someone looked. */
+const PLOT_ROUND_=["CC","HERBS","MOSS","GRASSEDG","GRNDSPEC","TEXTURE","MOISTURE","DEPTH","TOPOGRAPHY","ROCKINESS","HARVEST","RENEWAL","TENDING"],
+  PLOT_ROUND_INV_=["DSV","EUROBUCK","GARLMUST","MANIMAPL","POISIVY","INVASP"];      // these start at None, which is not an entry
+function plotOneTree_(d){ if((d._trees!=null?d._trees:treeCount())!==1) return false;
+  const has=k=>String(d[k]==null?"":d[k]).trim()!=="";
+  return !PLOT_ROUND_.some(has) && !PLOT_ROUND_INV_.some(k=>!gapNone_(d[k])) && !Object.keys(d).some(k=>/^(ADRGN|EARGN|SHRUB)(SP|N)\d$/.test(k) && has(k)); }
 // Live-tree count for the top-of-form summary: excludes snags, cavity trees and coarse woody debris.
 function liveTreeCount(){ const ST=["SNG","CWD","CAV","SNAG","CAVITY"]; let n=0;
   [...treeRows.children].forEach(r=>{ const sp=String(r.querySelector(".t_sp").value||"").trim().toUpperCase(); const s=r.querySelector(".t_s").value; if((sp||s)&&ST.indexOf(sp)<0) n++; }); return n; }
@@ -3425,7 +3433,7 @@ function submitPlot(){
   const {blocks,warns}=validatePlot(d);
   if(blocks.length){ showValidate(blocks,warns,null); return; }
   const go=()=>{ if(warns.length){ showValidate([],warns,()=>finalizeSubmit(d)); return; } finalizeSubmit(d); };
-  if(plotIsBare_(d)) askIncludeBare_(d,go); else go();
+  if(plotIsBare_(d)) askIncludeBare_(d,go); else if(plotOneTree_(d)) askIncludeOne_(d,go); else go();
 }
 /* A plot with no trees and no regen is either a real opening (a measured zero that belongs in the
    analysis) or an entry with nothing in it. Only the person standing there can tell, so ask. The
@@ -3450,11 +3458,24 @@ function askIncludeBare_(d,then){
     ()=>{ if(_bareCtx_){ _bareCtx_=null; toast("Not submitted — choose include or leave out"); } });
   _bareCtx_={d:d,then:then};
 }
+/* v650: the same choice for a plot with one tree and nothing else */
+function askIncludeOne_(d,then){
+  let t=""; for(let i=1;i<=28;i++){ const sp=String(d["T"+i+"SP"]||"").trim(), s=String(d["T"+i+"S"]||"").trim(); if(sp||s){ t=(sp?(spNameForCode_(sp)||sp):"")+(s?", "+s+" cm":""); break; } }
+  showInfoSheet_("Only one tree recorded",
+    `<div style="color:#e8f0e6;font-size:14px;line-height:1.5;margin-bottom:10px">`+
+    `This plot has one tree${t?` (<b>${esc(t)}</b>)`:""} and nothing else: no regeneration, shrubs, crown closure or ground cover.</div>`+
+    `<div style="color:#a9c9b0;font-size:13px;line-height:1.5;margin-bottom:10px">`+
+    `If you only marked where this tree is, leave the plot out. Counted as a full plot, it usually lowers the compartment's averages. The plot is saved either way.</div>`+
+    `<button type="button" onclick="_bareAnswer_('Y')" style="display:block;width:100%;text-align:left;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:14px">✓ Include in the analysis — a full plot with only one tree in it</button>`+
+    `<button type="button" onclick="_bareAnswer_('N')" style="display:block;width:100%;text-align:left;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #7a5a2f;background:#2a1f12;color:#e8f0e6;font:inherit;font-size:14px">⊘ Leave out of the analysis — only marking this tree</button>`,
+    ()=>{ if(_bareCtx_){ _bareCtx_=null; toast("Not submitted — choose include or leave out"); } });
+  _bareCtx_={d:d,then:then};
+}
 let _bareCtx_=null;
 function _bareAnswer_(v){
   const c=_bareCtx_; _bareCtx_=null; closeInfoSheet_();
   if(!c) return;
-  plotInAnalysis=v; c.d.INANALYSIS=v;
+  c.d.INANALYSIS=v;      // v650: this submission only. Kept for the form, "leave out" stayed on a plot completed after "Fill it in", without a word
   if(v==="N") toast("Plot saved, left out of the analysis");
   c.then();
 }
