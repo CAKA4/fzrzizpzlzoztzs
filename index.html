@@ -1640,7 +1640,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-28 · v645";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-28 · v647";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3619,15 +3619,15 @@ function htGo_(){ const go=_ht.go; _ht.go=null; closeDataSheet_(); if(go) go(); 
 function htRender_(){ const b=$("htBody"), r=_ht.r; if(!b||!r) return;
   const card='style="border:1px solid #2a4030;border-radius:10px;padding:10px;margin:0 0 8px;font-size:14px;line-height:1.45"', H=x=>`<div style="font:700 16px system-ui;color:#eafae8;margin:16px 0 6px">${x}</div>`, one=String(_ht.t||"")&&String(_ht.t).indexOf("\n")<0;
   const where=g=>`<b style="color:#eafae8">${esc(g.s||"?")} plot ${esc(g.p||"?")}</b>${one?"":` <small style="color:#8fae95">${esc(g.t)}</small>`}`, nm=c=>{ try{ return spNameForCode_(c)||c; }catch(e){ return c; } }, B=(L,i,v,l)=>`<button type="button" class="btn ghost" style="flex:1 1 30%;min-width:92px;padding:10px 6px" onclick="htAns_('${L}',${i},'${v}')">${l}</button>`;
-  const say=g=>`<div style="margin:4px 0"><b>${esc(g.h)} m recorded</b>${g.e?`, about ${esc(g.e)} m expected`:""}</div><div class="hint">${g.d?`Height tree: ${esc(nm(g.sp))}, ${esc(g.d)} cm diameter`:g.top?`Largest trees on the plot: ${esc(g.top)}`:""}</div>`+(g.swap?`<div style="color:#f0d48a;font-size:13px">The height and the diameter may have been switched.</div>`:"")+(g.note?`<details><summary style="cursor:pointer;padding:4px 0;color:#cfe6d4;font-size:13px">The crew's comment</summary><div style="color:#cfe6d4;font-size:13px">“${esc(g.note)}”</div></details>`:"");
+  const say=g=>`<div style="margin:4px 0"><b>${esc(g.h)} m recorded</b>${g.e?`, about ${esc(g.e)} m expected`:""}</div><div class="hint">${g.d?`Height tree: ${esc(nm(g.sp))}, ${esc(g.d)} cm diameter`:g.top?`Largest trees on the plot: ${esc(g.top)}`:""}</div>`+htWhy_(g,nm)+(g.note?`<details><summary style="cursor:pointer;padding:4px 0;color:#cfe6d4;font-size:13px">The crew's comment</summary><div style="color:#cfe6d4;font-size:13px">“${esc(g.note)}”</div></details>`:"");
   const form=(L,g,i)=>`<div style="display:flex;gap:8px;align-items:flex-end;margin-top:8px"><label style="flex:1;font-size:12px;color:#8fae95">Height (m)<input id="htNh" type="number" inputmode="decimal" min="1" max="60" step="0.5" value="${esc(g.h)}" style="width:100%;margin-top:3px"></label>${g.d?`<label style="flex:1;font-size:12px;color:#8fae95">Diameter (cm)<input id="htNd" type="number" inputmode="decimal" min="1" max="200" step="1" value="${esc(g.d)}" style="width:100%;margin-top:3px"></label>`:""}</div><div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="btn submit" style="flex:1" onclick="htSave_('${L}',${i})">Save the correction</button><button type="button" class="btn ghost" style="flex:1" onclick="htEdit_('${L}',${i},0)">Cancel</button></div>`;
   const line=(L,g,i)=>`<div ${card}>${where(g)}${say(g)}`+(g.done?`<div style="color:#7fd0a0;font-weight:700;margin-top:6px">${esc(g.done)}</div>`:g.ed?form(L,g,i):
-    L==="open"?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${B(L,i,"edit","✎ Correct it")}${B(L,i,"keep","Keep using it")}${B(L,i,"exclude","Leave it out")}</div>`:
+    L==="open"?(g.fix?`<button type="button" class="btn submit" style="width:100%;margin-top:8px;white-space:normal" onclick="htFix_(${i})">${g.fix.k==="switch"?"Yes, switch them":"Yes, correct it"}: ${esc(g.fix.h)} m tall${g.fix.k==="switch"?`, ${esc(g.fix.d)} cm across`:""}</button>`:"")+`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${B(L,i,"edit",g.fix?"✎ Type it":"✎ Correct it")}${B(L,i,"keep","Keep using it")}${B(L,i,"exclude","Leave it out")}</div>`:
     `<div style="color:#7fd0a0;font-weight:700;margin-top:6px">${g.c==="keep"?"✓ Kept":"✓ Left out"}</div><button type="button" class="btn ghost" style="margin-top:6px;padding:8px 12px" onclick="htAns_('${L}',${i},'ask')">↩ Decide again</button>`)+`</div>`;
   const left=r.open.filter(g=>!g.done).length, saving=r.open.concat(r.done).some(g=>g.done==="Saving…"), go=_ht.go?`<button type="button" class="btn submit" style="width:100%;margin:10px 0"${saving?" disabled":""} onclick="htGo_()">${saving?"Saving…":left?`Make the report without deciding on ${left===1?"this one":"these "+left}`:"✓ Make the report"}</button>`:"";
   let h=H(`To decide (${left})`);
   if(!r.open.length) h+=`<div class="hint">Every height fits its tree, or has been decided.</div>`;
-  else h+=`<div class="hint" style="margin-bottom:8px;line-height:1.5"><b>Correct it</b> changes the plot on the Sheet. <b>Keep using it</b> and <b>Leave it out</b> don't: the crew's entry stays as it was, and the choice is remembered for later reports. Until you choose, the height counts in the average height.</div>`+r.open.map((g,i)=>line("open",g,i)).join("");
+  else h+=`<div class="hint" style="margin-bottom:8px;line-height:1.5">${r.open.some(g=>g.fix)?"Where the likely mistake is clear, the app suggests the correction. Nothing changes until you tap it. ":""}<b>Correct it</b> changes the plot on the Sheet. <b>Keep using it</b> and <b>Leave it out</b> don't: the crew's entry stays as it was, and the choice is remembered for later reports. Until you choose, the height counts in the average height.</div>`+r.open.map((g,i)=>line("open",g,i)).join("");
   h+=go;
   if(r.done.length) h+=H(`Decided already (${r.done.length})`)+`<details><summary style="cursor:pointer;padding:6px 0;color:#cfe6d4">Show the list, or decide again</summary>${r.done.map((g,i)=>line("done",g,i)).join("")}</details>`;
   if(r.fixed.length) h+=H(`Corrected here (${r.fixed.length})`)+`<details><summary style="cursor:pointer;padding:6px 0;color:#cfe6d4">Show the list, or put one back</summary>${r.fixed.map((g,i)=>`<div ${card}>${where(g)}<div>${g.what.map(esc).join(" · ")}</div>${g.by?`<div class="hint">${esc(g.by)}</div>`:""}`+(g.done?`<div style="color:#7fd0a0;font-weight:700">${esc(g.done)}</div>`:`<button type="button" class="btn ghost" style="margin-top:6px;padding:8px 12px" onclick="htBack_(${i})">↩ Put back what it was</button>`)+`</div>`).join("")}</details>`;
@@ -3639,6 +3639,12 @@ function htEdit_(L,i,on){ const r=_ht.r; if(!r) return; r.open.concat(r.done).fo
 function htAns_(L,i,v){ const g=_ht.r&&_ht.r[L][i]; if(!g||g.done) return; if(v==="edit") return htEdit_(L,i,1);
   htSend_("action=htanswer&id="+encodeURIComponent(g.id)+"&h="+encodeURIComponent(g.h)+"&v="+v,g,v==="keep"?"✓ Kept":v==="exclude"?"✓ Left out":"✓ Will be asked again",()=>{ htOutOne_(g,v==="exclude"); }); }
 function htOutOne_(g,out){ const m=htOut_(); if(out) m[g.id]=[Number(g.h),propK_(g.t)]; else delete m[g.id]; _htOutMap=m; try{ if(STORE) STORE.setItem("fi_htout",JSON.stringify(m)); }catch(e){} }
+/* v647: the likely correction and why. The Sheet works it out (htFix_ in Code.gs); it is written only on a tap, one plot at a time, and can be put back */
+function htWhy_(g,nm){ const f=g.fix, o=f&&f.others, near=o?` The compartment's other ${o.n===1?"height":o.n+" heights"} for this species: ${o.lo===o.hi?o.lo:o.lo+" to "+o.hi} m.`:"";
+  const t=!f?(g.same?"The height and the diameter are the same number. One may have been typed in both places.":""):f.k==="switch"?`The height and the diameter look switched. The plot's tally has ${f.trees===1?"a tree":f.trees+" trees"} of this species ${f.d} cm across.${near}`:`A first digit may be missing: ${g.h} for ${f.h}.${near}`;
+  return t?`<div style="color:#f0d48a;font-size:13px;margin-top:4px">${esc(t)}</div>`:""; }
+function htFix_(i){ const g=_ht.r&&_ht.r.open[i], f=g&&g.fix; if(!f||g.done) return; const sw=f.k==="switch";
+  htSend_("action=htanswer&v=edit&id="+encodeURIComponent(g.id)+"&h="+encodeURIComponent(g.h)+"&nh="+f.h+(sw?"&nd="+f.d:""),g,"✓ Corrected: "+f.h+" m"+(sw?", "+f.d+" cm":""),()=>{ htOutOne_(g,false); }); }
 function htSave_(L,i){ const g=_ht.r&&_ht.r[L][i], a=$("htNh"), d=$("htNd"); if(!g||g.done||!a) return; const nh=parseFloat(a.value), nd=d?parseFloat(d.value):null;
   if(!(nh>=1&&nh<=60)){ toast("Type a height from 1 to 60 m",true); return; } if(d&&!(nd>=1&&nd<=200)){ toast("Type a diameter from 1 to 200 cm",true); return; }
   if(nh===Number(g.h)&&(!d||nd===Number(g.d))){ toast("That is what is recorded now",true); return; } delete g.ed;
@@ -7726,7 +7732,7 @@ function repCsSave_(){ let o=repCsRead_(); if(repInRep_("repC_0")&&repMsOut_()) 
 function repCsAll_(m){ const key=new Set(REP_CS_KEY_); REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i); if(x) x.checked=m===1||key.has(c[0]); }); repCsSave_(); }
 function repCsParam_(){ const on=[], g=repCsGet_(); let ms=false; let extra=false; REP_CS_.forEach((c,i)=>{ const x=$("repC_"+i), v=x?x.checked:repCsOn_(g,c[0]); if(c[0]==="Forest Type MI"){ ms=v; return; } if(REP_CS_OFF0_.indexOf(c[0])>=0){ if(v){ on.push(c[0]); extra=true; } return; } if(v) on.push(c[0]); });
   const w=$("repWord"); const word=w?w.checked:repWordOn_();
-  return (!extra&&on.length===REP_CS_.length-REP_CS_OFF0_.length?"":"&csCols="+encodeURIComponent(JSON.stringify(on)))+(word?"&word=1":"")+(ms?"&msft=1":""); }
+  return (!extra&&on.length===REP_CS_.length-REP_CS_OFF0_.length?"":"&csCols="+encodeURIComponent(JSON.stringify(on)))+(word?"&word=1"+(repWordTOn_()?"&wtopics=1":""):"")+(ms?"&msft=1":""); }
 /* v545 (Chris, 2026-12-09: "in the plot summary worksheet, the app should include plot comments and also have an ability to select
    the fields included in this summary"). Keys are the Sheet's Plot Summary headings; Stand, Stand ID and Plot always stay. */
 const REP_PS_=[["Lat","Latitude"],["Long","Longitude"],["Forest Type","Forest type (York Region)"],["Forest Type MI","Forest type (Mississauga)"],["Comp (>9cm)","Species composition"],["Sap Comp","Sapling composition"],
@@ -7777,9 +7783,14 @@ function repPhHtml_(){ return repTickHtml_(`id="repPh" ${repPhOn_()?"checked":""
   "One zip: the Excel file, a photos folder and a short how-to. In Plot Data, click a photo link to open the photo. Download only (photos are too big to email); about 0.6 MB a photo."); }
 /* v606: the Word file's tick sits beside the photos (it was under the Compartment Summary columns, where few would find it) */
 function repWordOn_(){ try{ return !!(STORE&&STORE.getItem("fi_repWord")==="1"); }catch(e){ return false; } }
-function repWordSave_(c){ try{ if(STORE) STORE.setItem("fi_repWord", c&&c.checked?"1":"0"); }catch(e){} }
+function repWordSave_(c){ try{ if(STORE) STORE.setItem("fi_repWord", c&&c.checked?"1":"0"); }catch(e){} const b=$("repWordTBox"); if(b) b.style.display=c&&c.checked?"":"none"; }
+/* v646 (Chris: "the table as is and an option to include several tables by topic"): a second tick, shown once the Word file is ticked */
+function repWordTOn_(){ try{ return !!(STORE&&STORE.getItem("fi_repWordT")==="1"); }catch(e){ return false; } }
+function repWordTSave_(c){ try{ if(STORE) STORE.setItem("fi_repWordT", c&&c.checked?"1":"0"); }catch(e){} }
 function repWordHtml_(){ return repTickHtml_(`id="repWord" ${repWordOn_()?"checked":""} onchange="repWordSave_(this)"`, "📝 Include the Word file",
-  "The Compartment Summary as a table in Word, ready to copy into a report or plan."); }
+  "The Compartment Summary and the volume by species as tables in Word, ready to copy into a report or plan. With more than 12 columns chosen, the first table has the main ones.")+
+  `<div id="repWordTBox" style="margin-left:28px${repWordOn_()?"":";display:none"}">`+repTickHtml_(`id="repWordT" ${repWordTOn_()?"checked":""} onchange="repWordTSave_(this)"`, "Add tables by topic",
+  "Every column you chose, in several tables that fit the page: stand, species and age, volume, regeneration and so on. Notes are listed by compartment.")+`</div>`; }
 function repFilesHtml_(){ const H=(t,m)=>`<div style="font-size:14px;font-weight:700;color:#f0c860;margin:${m}px 0 2px">${t}</div>`;
   return H("Files to make",6)+`<div style="padding:8px 10px;margin:4px 0;border:1px solid #33623a;border-radius:10px;font-size:14px;color:#e8f0e6">✓ 📊 Excel file<span style="color:#8fae95;font-size:12px"> · always made</span></div>`+repPhHtml_()+repWordHtml_()+H("What goes in them",14); }
 /* v577 (Chris, 2026-12-14: "have an option to exclude the fields quality class and merchantable logs as these are rarely populated"):
@@ -20238,14 +20249,14 @@ function csetPush_(){ if(!_csetOk||!connected||isOffline()||_csetPushing) return
 try{ window.addEventListener("online",()=>setTimeout(()=>csetFetch_(true),5000)); setTimeout(()=>{ try{ csetFetch_(true); }catch(e){} },15000); }catch(e){}
 
 /* ---- the device's export choices: read into a setup, put from a setup, kept aside and put back ---- */
-const CSET_KEYS_=["fi_repTabs","fi_repCs","fi_repPs","fi_repWord","fi_repPh","fi_noQl","fi_gxcols","fi_gxcolsV","fi_cpkg","fi_deliver"];
+const CSET_KEYS_=["fi_repTabs","fi_repCs","fi_repPs","fi_repWord","fi_repWordT","fi_repPh","fi_noQl","fi_gxcols","fi_gxcolsV","fi_cpkg","fi_deliver"];
 function csetSnap_(){ const o={}; CSET_KEYS_.forEach(k=>{ try{ o[k]=STORE?STORE.getItem(k):null; }catch(e){ o[k]=null; } }); return o; }
 function csetRestore_(o){ if(!o) return; CSET_KEYS_.forEach(k=>{ try{ if(!STORE) return; if(o[k]==null) STORE.removeItem(k); else STORE.setItem(k,o[k]); }catch(e){} }); }
 function csetFromDevice_(){ let word=false; try{ word=STORE&&STORE.getItem("fi_repWord")==="1"; }catch(e){}
-  const cp=cpOpts_(); return {tabs:repTabsGet_(), cs:repCsGet_(), ps:repPsGet_(), word, photos:repPhOn_(), noql:repNoQlOn_(), gxCols:gxCfChosen_(), gxV:GX_CF_V_, gxPhotos:"in",
+  const cp=cpOpts_(); return {tabs:repTabsGet_(), cs:repCsGet_(), ps:repPsGet_(), word, wordT:repWordTOn_(), photos:repPhOn_(), noql:repNoQlOn_(), gxCols:gxCfChosen_(), gxV:GX_CF_V_, gxPhotos:"in",
     pkg:{as:cp.as, title:cp.title, maps:cp.maps, mftip:cp.mftip, saved:cp.saved, compPages:cp.compPages, mapMode:cp.mapMode, comps:cp.comps, plots:cp.plots, photos:cp.photos, per:cp.per, intro:cp.intro||""}, deliver:deliverHow_()}; }
 function csetToDevice_(o){ o=o||{}; try{ if(!STORE) return;
-  STORE.setItem("fi_repTabs",JSON.stringify(o.tabs||{})); STORE.setItem("fi_repCs",JSON.stringify(o.cs||{})); STORE.setItem("fi_repPs",JSON.stringify(o.ps||{})); STORE.setItem("fi_repWord",o.word?"1":"0");
+  STORE.setItem("fi_repTabs",JSON.stringify(o.tabs||{})); STORE.setItem("fi_repCs",JSON.stringify(o.cs||{})); STORE.setItem("fi_repPs",JSON.stringify(o.ps||{})); STORE.setItem("fi_repWord",o.word?"1":"0"); STORE.setItem("fi_repWordT",o.wordT?"1":"0");
   /* v601: the photos and the "leave out quality class" ticks travel with the setup (they stayed on the device it was made on); one saved before leaves them as they are here */
   if(o.photos!==undefined) STORE.setItem("fi_repPh",o.photos?"1":"0"); if(o.noql!==undefined) STORE.setItem("fi_noQl",o.noql?"1":"0");
   if(Array.isArray(o.gxCols)) gxCfSave_(o.gxV===GX_CF_V_?o.gxCols:gxCfFix_(o.gxCols));      /* v572: a setup saved earlier gets REGNINDX for SITEINDEX */
