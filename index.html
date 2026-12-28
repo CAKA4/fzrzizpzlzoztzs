@@ -1331,6 +1331,7 @@ try{ (function(){
         <button type="button" onclick="closeMore();openProgress_()">🗺 How much of the inventory is done<span class="msub">Plots, compartments and area done for each property</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openFullAnalysis('main')">📈 Look at the summary tables<span class="msub">All the analysis tables from the Sheet, on the screen</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openDataTable()">▦ Every plot, in a table<span class="msub">Every field of every plot</span></button>
+        <button type="button" data-adv="1" onclick="closeMore();htOpen_()">📏 Heights to check<span class="msub">Heights that look too short or too tall for the tree. Correct each one, keep it, or leave it out of the reports</span></button>
         <button type="button" data-adv="1" onclick="closeMore();gapOpen_()">🔎 Missed entries<span class="msub">Species at risk, invasives, pests and disease that were tallied or described, but not entered in their own field</span></button>
         <button type="button" data-adv="1" onclick="closeMore();wrdOpen_()">🗣 Misheard words in comments<span class="msub">Words the dictation got wrong. You approve each change; a species is never changed by itself</span></button>
         <button type="button" data-adv="1" onclick="closeMore();openPlotFinder()">👥 Who did which plots<span class="msub">Each crew member's plots, and when</span></button>
@@ -1504,6 +1505,7 @@ try{ (function(){
     <div class="hint" style="margin-bottom:8px">The inventory results, built fresh from the plots in the Sheet. Choose the region, then the property, tick the files you want, then tap <b>📊 Make Excel</b>. <b>📄 Make PDF</b> gives the same tables as a PDF instead, without the photos or the Word file.</div>
     <div><label class="n">Property / tract</label><select id="reportTractSel" onchange="repOptsLoad_();var d=document.getElementById('repMore'); if(d) d.open=false;"></select>
       <details id="repMore" ontoggle="repMoreToggle_(this)" style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">＋ More properties in the same report<b id="repMoreN" style="color:#9fe0b0"></b> <span style="color:#8fae95;font-size:12px">(with All properties above: only the ticked ones)</span></summary><div id="repMoreList" onchange="repMsSync_()" style="max-height:46vh;overflow:auto;padding:4px 2px"></div><div style="font-size:11px;color:#8fae95">Ticked properties are summarised together with the one chosen above (a survival report needs one property).</div></details></div>
+    <div id="repHts"></div>
     <div id="repGaps"></div>
     <div id="repWords"></div>
     <div id="reportOpts" style="max-height:46vh;overflow:auto;margin-top:6px"></div>
@@ -1638,7 +1640,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-27 · v639";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-28 · v645";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3592,6 +3594,63 @@ let _gapRep=0;
 function gapRepLine_(t){ const n=++_gapRep, b=$("repGaps"); if(!b) return; b.innerHTML=""; if(String(t).indexOf(AREA_ONLY_)===0) return;
   jsonp_("action=gapcheck&brief=1&tract="+encodeURIComponent(t||""), r=>{ if(n!==_gapRep||!(r&&r.ok)||!(r.sure+r.ask)) return;
     b.innerHTML=`<button type="button" class="btn ghost" style="width:100%;text-align:left;margin:8px 0;padding:10px;border-color:#7a6a2a;color:#f0e2b0;white-space:normal;font-size:13.5px;line-height:1.4" onclick="closeReportModal();gapOpen_(this.dataset.t)">🔎 ${[r.sure?`${r.sure} missed ${r.sure===1?"entry":"entries"} shown by the tally`:"",r.ask?`${r.ask} described in words`:""].filter(Boolean).join(", ")}. Look at them before making the report ›</button>`; b.firstChild.dataset.t=t||""; },60000); }
+/* ☰ Menu → Heights to check, and asked before Excel or PDF is made (Chris, 2026-12-28: "flag the height discrepancies during analysis and ask
+   user if they want to edit the data or continue to use them or exclude them"). The Sheet does the checking (htCheck_ in Code.gs). Keep and
+   leave out never change the plot. With nothing to ask, or no answer from the Sheet, the report goes ahead. */
+let _ht={t:"",r:null,seq:0,go:null}, _htBrief={}, _htRep=0;
+function htOut_(){ try{ return JSON.parse((STORE&&STORE.getItem("fi_htout"))||"{}")||{}; }catch(e){ return {}; } }
+let _htOutMap=null;
+/* the heights left out, kept on this phone so its own average height agrees with the report's */
+function htOutKeep_(t,out){ try{ const L=String(t||"").split("\n").filter(Boolean).map(propK_), m=L.length?htOut_():{}; Object.keys(m).forEach(id=>{ if(L.indexOf(m[id][1])>=0) delete m[id]; }); (out||[]).forEach(x=>{ m[x[0]]=[Number(x[1]),propK_(x[2])]; }); _htOutMap=m; if(STORE) STORE.setItem("fi_htout",JSON.stringify(m)); }catch(e){} }
+function htLeft_(p,h){ if(!_htOutMap) _htOutMap=htOut_(); const x=_htOutMap[String(p&&p._id||"")]; return !!x&&x[0]===h; }
+function htOpen_(t,go){
+  if(!connected){ toast("Connect to a Sheet first",true); return; }
+  if(isOffline()){ toast("Needs a connection — the Sheet does the checking",true); return; }
+  if(t==null) t=propActiveTract_()||""; _ht.go=go||null; const ts=propTracts_(); if(t&&!go&&!ts.some(x=>propK_(x)===propK_(t))) ts.unshift(t);
+  showDataSheet_("📏 Heights to check",
+    `<div style="font-size:14px;line-height:1.5;color:#cfe6d4;margin-bottom:10px">Heights that look too short or too tall for the size of the tree. For each one, choose whether to correct it, keep using it, or leave it out.</div>`+
+    (go?"":`<label style="display:block;font-size:12px;color:#8fae95;margin-bottom:4px">Property</label><select id="htT" onchange="htLoad_(this.value)" style="width:100%;padding:10px;border-radius:8px;margin-bottom:12px">${propOptsHtml_(ts,t,"All properties")}</select>`)+`<div id="htBody"></div>`,"heights"); if(go) $("dataSheetDone").textContent="Cancel"; else try{ propRegion_("htT"); }catch(e){}
+  htLoad_(t); }
+function htLoad_(t){ const seq=++_ht.seq, box=$("htBody"); _ht.t=t; _ht.r=null; if(box) box.innerHTML=`<div class="hint">Reading the plots on the Sheet…</div>`;
+  jsonp_("action=htcheck&tract="+encodeURIComponent(t), (r,why)=>{ if(seq!==_ht.seq) return; const b=$("htBody"); if(!b) return;
+    if(!(r&&r.ok)){ b.innerHTML=`<div class="hint">The Sheet did not answer (${esc((r&&(r.message||r.error))||why||"error")}). Try again in a moment.</div><button type="button" class="btn ghost" style="width:100%;margin-top:8px" onclick="htLoad_(_ht.t)">↻ Try again</button>`+(_ht.go?`<button type="button" class="btn submit" style="width:100%;margin-top:8px" onclick="htGo_()">Make the report anyway</button>`:""); return; }
+    htOutKeep_(t,r.out); _ht.r=r; htRender_(); },90000); }
+function htGo_(){ const go=_ht.go; _ht.go=null; closeDataSheet_(); if(go) go(); }
+function htRender_(){ const b=$("htBody"), r=_ht.r; if(!b||!r) return;
+  const card='style="border:1px solid #2a4030;border-radius:10px;padding:10px;margin:0 0 8px;font-size:14px;line-height:1.45"', H=x=>`<div style="font:700 16px system-ui;color:#eafae8;margin:16px 0 6px">${x}</div>`, one=String(_ht.t||"")&&String(_ht.t).indexOf("\n")<0;
+  const where=g=>`<b style="color:#eafae8">${esc(g.s||"?")} plot ${esc(g.p||"?")}</b>${one?"":` <small style="color:#8fae95">${esc(g.t)}</small>`}`, nm=c=>{ try{ return spNameForCode_(c)||c; }catch(e){ return c; } }, B=(L,i,v,l)=>`<button type="button" class="btn ghost" style="flex:1 1 30%;min-width:92px;padding:10px 6px" onclick="htAns_('${L}',${i},'${v}')">${l}</button>`;
+  const say=g=>`<div style="margin:4px 0"><b>${esc(g.h)} m recorded</b>${g.e?`, about ${esc(g.e)} m expected`:""}</div><div class="hint">${g.d?`Height tree: ${esc(nm(g.sp))}, ${esc(g.d)} cm diameter`:g.top?`Largest trees on the plot: ${esc(g.top)}`:""}</div>`+(g.swap?`<div style="color:#f0d48a;font-size:13px">The height and the diameter may have been switched.</div>`:"")+(g.note?`<details><summary style="cursor:pointer;padding:4px 0;color:#cfe6d4;font-size:13px">The crew's comment</summary><div style="color:#cfe6d4;font-size:13px">“${esc(g.note)}”</div></details>`:"");
+  const form=(L,g,i)=>`<div style="display:flex;gap:8px;align-items:flex-end;margin-top:8px"><label style="flex:1;font-size:12px;color:#8fae95">Height (m)<input id="htNh" type="number" inputmode="decimal" min="1" max="60" step="0.5" value="${esc(g.h)}" style="width:100%;margin-top:3px"></label>${g.d?`<label style="flex:1;font-size:12px;color:#8fae95">Diameter (cm)<input id="htNd" type="number" inputmode="decimal" min="1" max="200" step="1" value="${esc(g.d)}" style="width:100%;margin-top:3px"></label>`:""}</div><div style="display:flex;gap:6px;margin-top:8px"><button type="button" class="btn submit" style="flex:1" onclick="htSave_('${L}',${i})">Save the correction</button><button type="button" class="btn ghost" style="flex:1" onclick="htEdit_('${L}',${i},0)">Cancel</button></div>`;
+  const line=(L,g,i)=>`<div ${card}>${where(g)}${say(g)}`+(g.done?`<div style="color:#7fd0a0;font-weight:700;margin-top:6px">${esc(g.done)}</div>`:g.ed?form(L,g,i):
+    L==="open"?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${B(L,i,"edit","✎ Correct it")}${B(L,i,"keep","Keep using it")}${B(L,i,"exclude","Leave it out")}</div>`:
+    `<div style="color:#7fd0a0;font-weight:700;margin-top:6px">${g.c==="keep"?"✓ Kept":"✓ Left out"}</div><button type="button" class="btn ghost" style="margin-top:6px;padding:8px 12px" onclick="htAns_('${L}',${i},'ask')">↩ Decide again</button>`)+`</div>`;
+  const left=r.open.filter(g=>!g.done).length, saving=r.open.concat(r.done).some(g=>g.done==="Saving…"), go=_ht.go?`<button type="button" class="btn submit" style="width:100%;margin:10px 0"${saving?" disabled":""} onclick="htGo_()">${saving?"Saving…":left?`Make the report without deciding on ${left===1?"this one":"these "+left}`:"✓ Make the report"}</button>`:"";
+  let h=H(`To decide (${left})`);
+  if(!r.open.length) h+=`<div class="hint">Every height fits its tree, or has been decided.</div>`;
+  else h+=`<div class="hint" style="margin-bottom:8px;line-height:1.5"><b>Correct it</b> changes the plot on the Sheet. <b>Keep using it</b> and <b>Leave it out</b> don't: the crew's entry stays as it was, and the choice is remembered for later reports. Until you choose, the height counts in the average height.</div>`+r.open.map((g,i)=>line("open",g,i)).join("");
+  h+=go;
+  if(r.done.length) h+=H(`Decided already (${r.done.length})`)+`<details><summary style="cursor:pointer;padding:6px 0;color:#cfe6d4">Show the list, or decide again</summary>${r.done.map((g,i)=>line("done",g,i)).join("")}</details>`;
+  if(r.fixed.length) h+=H(`Corrected here (${r.fixed.length})`)+`<details><summary style="cursor:pointer;padding:6px 0;color:#cfe6d4">Show the list, or put one back</summary>${r.fixed.map((g,i)=>`<div ${card}>${where(g)}<div>${g.what.map(esc).join(" · ")}</div>${g.by?`<div class="hint">${esc(g.by)}</div>`:""}`+(g.done?`<div style="color:#7fd0a0;font-weight:700">${esc(g.done)}</div>`:`<button type="button" class="btn ghost" style="margin-top:6px;padding:8px 12px" onclick="htBack_(${i})">↩ Put back what it was</button>`)+`</div>`).join("")}</details>`;
+  b.innerHTML=h; }
+function htKeep_(){ const s=$("dataSheetBody"), y=s?s.scrollTop:0, op=[...document.querySelectorAll("#htBody details")].map(d=>d.open); htRender_(); const now=[...document.querySelectorAll("#htBody details")]; if(now.length===op.length) now.forEach((d,i)=>{ d.open=op[i]; }); if(s) s.scrollTop=y; }
+let _htQ=Promise.resolve();
+function htSend_(q,g,ok,after){ g.done="Saving…"; _htBrief={}; htKeep_(); _htQ=_htQ.then(()=>new Promise(res=>jsonp_(q+"&by="+encodeURIComponent(cruiser||""),(x,why)=>{ if(x&&x.ok){ g.done=ok; if(after) after(); } else { delete g.done; toast(gapSay_(x,why),true); } htKeep_(); res(); },90000))); }
+function htEdit_(L,i,on){ const r=_ht.r; if(!r) return; r.open.concat(r.done).forEach(g=>{ delete g.ed; }); if(on&&r[L][i]) r[L][i].ed=1; htKeep_(); }
+function htAns_(L,i,v){ const g=_ht.r&&_ht.r[L][i]; if(!g||g.done) return; if(v==="edit") return htEdit_(L,i,1);
+  htSend_("action=htanswer&id="+encodeURIComponent(g.id)+"&h="+encodeURIComponent(g.h)+"&v="+v,g,v==="keep"?"✓ Kept":v==="exclude"?"✓ Left out":"✓ Will be asked again",()=>{ htOutOne_(g,v==="exclude"); }); }
+function htOutOne_(g,out){ const m=htOut_(); if(out) m[g.id]=[Number(g.h),propK_(g.t)]; else delete m[g.id]; _htOutMap=m; try{ if(STORE) STORE.setItem("fi_htout",JSON.stringify(m)); }catch(e){} }
+function htSave_(L,i){ const g=_ht.r&&_ht.r[L][i], a=$("htNh"), d=$("htNd"); if(!g||g.done||!a) return; const nh=parseFloat(a.value), nd=d?parseFloat(d.value):null;
+  if(!(nh>=1&&nh<=60)){ toast("Type a height from 1 to 60 m",true); return; } if(d&&!(nd>=1&&nd<=200)){ toast("Type a diameter from 1 to 200 cm",true); return; }
+  if(nh===Number(g.h)&&(!d||nd===Number(g.d))){ toast("That is what is recorded now",true); return; } delete g.ed;
+  htSend_("action=htanswer&v=edit&id="+encodeURIComponent(g.id)+"&h="+encodeURIComponent(g.h)+"&nh="+nh+(d?"&nd="+nd:""),g,"✓ Corrected: "+nh+" m"+(d&&nd!==Number(g.d)?", "+nd+" cm":""),()=>{ htOutOne_(g,false); }); }
+function htBack_(i){ const g=_ht.r&&_ht.r.fixed[i]; if(!g||g.done) return; htSend_("action=gapundo&id="+encodeURIComponent(g.id)+"&key="+encodeURIComponent(g.key),g,"✓ Put back"); }
+/* on the Excel panel: one line, and what Make Excel will ask */
+function htRepLine_(t){ const n=++_htRep, b=$("repHts"); if(!b) return; b.innerHTML=""; _htBrief={}; if(String(t).indexOf(AREA_ONLY_)===0) return;
+  jsonp_("action=htcheck&brief=1&tract="+encodeURIComponent(t||""), r=>{ if(n!==_htRep||!(r&&r.ok)) return; htOutKeep_(t||"",r.out); _htBrief={t:t||"",n:r.open}; if(!r.open) return;
+    b.innerHTML=`<button type="button" class="btn ghost" style="width:100%;text-align:left;margin:8px 0;padding:10px;border-color:#7a6a2a;color:#f0e2b0;white-space:normal;font-size:13.5px;line-height:1.4" onclick="closeReportModal();htOpen_(this.dataset.t)">📏 ${r.open===1?"1 height looks":r.open+" heights look"} wrong for the size of the tree. Correct, keep or leave out ›</button>`; b.firstChild.dataset.t=t||""; },60000); }
+/* before a report: go() at once when nothing is waiting; else the page asks, and its button makes the report */
+function htAsk_(t,go){ t=t||""; if(_htBrief.t===t&&_htBrief.n===0){ go(); return; } if(_htBrief.t===t&&_htBrief.n>0){ htOpen_(t,go); return; }
+  toast("Checking the heights…"); jsonp_("action=htcheck&brief=1&tract="+encodeURIComponent(t), r=>{ if(r&&r.ok&&r.open>0) htOpen_(t,go); else go(); },20000); }
 /* ☰ Menu → Misheard words (v633 — Chris, 2026-12-27: "The app lists words that look misheard and you approve each change. It never changes a
    species by itself."). Opening the page only lists; the check of new comments starts on a tap; each change is one tap, and can be put back. */
 let _wrd={t:"",r:null,seq:0,run:0};
@@ -7585,7 +7644,7 @@ function areaXlsxOpen_(){ const ts=areaTracts_(), cur=propActiveTract_();
 let _repInfo=null, _repSeq=0;
 function repPrescLocal_(t){ try{ return JSON.parse((STORE&&STORE.getItem("fi_presc_"+String(t).toLowerCase()))||"{}")||{}; }catch(e){ return {}; } }
 function repOptsLoad_(){
-  const box=$("reportOpts"); if(!box) return; const t=repOne_(), seq=++_repSeq, skip=repReg_()&&!t?AREA_ONLY_:t; try{ gapRepLine_(skip); }catch(e){} try{ wrdRepLine_(skip); }catch(e){}      /* v634: with a region, those two lines would count every property */
+  const box=$("reportOpts"); if(!box) return; const t=repOne_(), seq=++_repSeq, skip=repReg_()&&!t?AREA_ONLY_:t; try{ htRepLine_(skip); }catch(e){} try{ gapRepLine_(skip); }catch(e){} try{ wrdRepLine_(skip); }catch(e){}      /* v634: with a region, those two lines would count every property */
   if(String(t).indexOf(AREA_ONLY_)===0){ _repInfo=null; box.innerHTML=`<div class="hint" style="padding:6px 0;line-height:1.45">No plots yet — <b>📊 Excel</b> downloads its compartment areas (m², ha, ac and adjusted ac, to 4 decimals) to this device.</div>`; return; }
   box.innerHTML=`<div class="hint" style="padding:4px 0">Reading ${t?esc(t)+"'s":"the"} plots…</div>`; _repInfo=null;
   jsonpAction_("exportinfo"+(t?"&tract="+encodeURIComponent(t):""), r=>{ if(seq!==_repSeq) return; _repInfo=(r&&r.ok)?r:{years:{},stands:[],presc:{}}; repOptsRender_(); });
@@ -7806,10 +7865,10 @@ function repTracts_(){ const t=$("reportTractSel").value; if(String(t).indexOf(A
 /* v623: Make Excel or PDF tapped while the page still says "Reading …'s plots…": the lists are drawn first, so the ticks sent are the ones
    the page would have shown. Before, the remembered ticks went as they were, and Scout's file had Mississauga's forest type, not York's. */
 function repEarly_(){ if($("reportOpts")&&!$("repC_0")){ _repInfo=_repInfo||{years:{},stands:[],presc:{}}; repOptsRender_(); } }
-function runReport(){ if(repNone_()) return; const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } repEarly_(); const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); emailReport(t,q+(how==="dl"?"&dl=1":"")); }
+function runReport(){ if(repNone_()) return; const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ closeReportModal(); areaXlsx_(t.slice(AREA_ONLY_.length)); return; } repEarly_(); const q=repOptsParamsXlsx_(); if(q===null) return; closeReportModal(); htAsk_(t,()=>emailReport(t,q+(how==="dl"?"&dl=1":""))); }
 function runReportPdf(){ if(repNone_()) return; const how=deliverChosen_(); const t=repTracts_(); if(String(t).indexOf(AREA_ONLY_)===0){ toast("The PDF summary needs plots — 📊 Excel gives this property's compartment areas",true); return; } repEarly_(); const q0=repOptsParams_(); if(q0===null) return;
   /* v561: the PDF is made from the client workbook, so it takes the same worksheets and columns as the Excel (none ticked: the usual ones) */
-  const q=q0+(repTabsParam_()||"")+repCsParam_()+repPsParam_(); closeReportModal(); emailSummaryPdf(t,q+(how==="dl"?"&dl=1":"")); }
+  const q=q0+(repTabsParam_()||"")+repCsParam_()+repPsParam_(); closeReportModal(); htAsk_(t,()=>emailSummaryPdf(t,q+(how==="dl"?"&dl=1":""))); }
 // Email the workbook (data + all summary tabs) to the person's own address. A tract analyses that property alone.
 /* ---------- v496: the export's progress, with "Send as is" ----------
    Chris (2026-11-24): pressing export gave no sign it was working or how far along it was, and no way to have the file
@@ -8286,7 +8345,7 @@ function computeStand(plots, includeSmall){
     });
     // same rule as the Sheet: the entered age wins, tolerant of "80 yrs" and the like
     let a=ageValue_(p.AGECORED); if(a==null) a=ageValue_(p.AGE); if(a==null) a=ageValue_(p.AGECLASS);
-    if(a!=null){ ageSum+=a; ageN++; } const ht=parseFloat(p.HT); if(isFinite(ht)){ htSum+=ht; htN++; } });
+    if(a!=null){ ageSum+=a; ageN++; } const ht=parseFloat(p.HT); if(isFinite(ht)&&!htLeft_(p,ht)){ htSum+=ht; htN++; } });
   const np=plots.length, baHa=np?baSum/np:0, stemsHa=np?stemsSum/np:0;
   /* QMD from BA and stems, NOT the root-mean-square of the raw tally. In a prism cruise every tree is
      sampled with probability proportional to its basal area, so the tally is already BA-weighted and an
@@ -11317,7 +11376,7 @@ function showDataSheet_(title,html,key){
   /* v597 (Chris, 2026-12-24: "when map 4 is selected the menu appears mid way through"): one scrolling box serves every sheet, so it kept the
      last sheet's place. A sheet opens at its top; only the same sheet filled again while it is open keeps its place. */
   const db=$("dataSheetBody"), same=m.style.display==="flex"&&$("dataSheetTitle").textContent===title, at=same?db.scrollTop:0;
-  $("dataSheetTitle").textContent=title; db.innerHTML=html; m.style.display="flex"; db.scrollTop=at; sheetTop_(m); navBtn_("data");
+  $("dataSheetTitle").textContent=title; $("dataSheetDone").textContent="Done"; db.innerHTML=html; m.style.display="flex"; db.scrollTop=at; sheetTop_(m); navBtn_("data");
 }
 /* v514: the panel opened last is on top (Chris: "when I save the map, the save details are hidden only to appear when done is
    selected" — "Save this setup as…" opened its small panel under the map's options). Between 5600 and 5690: under the
