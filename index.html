@@ -1640,7 +1640,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-28 · v647";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-28 · v648";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3097,9 +3097,8 @@ function sharedCompAt_(lat,lon){ try{
   const c=csPieceInner_(lat,lon); if(!c||!String(c.name||"").trim()) return null;
   const f=cfGet_(c.tract,c.name), ha0=f&&f.fields?parseFloat(f.fields.HA):NaN;
   let ha=isFinite(ha0)&&ha0>0?ha0:0;
-  if(!ha){ const P=cgProj_(lat,lon), k=propK_(c.tract), nk=propK_(c.name);
-    csAll_().filter(x=>propK_(x.tract)===k&&propK_(x.name)===nk).forEach(x=>{ const xy=x.rings.map(r=>r.map(P.xy));
-      ha+=(Math.abs(cgArea_(xy[0]))-xy.slice(1).reduce((t,r)=>t+Math.abs(cgArea_(r)),0))/10000; }); }
+  if(!ha){ const k=propK_(c.tract), nk=propK_(c.name);      /* v648: on the ellipsoid, as the map popup; cgProj_ read 0.6 % low */
+    csAll_().filter(x=>propK_(x.tract)===k&&propK_(x.name)===nk).forEach(x=>{ ha+=geoPolysHa_([x.rings]); }); }
   return ha>0 ? {name:String(c.name), tract:String(c.tract||""), ha:Number(ha.toFixed(4))} : null; }catch(e){ return null; } }
 
 /* ---------- load a saved plot back into the form (for editing) ---------- */
@@ -18373,6 +18372,7 @@ function gxScalar_(o, skip){ const v={}; Object.keys(o||{}).forEach(k=>{ if(skip
    calculated based on the current age subtracted from the current year"). "65" → 1961; a range "35-100" → "1926-1991"; an
    estimated age ("65*") gives "1961*". Blank when there is no age. */
 function yearEst_(age, yr){ const s=String(age==null?"":age).trim(); if(!s) return ""; const Y=yr||new Date().getFullYear(), star=/\*/.test(s)?"*":"";
+  const two=s.match(/^(\d{1,3}) and (\d{1,3})(\+?)$/); if(two) return (Y-two[1])+" and "+(Y-two[2])+(two[3]?" or earlier":"");      /* v648: a stand of two ages */
   const m=s.replace(/[–—]/g,"-").match(/^(\d{1,3}(?:\.\d+)?)\s*(?:-\s*(\d{1,3}(?:\.\d+)?))?/); if(!m) return "";
   const a=Math.round(parseFloat(m[1])), b=m[2]!=null?Math.round(parseFloat(m[2])):null; if(!(a>0)) return "";
   if(b!=null&&b>0&&b!==a) return (Y-Math.max(a,b))+"-"+(Y-Math.min(a,b))+star; return String(Y-a)+star; }
@@ -18745,7 +18745,7 @@ const MS_ADVICE_RX_ = /^recommend|\b(recommend\w*|should|could|would|must|need t
 const MS_HIST_NOT_RX_ = /\b(no|not|without|few|occasional)\b[^.;,]{0,30}\bboulders?\b|\bshelterwood\b|\bfilled (in )?(with|by) (?!.{0,20}(garbage|trash|rubble|debris|concrete|gravel|construction|brick|litter|soil|fill))|(?<!\b(land|road|historical|historic|past|previous) )\bclearings?\b(?! (of|for) )|\bcleared (areas?|pathways?)\b|\b(in|along|between|within)( some of)?( the| these)? cut rows?\b|\bcut rows? are filled\b|\b(leaf|needle)( and needle)? litter\b|\blitter from the nest\b|\bcut (off|through)\b|\bharvest (machines?|bowl)\b|\bharvestable\b|\b(no|without)\b[^.;]{0,40}\bash borer\b|\bash borer is suspected\b|\bplantation[- ](grass|style)\b|\b(nearby|adjacent|into|towards?)\b[^.;]{0,40}\bplantations?\b|\bno planted\b|\bstump up-?turns?\b|\bstumpy\b/gi;
 const MS_WILD_NOT_RX_ = /\b(no|without)\b[^.;]{0,30}\b(nests?|dens?|burrows?|scat|droppings|tracks|birds?|wildlife)\b|\b(suitable|suited|conducive|ideal|favou?rable) (for|to)\b[^.;]*/gi;
 const MS_WILD_RX_ = /\b(songbirds?|birds?|woodpeckers?|owls?|hawks?|heron\w*|ducks?|geese|goose|deer|coyotes?|fox(es)?|beavers?|muskrats?|raccoons?|squirrels?|chipmunks?|rabbits?|hares?|groundhogs?|skunks?|turtles?|snakes?|frogs?|toads?|salamanders?|nests?|dens?|burrows?|scat|droppings|(deer|animal|coyote|fox) (tracks|trails?|beds?)|browse[ds]?|browsing|bee ?hives?|hives?|wasps?|hornets?|butterfl\w*|monarchs?|bats?)\b/i;
-const MS_HIST_RX_ = /\b(encampment\w*|homeless|shelter|homestead|foundation|former|old (house|barn|farm|field|fence|road|building|driveway|orchard|path|trail)|fill\b(?![- ](in|plant)\b)|filled|dump\w*|garbage|trash|(?<!leaf )litter|rubble|concrete (slabs?|foundations?|pads?|rubble|blocks?|debris)|stumps?|cut\b(?! down through)|cutting|logged|logging|harvest\w*|thinned|ash borer|eab\b|planted|plantation|plantings?|storm|blowdown|windthrow|fire\b|burn(ed|t)?\b|mowed|mowing|cleared|clearing|vehicle\w*|(page[- ]?wire|barbed[- ]?wire|wire|old|rusted|fallen) fence\w*|fence ?(lines?|rows?)|grazing|pasture|orchard|construction|boulders?|restor\w*)/i;
+const MS_HIST_RX_ = /\b(encampment\w*|homeless|shelter|homestead|foundation|former|old (house|barn|farm|field|fence|road|building|driveway|orchard|path|trail)|fill\b(?![- ](in|plant)\b)|filled|dump\w*|garbage|trash|(?<!leaf )litter|rubble|concrete (slabs?|foundations?|pads?|rubble|blocks?|debris)|stumps?|cut\b(?! down through)|cutting|logged|logging|harvest\w*|thinned|(?<!(?:flat|broken|dead)[- ])topped|ash borer|eab\b|planted|plantation|plantings?|storm|blowdown|windthrow|fire\b|burn(ed|t)?\b|mowed|mowing|cleared|clearing|vehicle\w*|(page[- ]?wire|barbed[- ]?wire|wire|old|rusted|fallen) fence\w*|fence ?(lines?|rows?)|grazing|pasture|orchard|construction|boulders?|restor\w*)/i;
 function msNotePick_(comments, kind, hand) {
   const h = String(hand == null ? "" : hand).trim(); if (h) return h;
   const rx = kind === "history" ? MS_HIST_RX_ : kind === "wildlife" ? MS_WILD_RX_ : MS_HYDRO_RX_, seen = {}, out = [];
