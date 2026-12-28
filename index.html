@@ -986,6 +986,10 @@ try{ (function(){
     <details class="lgroup" id="lgroupImg"><summary><span class="lvT">🛰 Aerial photo<small id="imgName">Esri world imagery</small></span></summary>
       <div class="lgroup-body" id="imgList"></div>
     </details>
+    <!-- v655: the province's lidar, drawn as a shaded picture of the ground (terRender_) -->
+    <details class="lgroup" id="lgroupTer"><summary><span class="lvT">⛰ Shape of the ground<small id="lvSumTer">Off · slopes, ditches and old trails under the trees</small></span></summary>
+      <div class="lgroup-body" id="terBox"></div>
+    </details>
     <details class="lgroup" id="lgroupLio"><summary><span class="lvT">🗺 Provincial layers<small id="lvSumLio">Lots, roads, water, wetlands, contours</small></span></summary>
       <div class="lgroup-body">
         <div id="lioStatus" class="ls-muted" style="font-size:11px;line-height:1.4;padding:2px"></div>
@@ -1647,7 +1651,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-28 · v653";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-28 · v655";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -9094,6 +9098,7 @@ function initMap(){
     ["pointerdown","touchstart","mousedown","wheel","keydown"].forEach(ev=>mv.addEventListener(ev,t,{passive:true,capture:true})); }catch(e){}
   // crossOrigin lets the service worker store real (non-opaque) tiles, so imagery seen in signal
   // is still there offline. See TILE_CACHE in sw.js.
+  try{ terDraw_(); }catch(e){}      // v655: the shaded ground, if it was left on
   setImagery_(imageryId,true);      // v382: Esri, or York Region / Simcoe County photography (chosen under Layers)
   L.control.zoom({position:"bottomright"}).addTo(fmap);
   try{ const Q=L.Control.extend({ options:{position:"bottomright"}, onAdd(){ const d=L.DomUtil.create("div","leaflet-bar map-quick");
@@ -11583,7 +11588,7 @@ function exportTrackShp(){
 }
 
 function toggleLayersMenu(){ const m=$("layersMenu"); const show=m.style.display==="none"; if(show){ try{ propBarClose_(); findClose_(); }catch(e){} try{ closeMore(); }catch(e){}      /* v565: one panel at a time — Layers and the 🏠 Property panel were open together, one over the other */
-    try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} try{ wlFetch_(false); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); try{ lvInit_(); }catch(e){} const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ if(show){ try{ navOpen_("layers","layers","",false); navBtn_("layers"); }catch(e){} } m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
+    try{ menuFullApply_(); }catch(e){} renderLayerList(); updateLayerStatus(); setTrackBtn(); try{ propMenuOpen_(); }catch(e){} try{ layersTabInit_(); }catch(e){} try{ imgRender_(); }catch(e){} try{ terRender_(); }catch(e){} try{ wlFetch_(false); }catch(e){} m.querySelectorAll("details.lgroup").forEach(d=>{ d.open=d.hasAttribute("data-open"); }); try{ lvInit_(); }catch(e){} const fg=$("lgroupFields"); if(fg && typeof boundFiles!=="undefined" && boundFiles.length) fg.open=true; } /* v414: a tab's main group stays open */ if(show){ try{ navOpen_("layers","layers","",false); navBtn_("layers"); }catch(e){} } m.style.display = show?"flex":"none"; document.body.classList.toggle("layers-open", show); }
 /* v560 — one button per thing (track, route, area) and one question: which kind of file. Was six buttons named by format. */
 function fmtAsk_(k){ const F={track:["The track you walked",exportTrackShp,exportTrack],route:["The cruise route",exportRouteShp,exportRoute],poly:["The area you drew",exportPolyShp,exportPoly]}[k]; if(!F) return;
   window.__fmt=F; const B=(i,t,sub)=>`<button type="button" onclick="closeInfoSheet_();window.__fmt[${i}]()" style="display:block;width:100%;text-align:left;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:16px">${t}<div style="font-size:13px;color:#a9c9b0;margin-top:3px">${sub}</div></button>`;
@@ -17022,11 +17027,43 @@ function imgEdgeClear_(img){ try{ if(!img||!img.naturalWidth||img._friEdge) retu
    the county, where it would only double the downloads (t_mapspeed557). */
 var _imgEdgeSeen="";
 function imgEdgeSeen_(){ try{ const src=imgSource_(); if(_imgEdgeSeen===src.id) return; _imgEdgeSeen=src.id; imgEsriFill_(true); }catch(e){} }
+/* ============ v655 — the shape of the ground, from the province's lidar ============
+   Chris, 2026-12-28: "Is there lidar mapping available from the province that we can include?" The province serves its lidar ground
+   surface (Ontario Digital Terrain Model, 0.5 m, trees and buildings taken off) as a live service that shades it on request: no sign-in,
+   readable from the app's own address (checked in a browser 2026-12-28; all 84 properties then in the app are covered).
+   A see-through layer over the aerial photo and under everything else. The shading is the service's own "Multidirectional Hillshade"
+   with a FIXED contrast stretch (StretchType 5 with given statistics): a stretch worked out per picture would make neighbouring
+   tiles differ. Where there is no lidar the service sends a clear picture and the photo shows. */
+const TER_URL="https://ws.geoservices.lrc.gov.on.ca/arcgis5/rest/services/Elevation/Ontario_DTM_LidarDerived/ImageServer";
+const TER_RULE=encodeURIComponent(JSON.stringify({rasterFunction:"Stretch",rasterFunctionArguments:{StretchType:5,Statistics:[[120,240,200,20]],DRA:false,Min:0,Max:255,Raster:{rasterFunction:"Multidirectional Hillshade"}},outputPixelType:"U8"}));
+const TER_ZMIN=11, TER_ZNATIVE=18;      /* 0.5 m on the ground is about level 18; closer in, the same picture is enlarged */
+let TERR={on:false, op:100}, terLayer=null, _terFails=0, _terGood=0, _terBad=false, TerLayer_=null;
+try{ const t=JSON.parse((STORE&&STORE.getItem("fi_terrain"))||"null"); if(t){ TERR.on=t.on===true; TERR.op=Math.max(20,Math.min(100,parseInt(t.op,10)||100)); } }catch(e){}
+function terSave_(){ try{ STORE&&STORE.setItem("fi_terrain",JSON.stringify(TERR)); }catch(e){} }
+function terTileUrl_(x,y,z){ return TER_URL+"/exportImage?bbox="+imgBBox3857_(x,y,z)+"&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&renderingRule="+TER_RULE+"&f=image"; }
+function terDraw_(){ if(typeof fmap==="undefined"||!fmap||!window.L) return;
+  if(terLayer){ try{ fmap.removeLayer(terLayer); }catch(e){} terLayer=null; }
+  _terFails=0; _terGood=0; _terBad=false;
+  if(TERR.on){
+    if(!TerLayer_) TerLayer_=L.TileLayer.extend({ getTileUrl:function(c){ return terTileUrl_(c.x,c.y,c.z); } });
+    const lyr=terLayer=new TerLayer_("",{minZoom:TER_ZMIN,maxZoom:22,maxNativeZoom:TER_ZNATIVE,keepBuffer:2,crossOrigin:true,opacity:TERR.op/100,zIndex:5});
+    lyr.on("tileload",()=>{ if(lyr!==terLayer) return; _terGood++; _terFails=0; if(_terBad){ _terBad=false; terSum_(); } });
+    lyr.on("tileerror",()=>{ if(lyr!==terLayer||++_terFails<6||_terBad) return; _terBad=true; terSum_(); toast(isOffline()?"No signal: the shape of the ground shows only where you looked at it before":"The shape of the ground is not loading. The province's map service may be down for now",true); });
+    lyr.addTo(fmap); }
+  try{ imgCredit_(imgSource_()); }catch(e){} }
+function terToggle_(){ TERR.on=!TERR.on; terSave_(); terDraw_(); terRender_();
+  if(TERR.on&&fmap&&fmap.getZoom()<TER_ZMIN) toast("Zoom in closer to see the shape of the ground"); }
+function terOp_(v){ TERR.op=Math.max(20,Math.min(100,parseInt(v,10)||100)); terSave_(); if(terLayer) terLayer.setOpacity(TERR.op/100); const l=$("terOpV"); if(l) l.textContent=TERR.op+"%"; }
+function terSum_(){ const el=$("lvSumTer"); if(el) el.textContent=(TERR.on?(_terBad?"On, but not loading":"On"):"Off")+" · slopes, ditches and old trails under the trees"; }
+function terRender_(){ terSum_(); const box=$("terBox"); if(!box) return;
+  box.innerHTML=`<div class="visrow" id="terRow"><span onclick="terToggle_()" style="flex:1;cursor:pointer">⛰ Shaded ground (lidar)</span><span class="visdot ${TERR.on?"on":""}" onclick="terToggle_()" style="cursor:pointer">${TERR.on?"ON":"OFF"}</span></div>`+
+    (TERR.on?`<div class="map-field"><label>How strongly it covers the photo <span id="terOpV">${TERR.op}%</span></label><input type="range" min="20" max="100" step="5" id="terOp" aria-label="How strongly the shaded ground covers the photo" value="${TERR.op}" oninput="terOp_(this.value)" style="min-height:0;padding:0"></div>`:"")+
+    `<div class="ls-muted" style="font-size:11px;line-height:1.45;padding:2px">The ground as if the trees and buildings were taken away, measured by laser from an aircraft. Darker means steeper. Slide to the left to see the aerial photo through it.<br>The year it was flown differs from place to place, so newer trails or grading may be missing. It needs signal the first time you look at a place. It shows on this map only, not on printed maps.<br>Ontario Digital Terrain Model (Lidar-Derived). Contains information licensed under the Open Government Licence – Ontario.</div>`; }
 function imgCredit_(src){
   let el=$("imgCredit");
   if(!el){ const mv=$("mapView"); if(!mv) return; el=document.createElement("div"); el.id="imgCredit";
     el.style.cssText="position:absolute;right:66px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:900;font:9px system-ui;color:#fff;background:rgba(0,0,0,.4);padding:1px 4px;border-radius:3px;pointer-events:none"; mv.appendChild(el); }
-  el.textContent="Imagery: "+(src.credit||src.name);
+  el.textContent="Imagery: "+(src.credit||src.name)+(TERR.on?" · Ground: Ontario lidar":"");
 }
 function imgRender_(){
   try{ ["photo","fill"].forEach(k=>{ const el=$("alpha_"+k), lab=$("alpha_"+k+"_v"); if(el) el.value=MAP_ALPHA[k]; if(lab) lab.textContent=MAP_ALPHA[k]+"%"; }); }catch(e){}
