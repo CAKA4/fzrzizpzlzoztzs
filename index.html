@@ -144,6 +144,7 @@ try{ (function(){
   /* v470: one look for the bars that work with the map — at the bottom, the map stays in view */
   .bbar{ position:fixed; left:8px; right:8px; bottom:10px; z-index:5450; max-height:50vh; overflow-y:auto; background:rgba(16,36,15,.97); border:1px solid #4caf50; border-radius:12px; padding:10px; color:#eafae8; font:14px system-ui; box-shadow:0 4px 18px rgba(0,0,0,.5); }
   /* v656: while 🌲 Treetop height is open a tap goes to the map, not to the plot or the shape under it */
+  .flow-arr{ pointer-events:none; } .flow-arr span{ display:block; width:18px; height:18px; line-height:18px; text-align:center; font-size:15px; color:#fff; text-shadow:0 0 3px #06305c,0 0 2px #06305c; }
   body.lid-on #mapView .leaflet-map-pane .leaflet-interactive, body.lid-on #mapView .leaflet-map-pane canvas{ pointer-events:none !important; }
   .bbar-hd{ display:flex; align-items:center; gap:8px; margin-bottom:6px; } .bbar-hd b{ flex:1; font-size:16px; }
   .bbar-x, .bbar-q{ flex:none; min-width:40px; min-height:40px; border-radius:20px; border:1px solid #33623a; background:#16271a; color:#cdebcf; font:700 16px system-ui; }
@@ -1658,7 +1659,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-29 · v659";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-29 · v660";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -12671,6 +12672,7 @@ const HELP_ROWS=[
   ["track","⏺","Track","Records where you walk, as a line. Tap again to stop. Export it from ◫ Layers → Files."],
   ["route","〰️","Route","Lay out a line of points to walk — a planned cruise line. Can be saved and shared."],
   ["count","#️⃣","Count","How many plots and reference points there are: everything on the map, just what's on the screen, inside a compartment you tap, or inside an area you draw — with the area and plots per hectare."],
+  ["flow","💧","Water flow downhill (◫ Layers → ⛰ Shape of the ground)","Tap a spot on the map and a blue line shows the way water would run downhill from there. Choose how far to follow it: 100 m, 250 m, 500 m, 1 km, or type your own, up to 2 km. Where the ground makes a real hollow the line stops, because water would gather there; you can carry on past it. A dashed orange piece crosses raised ground such as a road or trail: the lidar cannot see culverts, so look for one there. It follows the shape of the ground only, not soil, rain or underground drains. For looking only: nothing is saved and no plot or report changes. It needs signal."],
   ["lidarmap","🌲","Tree height colours and contour lines (◫ Layers → ⛰ Shape of the ground)","Two layers from the province's lidar. The colours show how tall the trees are, from pale yellow (short) to dark purple (tall); ground under 2 m is left clear. The contour lines join places of the same height above sea level: choose 0.5, 1, 2 or 5 m between them, or type your own. Every fifth line is heavier and carries its height. For looking only: nothing is saved and no plot or report changes. They need signal the first time you look at a place."],
   ["lidar","🌲","Tree height, tree cover and ground elevation (◫ Layers → ⛰ Shape of the ground)","How tall the trees are, how much of the ground is under trees, or how high the ground is above sea level, by the province's lidar, measured by laser from an aircraft. Choose one, then tap a spot, a plot or a compartment. For the ground, a compartment shows its lowest and highest points, marked on the map, and its slope. For the trees, the main height is the general level of the treetops; the tallest is the top of the tallest trees. A recorded height more than 5 m above the tallest or below the main height is marked for a look. Tree cover shows how much of a compartment is under trees taller than 5 m, colours the openings of 100 m² or larger orange on the map, and estimates the basal area, volume and stems from the property's plots in other compartments, beside the plots in this one. It is only for checking: nothing is saved, and no plot or report changes. It needs signal."],
   ["select","☒","Select","Tap corners around plots or ⊞ sample points to pick them out, then delete, export or email just those (sample points: shapefile, GPX or CSV, or delete them — the others keep their numbers)."],
@@ -17071,7 +17073,8 @@ function terRender_(){ terSum_(); const box=$("terBox"); if(!box) return;
   box.innerHTML=`<div class="visrow" id="terRow"><span onclick="terToggle_()" style="flex:1;cursor:pointer">⛰ Shaded ground (lidar)</span><span class="visdot ${TERR.on?"on":""}" onclick="terToggle_()" style="cursor:pointer">${TERR.on?"ON":"OFF"}</span></div>`+
     (TERR.on?`<div class="map-field"><label>How strongly it covers the photo <span id="terOpV">${TERR.op}%</span></label><input type="range" min="20" max="100" step="5" id="terOp" aria-label="How strongly the shaded ground covers the photo" value="${TERR.op}" oninput="terOp_(this.value)" style="min-height:0;padding:0"></div>`:"")+terMoreHtml_()+
     `<div class="ls-muted" style="font-size:11px;line-height:1.45;padding:2px">The ground as if the trees and buildings were taken away, measured by laser from an aircraft. Darker means steeper. Slide to the left to see the aerial photo through it.<br>The year it was flown differs from place to place, so newer trails or grading may be missing. It needs signal the first time you look at a place. It shows on this map only, not on printed maps.<br>Ontario Digital Terrain Model (Lidar-Derived). Contains information licensed under the Open Government Licence – Ontario.</div>`+
-    `<button type="button" id="lidBtn" style="margin-top:8px" onclick="lidOpen_()">🌲 Tree height, tree cover or ground elevation<div style="color:#8fae95;font-size:11px;margin-top:2px">Tap the map to see how tall the trees are, how much is under trees, or how high and how steep the ground is, by the same lidar. For checking only</div></button>`; }
+    `<button type="button" id="lidBtn" style="margin-top:8px" onclick="lidOpen_()">🌲 Tree height, tree cover or ground elevation<div style="color:#8fae95;font-size:11px;margin-top:2px">Tap the map to see how tall the trees are, how much is under trees, or how high and how steep the ground is, by the same lidar. For checking only</div></button>`+
+    `<button type="button" id="flowBtn" style="margin-top:8px" onclick="lidOpen_('flow')">💧 Water flow downhill<div style="color:#8fae95;font-size:11px;margin-top:2px">Tap the map to see which way water would run from there, for the distance you choose</div></button>`; }
 /* ============ v656 — treetop height from the province's lidar, to check with ============
    Chris, 2026-12-28: "Is there a way to calculate tree height from the layer", then "Yes, just as a tool to check, not to auto populate data".
    Treetop height = the surface with the treetops (Ontario_DSM_LidarDerived) less the ground (Ontario_DTM_LidarDerived), read cell by cell.
@@ -17176,15 +17179,15 @@ function lidLand_(G,polys,cos){ let lo=null, hi=null; const sl=[]; lidInside_(G,
   const ll=q=>lidLL_(G,q[0]+.5,q[1]+.5), S=Float32Array.from(sl).sort();
   return {low:lo[2], high:hi[2], lowAt:ll(lo), highAt:ll(hi), slope:S.length?sl.reduce((a,b)=>a+b,0)/S.length:null, steep:S.length?S[Math.floor(.95*(S.length-1))]:null}; }
 /* tree height or ground elevation: the same place is read again for the other */
-function lidKind_(k){ if(!_lid||_lidKind===k) return; _lidKind=k; const j=_lid; if(j.step==="point") lidPoint_(j.lat,j.lon); else if(j.step==="comp") lidComp_(); else lidBar_(); }
+function lidKind_(k){ if(!_lid||_lidKind===k) return; _lidKind=k; if(k==="flow"&&_lid.step==="comp") lidNew_({step:"ask"}); const j=_lid; if(j.step==="point") lidPoint_(j.lat,j.lon); else if(j.step==="comp") lidComp_(); else lidBar_(); }
 /* the year the survey here was flown: the first item is the one the service draws */
 async function lidYear_(lat,lon,job,ground){ try{ const c=lidXY_(lat,lon), j=await lidAsk_(LID_BASE+(ground?"Ontario_DTM_LidarDerived":"Ontario_DSM_LidarDerived")+"/ImageServer/identify?geometry="+encodeURIComponent(JSON.stringify({x:c[0],y:c[1],spatialReference:{wkid:3857}}))+"&geometryType=esriGeometryPoint&pixelSize="+encodeURIComponent(JSON.stringify({x:LID_PX,y:LID_PX,spatialReference:{wkid:3857}}))+"&returnGeometry=false&returnCatalogItems=true&f=json","json",job);
     const a=(((j.catalogItems||{}).features||[])[0]||{}).attributes||{}, acc=+a.VerticalAccuracyClass||+a.VerticalAccuracy||0, tile=String(a.TileName||"").match(/(20\d\d)L/), m=tile||String(a.Year||a.Project||"").match(/(20\d\d(?:-\d\d(?:\d\d)?)?)/); if(ground&&job) job.acc=acc; return m?m[1]:""; }catch(e){ return ""; } }
 function lidOther_(){ try{ return ftBusy_()||!!_cnt||!!_sp||!!_pw||!!_ta; }catch(e){ return false; } }
-function lidOpen_(){ if(_lid){ lidClose_(); return; }
+function lidOpen_(k){ if(_lid){ lidClose_(); if(!k) return; }
   if(lidOther_()){ toast("Finish the map tool that is open first",true); return; }
-  closeLayersMenu(); try{ fmap.closePopup(); }catch(e){} _lid={step:"ask"}; document.body.classList.add("lid-on"); lidBar_(); }
-function lidClose_(){ _lid=null; _lidKeep=null, _lidPl={}; lidClear_(); document.body.classList.remove("lid-on"); bbarClose_("lidBar"); }
+  closeLayersMenu(); try{ fmap.closePopup(); }catch(e){} if(k||_lidKind==="flow") _lidKind=k||"tree"; _lid={step:"ask"}; document.body.classList.add("lid-on"); lidBar_(); }
+function lidClose_(){ _lid=null; _lidKeep=null, _lidPl={}; _flowG=null; lidClear_(); document.body.classList.remove("lid-on"); bbarClose_("lidBar"); }
 function lidClear_(){ try{ _lidTmp.forEach(m=>fmap.removeLayer(m)); }catch(e){} _lidTmp=[]; }
 /* a new question: an answer still on its way to the old one is dropped (job!==_lid) */
 function lidNew_(o){ _lid=o; lidClear_(); return o; }
@@ -17193,8 +17196,8 @@ function lidTap_(ll){ if(!_lid) return false; if(lidOther_()){ lidClose_(); retu
 function lidPlots_(){ const L=[], seen=new Set(), add=(id,lat,lon,stand,plot,ht,date)=>{ lat=parseFloat(lat); lon=parseFloat(lon); ht=parseFloat(ht); if(!isFinite(lat)||!isFinite(lon)||!(ht>0)) return; const k=String(id||"")||[stand,plot,lat.toFixed(5),lon.toFixed(5)].join("|"); if(seen.has(k)) return; seen.add(k); let out=false; try{ out=htLeft_({_id:id},ht); }catch(e){} L.push({lat,lon,stand:String(stand||""),plot:String(plot||"?"),ht,year:(String(date||"").match(/20\d\d/)||[""])[0],out}); };
   try{ saved.forEach(p=>{ if(p) add(p._id,p.Y,p.X,p.STANDID,p.PLOTNUM,p.HT,p.DATE); }); }catch(e){} try{ (crewData||[]).forEach(r=>add(r.id,r.lat,r.lon,r.stand,r.plot,r.ht,r.date)); }catch(e){} return L; }
 function lidOdd_(ht,s){ return !s||s.main==null?0:ht>s.top+LID_OFF?1:ht<s.main-LID_OFF?-1:0; }
-function lidWhy_(e){ const m=String(e&&e.message||e); return isOffline()?"This needs signal. The heights come from the province's map service.":m==="big"?"This compartment is too large to read at once. Tap single spots in it instead.":m==="none"?_lidKind==="ground"?"The province has no lidar ground here.":"The province has no lidar treetops here.":"The province's map service is not answering. Try again in a moment."; }
-async function lidPoint_(lat,lon){ let near=null; if(_lidKind!=="ground") try{ const t=fmap.latLngToContainerPoint([lat,lon]); lidPlots_().forEach(p=>{ const q=fmap.latLngToContainerPoint([p.lat,p.lon]), d=Math.hypot(q.x-t.x,q.y-t.y); if(d<=22&&(!near||d<near.d)) near={d,p}; }); }catch(e){}
+function lidWhy_(e){ const m=String(e&&e.message||e); return isOffline()?"This needs signal. The heights come from the province's map service.":m==="big"?"This compartment is too large to read at once. Tap single spots in it instead.":m==="none"?_lidKind==="ground"||_lidKind==="flow"?"The province has no lidar ground here.":"The province has no lidar treetops here.":"The province's map service is not answering. Try again in a moment."; }
+async function lidPoint_(lat,lon){ if(_lidKind==="flow") return flowPoint_(lat,lon,0); let near=null; if(_lidKind!=="ground") try{ const t=fmap.latLngToContainerPoint([lat,lon]); lidPlots_().forEach(p=>{ const q=fmap.latLngToContainerPoint([p.lat,p.lon]), d=Math.hypot(q.x-t.x,q.y-t.y); if(d<=22&&(!near||d<near.d)) near={d,p}; }); }catch(e){}
   if(near){ lat=near.p.lat; lon=near.p.lon; } let comp=null; try{ comp=spPickAt_({lat,lng:lon}); }catch(e){}
   const gr=_lidKind==="ground", job=lidNew_({step:"point",kind:_lidKind,lat,lon,plot:near&&near.p,comp}); lidMark_(); lidBar_(); lidSeen_();
   try{ if(isOffline()) throw new Error("offline"); const c=lidXY_(lat,lon), R=(LID_R+2)/Math.cos(lat*Math.PI/180), yr=lidYear_(lat,lon,job,gr), G=await lidGrid_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,job,null,gr?LID_PX:0); if(job!==_lid) return;
@@ -17257,11 +17260,12 @@ function lidBar_(){ if(!_lid) return; const j=_lid, m=z=>Math.round(z)+" m", big
   const nm=c=>c&&c.stand?esc(c.stand):"this compartment", again=`<button type="button" class="btn ghost" onclick="${j.step==="comp"?"lidComp_()":`lidPoint_(${j.lat},${j.lon})`}">↻ Try again</button>`, whole=j.step==="point"&&j.comp?`<button type="button" class="btn submit" onclick="lidComp_()">All of ${nm(j.comp)}</button>`:"";
   const foot=()=>`<div style="color:#cfe3d2;font-size:13px;line-height:1.45;margin-top:6px">${j.year?`Flown in ${esc(j.year)}. `:""}Growth and cutting since the flight do not show. <b>For checking only:</b> nothing is saved, and no plot or report changes.</div>`;
   const amber=t=>`<div style="color:#f0d48a;line-height:1.45;margin:4px 0">${t}</div>`;
-  const land=_lidKind==="ground", cvr=_lidKind==="cover", when=j.year?big("Lidar survey flown",esc(j.year)):"", mm=z=>z.toFixed(1)+" m", pc=z=>Math.round(z)+" %", kb=(k,t)=>`<button type="button" class="btn ${_lidKind===k?"submit":"ghost"}" aria-pressed="${_lidKind===k}" style="flex:1 1 0;white-space:normal;line-height:1.25;padding:8px 6px" onclick="lidKind_('${k}')">${t}</button>`;
-  let h=bbarHead_("Lidar","lidar","lidClose_()")+`<div class="bbar-row" id="lidKinds" style="margin-bottom:8px">${kb("tree","🌲 Tree height")}${kb("ground","⛰ Ground elevation")}${kb("cover","🍃 Tree cover")}</div>`;
-  if(j.step==="ask") h+=`<div class="bbar-note"><b>Tap a spot, a plot or a compartment</b> on the map. ${land?"The province's lidar gives the height of the ground above sea level, and its slope.":cvr?"The province's lidar gives how much of the ground is under trees. For a whole compartment it also shows the openings and an estimate of basal area and volume.":"The province's lidar gives the height of the treetops there."}</div>`;
+  const land=_lidKind==="ground", flw=_lidKind==="flow", cvr=_lidKind==="cover", when=j.year?big("Lidar survey flown",esc(j.year)):"", mm=z=>z.toFixed(1)+" m", pc=z=>Math.round(z)+" %", kb=(k,t)=>`<button type="button" class="btn ${_lidKind===k?"submit":"ghost"}" aria-pressed="${_lidKind===k}" style="flex:1 1 0;white-space:normal;line-height:1.25;padding:8px 6px" onclick="lidKind_('${k}')">${t}</button>`;
+  let h=bbarHead_("Lidar","lidar","lidClose_()")+`<div class="bbar-row" id="lidKinds" style="margin-bottom:8px">${kb("tree","🌲 Tree height")}${kb("ground","⛰ Ground elevation")}${kb("cover","🍃 Tree cover")}${kb("flow","💧 Water flow")}</div>`+(flw?flowFarHtml_():"");
+  if(j.step==="ask") h+=`<div class="bbar-note">${flw?"<b>Tap a spot</b> on the map. A blue line shows the way water would run downhill from there, by the shape of the ground.":"<b>Tap a spot, a plot or a compartment</b> on the map. "}${flw?"":land?"The province's lidar gives the height of the ground above sea level, and its slope.":cvr?"The province's lidar gives how much of the ground is under trees. For a whole compartment it also shows the openings and an estimate of basal area and volume.":"The province's lidar gives the height of the treetops there."}</div>`;
   else if(j.err) h+=`<div class="bbar-note">${esc(j.err)}</div><div class="bbar-row">${again}${whole}</div>`;
-  else if(!j.s) h+=waitBox_(j.step==="comp"?`Reading the ${land?"ground":"treetops"} in ${nm(j.comp)}…<span id="lidProg"></span>`:`Reading the ${land?"ground":"treetops"} here…`);
+  else if(!j.s) h+=flw?waitBox_("Following the ground downhill…"):waitBox_(j.step==="comp"?`Reading the ${land?"ground":"treetops"} in ${nm(j.comp)}…<span id="lidProg"></span>`:`Reading the ${land?"ground":"treetops"} here…`);
+  else if(j.kind==="flow") h+=flowHtml_(j,big,amber);
   else if(j.kind==="ground"){ const s=j.s, gf=`<div style="color:#cfe3d2;font-size:13px;line-height:1.45;margin-top:6px">${j.year?`Flown in ${esc(j.year)}. `:""}A slope of 10 % rises 10 m in 100 m. <b>For looking only:</b> nothing is saved, and no plot or report changes.</div>`+lidAccHtml_(j);
     h+=j.step==="point"?when:""; if(j.step==="point") h+=big("Ground at this spot",mm(s.elev),"above sea level")+(s.slope==null?"":big("Slope here",pc(s.slope),"over 10 m"))+gf+(whole?`<div class="bbar-row" style="margin-top:8px">${whole}</div>`:"");
     else h+=`<div style="font-weight:700;margin-bottom:2px">${nm(j.comp)}${j.comp.tract?" · "+esc(j.comp.tract):""}</div>`+when+big("Lowest point",mm(s.low),"above sea level")+big("Highest point",mm(s.high),"above sea level")+big("From lowest to highest",mm(s.high-s.low))+(s.slope==null?"":big("Average slope",pc(s.slope))+big("Steepest parts",pc(s.steep)+" or more","the steepest twentieth of the ground"))+gf; }
@@ -17283,6 +17287,92 @@ function lidBar_(){ if(!_lid) return; const j=_lid, m=z=>Math.round(z)+" m", big
     else h+=`<div class="hint">No recorded heights in this compartment to compare.</div>`;
     h+=foot(); }
   bbar_("lidBar",h); }
+/* ============ v660 — 💧 water flow: the way water would run downhill from a spot ============
+   Chris, 2026-12-29: "have a tool for the user to select a point on the map and have the water flow shown from that point down slope for some
+   distance". Read from the province's lidar ground, by the lidar tool's rule: for looking only, nothing is written. It is the shape of the ground and
+   nothing else: no soil, no rain, no drains. Three things a plain walk downhill gets wrong are handled: bumps in the survey make small hollows (the water
+   fills them and goes on over the lowest edge), a road or trail across a stream looks like a dam because a culvert cannot be seen (raised ground up to
+   FLOW_PIPE m across with lower ground behind it is crossed in a dashed line and said to be a guess), and a real hollow, FLOW_DEEP m deep or more over
+   at least FLOW_AREA m2, holds the water: the line stops there, and the user may carry on past it. */
+const FLOW_PX=2, FLOW_N=256, FLOW_MAX=2000, FLOW_POOL=60000, FLOW_DEEP=.5, FLOW_PIPE=30, FLOW_BANK=.3, FLOW_AREA=50;
+/* the ground around the path, fetched square by square as the water gets there. Cells sit on one fixed grid, so the same place always gives the same path */
+function flowGround_(load){ const T=new Map(), at=(i,j)=>{ const t=T.get(Math.floor(i/FLOW_N)+","+Math.floor(j/FLOW_N)); return t?t[(FLOW_N-1-(j-Math.floor(j/FLOW_N)*FLOW_N))*FLOW_N+(i-Math.floor(i/FLOW_N)*FLOW_N)]:undefined; };
+  return {T, at, need:async(i,j,m)=>{ const Q=[]; for(let a=Math.floor((i-m)/FLOW_N);a<=Math.floor((i+m)/FLOW_N);a++) for(let b=Math.floor((j-m)/FLOW_N);b<=Math.floor((j+m)/FLOW_N);b++){ const k=a+","+b; if(!T.has(k)) Q.push(load(a,b).then(z=>{ T.set(k,z); })); } if(Q.length) await Promise.all(Q); }}; }
+const FLOW_D=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+/* the next cell downhill: of the two neighbours on either side of the steepest way down, the one that keeps the path nearest to it over its whole
+   length (least transverse deviation, Orlandini and others 2003), so a smooth slope is not followed in steps of 45 degrees. null = no lower neighbour */
+function flowStep_(G,i,j,dev){ const z=G.at(i,j), n=FLOW_D.map(d=>G.at(i+d[0],j+d[1])); let best=null;
+  for(let f=0;f<8;f++){ const c=f%2?(f+1)%8:f, d=f%2?f:f+1, a=n[c], b=n[d]; if(a!==a||b!==b) continue; const s1=z-a, s2=a-b; let r=Math.atan2(s2,s1), s=Math.hypot(s1,s2); if(r<0){ r=0; s=s1; } else if(r>Math.PI/4){ r=Math.PI/4; s=(z-b)/Math.SQRT2; } if(s>0&&(!best||s>best.s)) best={s,r,c,d,g:f%2?-1:1}; }
+  if(best){ const A=dev+best.g*Math.sin(best.r), B=dev-best.g*Math.SQRT2*Math.sin(Math.PI/4-best.r), o=Math.abs(A)<=Math.abs(B)?[[best.c,A],[best.d,B]]:[[best.d,B],[best.c,A]]; for(const [k,v] of o) if(n[k]<z) return {i:i+FLOW_D[k][0],j:j+FLOW_D[k][1],dev:v}; }
+  let k=-1,s=0; n.forEach((q,x)=>{ const t=(z-q)/(x%2?Math.SQRT2:1); if(t>s){ s=t; k=x; } }); return k<0?null:{i:i+FLOW_D[k][0],j:j+FLOW_D[k][1],dev:0}; }
+/* a hollow: it fills from its lowest cell until the water finds lower ground. {depth, cells, way (over the lip to the lower cell), out} */
+async function flowPool_(G,i,j,alive){ const z0=G.at(i,j), H=[], seen=new Map(), key=(a,b)=>a+","+b, P=[];
+  const push=e=>{ let k=H.push(e)-1; while(k){ const p=(k-1)>>1; if(H[p].z<=H[k].z) break; [H[p],H[k]]=[H[k],H[p]]; k=p; } }, pop=()=>{ const t=H[0], l=H.pop(); if(H.length){ H[0]=l; let k=0; for(;;){ let c=2*k+1; if(c>=H.length) break; if(c+1<H.length&&H[c+1].z<H[c].z) c++; if(H[k].z<=H[c].z) break; [H[k],H[c]]=[H[c],H[k]]; k=c; } } return t; };
+  let level=z0, till=0, edge=false, out=null; const s={i,j,z:z0,up:null}; seen.set(key(i,j),1); push(s);
+  while(H.length){ const c=pop(); if(c.z<z0){ out=c; break; } if(P.length>=FLOW_POOL) break; P.push(c); if(c.z>level){ level=c.z; till=P.length; }
+    if(P.length%4000===0){ await 0; if(alive&&!alive()) throw new Error("closed"); }
+    if(G.at(c.i+1,c.j+1)===undefined||G.at(c.i-1,c.j-1)===undefined||G.at(c.i+1,c.j-1)===undefined||G.at(c.i-1,c.j+1)===undefined) await G.need(c.i,c.j,2);
+    for(const d of FLOW_D){ const a=c.i+d[0], b=c.j+d[1], k=key(a,b); if(seen.has(k)) continue; seen.set(k,1); const q=G.at(a,b); if(q===q) push({i:a,j:b,z:q,up:c}); else edge=true; } }
+  const way=[]; for(let c=out;c&&c.up;c=c.up) way.unshift([c.i,c.j,c.z]);
+  return {z0,level,depth:level-z0,cells:P.slice(0,till).filter(c=>c.z<level),way,out,edge}; }
+/* raised ground across the way with lower ground close behind it, such as a road: the shortest straight line from the bottom of the hollow, at most FLOW_PIPE m.
+   A culvert may carry the water through; the lidar cannot see one. Behind a shallow hollow the bank must also stand FLOW_BANK above the edge the water would spill over (flowTrace_), else it is only the hollow's own edge */
+function flowPipe_(G,P,cell){ const n=Math.floor(FLOW_PIPE/cell), low=P.cells.filter(c=>c.z<P.z0+.15); let b=null;
+  for(const c of low.slice(0,400)) for(let a=0;a<32;a++){ const x=Math.cos(a*Math.PI/16), y=Math.sin(a*Math.PI/16); let top=c.z; for(let k=1;k<=n&&(!b||k<b.k);k++){ const i=Math.round(c.i+x*k), j=Math.round(c.j+y*k), z=G.at(i,j); if(z===undefined||z!==z) break; if(z>top) top=z; if(z<P.z0){ if(top-P.z0>=FLOW_BANK){ b={k,from:c,i,j,z,top}; } break; } } }
+  return b; }
+/* the shortest way over a filled hollow, from one of its cells to another: water does not follow the bumps on the bottom of a pond */
+function flowOver_(P,a,b){ const S=new Map(P.cells.map(c=>[c.i+","+c.j,c])), at=(i,j)=>S.get(i+","+j), A=at(a[0],a[1]), B=at(b[0],b[1]); if(!A||!B) return null; const D=new Map([[A,0]]), up=new Map(), Q=[[A]]; let left=1;
+  for(let r=0;r<Q.length&&left;r++) for(const c of Q[r]||[]){ left--; if(Math.floor(D.get(c)*2)!==r) continue; if(c===B){ left=0; break; } FLOW_D.forEach((d,x)=>{ const n=at(c.i+d[0],c.j+d[1]); if(!n) return; const t=D.get(c)+(x%2?Math.SQRT2:1); if(t<(D.has(n)?D.get(n):1/0)-1e-9){ D.set(n,t); up.set(n,c); const k=Math.floor(t*2); (Q[k]=Q[k]||[]).push(n); left++; } }); }
+  if(A!==B&&!up.has(B)) return null; const w=[B]; while(w[0]!==A) w.unshift(up.get(w[0]));
+  const line=(p,q)=>{ const n=Math.max(Math.abs(q.i-p.i),Math.abs(q.j-p.j)), L=[]; for(let k=1;k<=n;k++){ const c=at(Math.round(p.i+(q.i-p.i)*k/n),Math.round(p.j+(q.j-p.j)*k/n)); if(!c) return null; L.push(c); } return L; };
+  const out=[]; let k=0; while(k<w.length-1){ let g=1, L=null; for(let s=w.length-1-k;s>=1;s=Math.floor(s/2)){ L=line(w[k],w[k+s]); if(L){ g=s; break; } } out.push(...(L||[w[k+1]])); k+=g; } return out; }
+/* the whole way down: {path:[[i, j, height, kind, metres so far]], len, end, pools, pipes}; kind 1 = through raised ground, 2 = over a hollow. over = how many hollows that hold water the user chose to go past */
+async function flowTrace_(G,i,j,far,cell,over,alive){ await G.need(i,j,30); let z=G.at(i,j); const o={path:[],pools:[],pipes:[],len:0,end:"far"}; if(z!==z||z===undefined){ o.end="none"; return o; }
+  o.path.push([i,j,z,0,0]); let dev=0, left=over||0; const add=(a,b,q,kind)=>{ const p=o.path[o.path.length-1]; if(p[0]===a&&p[1]===b) return; o.len+=Math.hypot(a-p[0],b-p[1])*cell; o.path.push([a,b,q,kind,o.len]); };
+  /* from where the path came into the hollow, straight over it to the cell (a, b) */
+  const cross=(P,a,b)=>{ const S=new Set(P.cells.map(c=>c.i+","+c.j)); let k=o.path.length-1; if(!S.has(a+","+b)||!S.has(o.path[k][0]+","+o.path[k][1])) return; while(k>0&&o.path[k][3]!==1&&S.has(o.path[k-1][0]+","+o.path[k-1][1])) k--;
+    const w=flowOver_(P,o.path[k],[a,b]); if(!w) return; o.path.length=k+1; o.len=o.path[k][4]; o.pools=o.pools.filter(p=>p.at<=k); w.forEach(c=>add(c.i,c.j,c.z,2)); };
+  for(let n=0;n<50000&&o.len<far;n++){ if(n%500===0&&alive&&!alive()) throw new Error("closed"); await G.need(i,j,3); const s=flowStep_(G,i,j,dev); if(s){ dev=s.dev; i=s.i; j=s.j; add(i,j,G.at(i,j),0); continue; }
+    const P=await flowPool_(G,i,j,alive), big=P.depth>=FLOW_BANK; let pipe=null; if(big){ await G.need(i,j,40); pipe=flowPipe_(G,P,cell); if(pipe&&P.depth<FLOW_DEEP&&pipe.top-P.level<FLOW_BANK) pipe=null; }
+    if(pipe){ cross(P,pipe.from.i,pipe.from.j); add(pipe.from.i,pipe.from.j,pipe.from.z,2); add(pipe.i,pipe.j,pipe.z,1); o.pipes.push({w:pipe.k*cell,h:pipe.top-P.z0}); i=pipe.i; j=pipe.j; dev=0; continue; }
+    if(!P.out){ o.end=P.edge?"edge":"pool"; o.pool=P; break; }
+    if(P.depth>=FLOW_DEEP&&P.cells.length*cell*cell>=FLOW_AREA){ if(left<=0){ o.end="pool"; o.pool=P; break; } left--; }
+    const S=new Set(P.cells.map(c=>c.i+","+c.j)); let k=-1; P.way.forEach((c,x)=>{ if(S.has(c[0]+","+c[1])) k=x; }); if(k>=0) cross(P,P.way[k][0],P.way[k][1]); if(big&&P.cells.length*cell*cell>=FLOW_AREA){ P.at=o.path.length-1; o.pools.push(P); }
+    for(const c of P.way.slice(k+1)){ if(o.len>=far) break; add(c[0],c[1],c[2],2); } i=P.out.i; j=P.out.j; dev=0; }
+  /* no longer than asked */ while(o.path.length>2&&o.path[o.path.length-2][4]>=far){ o.path.pop(); o.len=o.path[o.path.length-1][4]; }
+  o.pools=o.pools.filter(p=>p.at<o.path.length); o.pipes=o.pipes.slice(0,o.path.filter(p=>p[3]===1).length); return o; }
+const FLOW_STEPS=[100,250,500,1000];
+var _flowFar=250, _flowG=null;
+function flowLoad_(a,b){ const L=FLOW_N*FLOW_PX; return lidGround_(a*L,(b+1)*L,FLOW_N,FLOW_N,_lid,FLOW_PX); }
+function flowLL_(i,j){ return lidLL_({x0:0,y0:0,px:FLOW_PX},i+.5,-(j+.5)); }
+function flowTxt_(m){ if(m>=50&&!Number.isInteger(m)) m=Math.round(m/10)*10; return m>=1000&&m%100===0?m/1000+" km":Math.round(m)+" m"; }
+/* another distance: the same spot is followed again, and the ground already here is not asked for again */
+function flowSet_(v){ const n=Math.round(parseFloat(String(v==null?"":v).replace(",","."))); if(!(n>=10&&n<=FLOW_MAX)){ toast("Type a distance from 10 to "+FLOW_MAX+" m",true); const e=$("flowOwn"); if(e) e.value=_flowFar; return; }
+  if(n===_flowFar) return; _flowFar=n; if(_lid&&_lid.step==="point"&&_lidKind==="flow") flowPoint_(_lid.lat,_lid.lon,0); else lidBar_(); }
+async function flowPoint_(lat,lon,over){ const job=lidNew_({step:"point",kind:"flow",lat,lon,over}), cos=Math.cos(lat*Math.PI/180); lidMark_(); lidBar_(); lidSeen_();
+  try{ if(isOffline()) throw new Error("offline"); const c=lidXY_(lat,lon), yr=lidYear_(lat,lon,job,true); if(!_flowG) _flowG=flowGround_(flowLoad_);
+    const s=await flowTrace_(_flowG,Math.floor(c[0]/FLOW_PX),Math.floor(c[1]/FLOW_PX),_flowFar,FLOW_PX*cos,over,()=>job===_lid); if(job!==_lid) return; if(s.end==="none") throw new Error("none");
+    s.cell=FLOW_PX*cos; job.s=s; lidBar_(); flowShow_(s); flowFit_(s); job.year=await yr; if(job===_lid) lidBar_(); }
+  catch(e){ if(job!==_lid) return; job.err=lidWhy_(e); lidBar_(); } }
+/* the line, its arrows, the hollow it ends in (blue), and where it ends */
+function flowShow_(s){ if(!fmap||!window.L) return; try{ const add=m=>{ _lidTmp.push(m.addTo(fmap)); return m; }, P=s.path, Q=P.map((p,k)=>k&&k<P.length-1&&!P[k][3]&&!P[k+1][3]?[(P[k-1][0]+2*p[0]+P[k+1][0])/4,(P[k-1][1]+2*p[1]+P[k+1][1])/4]:[p[0],p[1]]).map(q=>flowLL_(q[0],q[1]));
+    if(s.pool&&s.pool.cells.length){ const C=s.pool.cells; let a=1/0,b=1/0,x=-1/0,y=-1/0; C.forEach(c=>{ a=Math.min(a,c.i); x=Math.max(x,c.i); b=Math.min(b,c.j); y=Math.max(y,c.j); }); const w=x-a+1, h=y-b+1, cv=document.createElement("canvas"); cv.width=w; cv.height=h; const g=cv.getContext("2d"), im=g.createImageData(w,h); C.forEach(c=>im.data.set([70,160,255,150],((y-c.j)*w+c.i-a)*4)); g.putImageData(im,0,0); add(L.imageOverlay(cv.toDataURL(),[flowLL_(a-.5,b-.5),flowLL_(x+.5,y+.5)],{interactive:false})); }
+    const parts=[]; let run=[Q[0]], kind=0; for(let k=1;k<Q.length;k++){ const t=P[k][3]===1?1:0; if(t!==kind){ parts.push([kind,run]); run=[Q[k-1]]; kind=t; } run.push(Q[k]); } parts.push([kind,run]);
+    parts.forEach(([t,l])=>{ if(l.length<2) return; add(L.polyline(l,{color:"#fff",weight:8,opacity:.85,interactive:false})); }); parts.forEach(([t,l])=>{ if(l.length<2) return; add(L.polyline(l,Object.assign({color:t?"#e06a00":"#0a6fe0",weight:4.5,opacity:1,interactive:false},t?{dashArray:"6 7"}:{}))); });
+    const n=Math.min(6,Math.floor(s.len/40)), far=P.map(p=>p[4]); for(let a=1;a<=n;a++){ const at=far[far.length-1]*(a-.5)/n, k=far.findIndex(d=>d>=at), u=P[Math.max(0,k-4)], v=P[Math.min(P.length-1,k+4)], deg=Math.atan2(-(v[1]-u[1]),v[0]-u[0])*180/Math.PI; add(L.marker(Q[k],{interactive:false,keyboard:false,icon:L.divIcon({className:"flow-arr",iconSize:[18,18],html:`<span style="transform:rotate(${deg.toFixed(0)}deg)">➤</span>`})})); }
+    add(L.circleMarker(Q[0],{radius:7,color:"#1c2b1e",weight:2,fillColor:"#ffd24a",fillOpacity:1,interactive:false})); add(L.circleMarker(Q[Q.length-1],{radius:6,color:"#fff",weight:2,fillColor:"#0a6fe0",fillOpacity:1,interactive:false})).bindTooltip(s.end==="pool"?"Water gathers here":s.end==="edge"?"The lidar ends here":"After about "+flowTxt_(s.len+1e-6),{permanent:true,direction:"top",offset:[0,-6]}); }catch(e){} }
+/* the line off the screen or under the panel: show all of it above the panel */
+function flowFit_(s){ try{ const r=fmap.getContainer().getBoundingClientRect(), top=$("lidBar").getBoundingClientRect().top-r.top, B=L.latLngBounds(s.path.map(p=>flowLL_(p[0],p[1]))); if(s.pool) s.pool.cells.forEach(c=>B.extend(flowLL_(c.i,c.j)));
+  if([B.getNorthWest(),B.getSouthEast()].some(q=>{ const p=fmap.latLngToContainerPoint(q); return p.x<10||p.x>r.width-60||p.y<100||p.y>top-10; })) fmap.fitBounds(B,{paddingTopLeft:[30,110],paddingBottomRight:[70,Math.max(20,r.height-top+20)],maxZoom:Math.max(17,fmap.getZoom()),animate:false}); }catch(e){} }
+function flowFarHtml_(){ const own=FLOW_STEPS.indexOf(_flowFar)<0; return `<div id="flowFar" style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><span style="font-size:13px;line-height:1.2">How<br>far</span>${FLOW_STEPS.map(d=>`<button type="button" class="btn ${d===_flowFar?"submit":"ghost"}" aria-pressed="${d===_flowFar}" style="flex:1 1 0;padding:8px 2px;margin:0;white-space:nowrap" onclick="flowSet_(${d})">${flowTxt_(d)}</button>`).join("")}<input id="flowOwn" type="text" inputmode="numeric" aria-label="Or type your own distance, in metres" placeholder="Other" value="${own?_flowFar:""}" onchange="flowSet_(this.value)" onkeydown="if(event.key==='Enter')this.blur()" style="flex:1 1 0;min-width:0;width:56px;font-size:16px;padding:8px 4px;text-align:center;border-radius:8px;border:1px solid ${own?"#8fe6a0":"#33623a"};background:#16271a;color:#e8f0e6"><span style="font-size:13px">m</span></div>`; }
+function flowHtml_(j,big,amber){ const s=j.s, a=s.path[0][2], b=s.path[s.path.length-1][2], d=a-b, n=s.pipes.length, area=s.pool?s.pool.cells.length*s.cell*s.cell:0, ar=area>=10000?(area/10000).toFixed(1)+" ha":(area>=1000?Math.round(area/100)*100:Math.round(area/10)*10)+" m²";
+  let h=""; if(s.end==="pool") h+=s.pool.out?amber(`<b>Water would gather here,</b> in a hollow up to ${s.pool.depth.toFixed(1)} m deep and about ${ar} when full (light blue). It may be a pond, wet ground, or a stream held back by a road.`)+`<div class="bbar-row"><button type="button" class="btn submit" onclick="flowPoint_(${j.lat},${j.lon},${j.over+1})">Carry on past this hollow</button></div>`
+      :amber("<b>Water would gather here,</b> in a broad low area. The line cannot be followed any farther.");
+  if(s.end==="edge") h+=amber("The province's lidar ends here, so the line cannot be followed any farther.");
+  h+=big("Followed downhill","about "+flowTxt_(s.len+1e-6))+big("Drop",d.toFixed(1)+" m",`from ${a.toFixed(1)} to ${b.toFixed(1)} m above sea level`);
+  if(n) h+=amber(`<b>Dashed orange:</b> the line crosses raised ground ${n===1?"once":n+" times"}, such as a road or trail. The lidar cannot see culverts, so this is a guess. Look for one there.`);
+  if(s.pools.length) h+=`<div style="line-height:1.45;margin:4px 0">It passes ${s.pools.length===1?"a hollow":s.pools.length+" hollows"} up to ${Math.max(...s.pools.map(p=>p.depth)).toFixed(1)} m deep, which would fill before the water goes on.</div>`;
+  return h+`<div style="color:#cfe3d2;font-size:13px;line-height:1.45;margin-top:6px">By the shape of the ground only${j.year?`, flown in ${esc(j.year)}`:""}. Soil, rain, ditches dug since and underground drains do not show, and on flat ground the real way can differ. <b>For looking only:</b> nothing is saved, and no plot or report changes.</div>`; }
 /* ============ v659 — tree height colours and contour lines, from the same lidar ============
    Chris, 2026-12-29: "Do tree height colour option and contours option above", and "can the user set the interval?" Two more layers under
    ⛰ Shape of the ground, for looking only: nothing is saved but the switches, on this device.
