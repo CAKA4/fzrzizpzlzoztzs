@@ -1659,7 +1659,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-29 · v660";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-29 · v661";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -12275,7 +12275,7 @@ function selSpDelete_(){ const n=selSp.length; if(!n) return;
     const runs=[]; keep.forEach(p=>{ const r=runs[runs.length-1]; if(r&&p[2]===r[r.length-1][2]+1&&r.length<SP_MAXROW) r.push(p); else runs.push([p]); });
     runs.forEach(run=>{ const one=run.length===1, pts=run.map(p=>[p[0],p[1]]);
       lnTouch_({id:lnNewId_(), tract:G.tract, kind:"sample", pts:one?[pts[0],pts[0]]:pts, name:String(G.stand||"").slice(0,60),
-        note:`SAMPLE grid=${gid} stand=${encodeURIComponent(G.stand||"")} spacing=${(+G.spacing||0).toFixed(2)}`+(G.edge?` edge=${G.edge}`:"")+` start=${run[0][2]} made=${m.made||G.made||""}`+(one?" n=1":"")}, true); }); });
+        note:`SAMPLE grid=${gid} stand=${encodeURIComponent(G.stand||"")} `+(G.pick?`pick=${G.pick}`+(G.year?` year=${G.year}`:""):`spacing=${(+G.spacing||0).toFixed(2)}`)+(G.edge?` edge=${G.edge}`:"")+` start=${run[0][2]} made=${m.made||G.made||""}`+(one?" n=1":"")}, true); }); });
   selSp=[]; try{ propPersist_(); }catch(e){} spRender_(); try{ if(propBackendOk) propPush_().then(()=>{}); else propSync_(); }catch(e){}
   try{ renderLayerVis_(); }catch(e){} closeInfoSheet_(); toast(`${n} sample point${n===1?"":"s"} deleted`); }
 function showSelectionActions_(){
@@ -12665,7 +12665,7 @@ const HELP_ROWS=[
   ["text","✎","Text","Notes and arrows for the MFTIP maps: one tap for a note, two for an arrow (tail, then head). Size in inches as printed, bold, colour, and which map it goes on."],
   ["lines","⤳","Lines","Trails, private roads, skid trails and streams — and ponds, wetlands and other areas — for the MFTIP maps: made from the track log you recorded, traced over it, or tapped along the map. Each line has a name, a kind with its own line style, and a note. Shared through the Sheet."],
   ["points","📍","Points","Buildings, gates, species at risk, stick nests, dens and other features for the MFTIP maps: pick the kind, then tap the map (or use your position). Each point can carry a name, a note and photos; a sensitive point is left off a printed map unless asked for. Shared through the Sheet."],
-  ["sample","⊞","Sample","A grid of sample points in a compartment: tap the compartment (or draw an area), choose points per ha, a spacing or a % of the area, and how far to keep from the edge. The points are made from a random start and numbered in walking order. Every crew device gets them; tap one → Place plot here, ⌖ move it, or ＋ add a point to its set at the cross-hair (⌖ Add points by hand on this panel adds them in the compartment under the cross-hair). Export as a shapefile, GPX or CSV; switch them on or off, or remove them, in ◫ Layers."],
+  ["sample","⊞","Sample","A grid of sample points in a compartment: tap the compartment (or draw an area), choose points per ha, a spacing or a % of the area, and how far to keep from the edge. The points are made from a random start and numbered in walking order. 🌲 Spread by lidar places them by the province's lidar instead: tall, short and open parts each get about their share, still by chance, and it shows which parts have no plot yet. Every crew device gets them; tap one → Place plot here, ⌖ move it, or ＋ add a point to its set at the cross-hair (⌖ Add points by hand on this panel adds them in the compartment under the cross-hair). Export as a shapefile, GPX or CSV; switch them on or off, or remove them, in ◫ Layers."],
   ["nursery","🌱","Nursery plots (☰ Menu → Show all tools)","Valuation plots of nursery stock, kept apart from the forest plots. Set the plot radius, client and valuation date for the property; make a grid with ⊞ Sample, then tap a point → 🌱 Nursery plot here (or ＋ New plot off the grid). Add photos to a plot (📷 take one, or 🖼 from the device) — they are backed up to your Drive Photos folder like the forest plots' photos. For each tree: species code (it stays from tree to tree), caliper or height, grade and health, defects. The summary gives live trees/ha by compartment with SE, CV, ±% at 95 % and the plots needed for ±15 %, then species × size class × grade per ha and stems from the compartment's area. Each plot goes to the Sheet's Nursery Plots and Nursery Trees tabs and is read back before it shows ✓; the 📗 workbook is made on the device."],
   ["measure","📐","Measure","Tap two or more points for a distance; close the shape for an area. Nothing is saved."],
   ["field","🥾","Walk & record","Opens a row of tools for the walk: Track, Route, Count and Select. It says REC while the track is recording."],
@@ -17102,7 +17102,7 @@ const LID_RULE=encodeURIComponent(JSON.stringify({rasterFunction:"Arithmetic",ra
 var _lid=null, _lidTmp=[], _lidWait=20000, _lidKind="tree", _lidKeep=null, _lidPl={};
 function lidXY_(lat,lon){ return [lon*Math.PI/180*LID_KM, Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))*LID_KM]; }
 async function lidAsk_(url,kind,job){ let err=null;
-  for(let k=0;k<3;k++){ if(job&&job!==_lid) throw new Error("closed"); const c=new AbortController(), t=setTimeout(()=>c.abort(),_lidWait);
+  for(let k=0;k<3;k++){ if(job&&(job.sp?!(_sp&&_sp.lid===job):job!==_lid)) throw new Error("closed"); const c=new AbortController(), t=setTimeout(()=>c.abort(),_lidWait);
     try{ const r=await fetch(url,{signal:c.signal}); if(!r.ok) throw new Error("status "+r.status); const v=kind==="json"?await r.json():await r.arrayBuffer(); if(kind==="json"&&v&&v.error) throw new Error("fault"); if(kind!=="json"&&v.byteLength<kind) throw new Error("fault"); return v; }
     catch(e){ err=e; } finally{ clearTimeout(t); } if(k<2) await new Promise(z=>setTimeout(z,600*(k+1))); }
   throw err; }
@@ -22831,10 +22831,10 @@ const SP_MAXROW=1500;
 var _spRmOpen=false;      // v469: the Layers list's 🗑 on ⊞ Sample points opens the list of grids to remove
 var SP_SET={mode:"density", val:"", plot:"10", edge:"0"};      // v469: the last settings used, kept on this device
 try{ if(typeof STORE!=="undefined"&&STORE) Object.assign(SP_SET, JSON.parse(STORE.getItem("fi_spset"))||{}); }catch(e){}
-function spSetSave_(){ try{ ["mode","val","plot","edge"].forEach(k=>{ if(_sp&&_sp[k]!=null) SP_SET[k]=String(_sp[k]); }); STORE&&STORE.setItem("fi_spset",JSON.stringify(SP_SET)); }catch(e){} }
+function spSetSave_(){ try{ (splOn_()?["edge"]:["mode","val","plot","edge"]).forEach(k=>{ if(_sp&&_sp[k]!=null) SP_SET[k]=String(_sp[k]); }); STORE&&STORE.setItem("fi_spset",JSON.stringify(SP_SET)); }catch(e){} }
 /* Layers list: one row per grid under ⊞ Sample points, each with 🗑, and "Remove all" */
 function spRmRows_(gs){ const all=gs.length>1?`<div class="visrow" style="margin-left:18px;background:#2a1414;border-color:#5b2b2b" onclick="spRemoveAll_()"><span style="flex:1">Remove all ${gs.length} grids</span><span>🗑</span></div>`:"";
-  return gs.map(G=>`<div class="visrow" style="margin-left:18px"><span style="flex:1;white-space:normal" onclick="zoomToGrid_('${G.gid}')">${esc(G.tract||"")} · <b>${esc(G.stand||"—")}</b> <small>(${G.pts.length}${G.spacing?" · "+G.spacing.toFixed(0)+" m":""}${G.edge?" · "+G.edge+" m in":""})</small></span>`+
+  return gs.map(G=>`<div class="visrow" style="margin-left:18px"><span style="flex:1;white-space:normal" onclick="zoomToGrid_('${G.gid}')">${esc(G.tract||"")} · <b>${esc(G.stand||"—")}</b> <small>(${G.pts.length}${G.spacing?" · "+G.spacing.toFixed(0)+" m":G.pick==="lidar"?" · by lidar":""}${G.edge?" · "+G.edge+" m in":""})</small></span>`+
     `<button type="button" class="visbtn" title="Remove these sample points" onclick="event.stopPropagation();spDeleteGrid_('${G.gid}')">🗑</button></div>`).join("")+all; }
 function zoomToGrid_(gid){ const G=spGrids_().find(x=>x.gid===gid); if(!G||!fmap) return; try{ fmap.fitBounds(G.pts.map(p=>[p[0],p[1]]),{padding:[40,40],maxZoom:18}); closeLayersMenu(); }catch(e){} }
 function spRemoveAll_(){ const gs=spGrids_(); if(!gs.length) return; const n=gs.reduce((a,G)=>a+G.pts.length,0);
@@ -22845,7 +22845,7 @@ function spAll_(){ return Object.values(PROPS.lines||{}).filter(l=>l&&l.id&&l.ki
 function spMeta_(l){ const o={}; String(l.note||"").replace(/(\w+)=([^\s;]+)/g,(m,k,v)=>{ o[k]=decodeURIComponent(v); return m; }); return o; }
 /* the grids, each with its points numbered: [{gid, tract, stand, spacing, pts:[[lat,lon,num]], ids:[row ids]}] */
 function spGrids_(tract){ const g={}; spAll_().filter(l=>!tract||propK_(l.tract)===propK_(tract)).forEach(l=>{ const m=spMeta_(l), gid=m.grid||l.id;
-    const G=g[gid]=g[gid]||{gid, tract:l.tract, stand:m.stand||l.name||"", spacing:+m.spacing||0, edge:+m.edge||0, made:m.made||"", pts:[], ids:[]};
+    const G=g[gid]=g[gid]||{gid, tract:l.tract, stand:m.stand||l.name||"", spacing:+m.spacing||0, edge:+m.edge||0, made:m.made||"", pick:m.pick||"", year:m.year||"", pts:[], ids:[]};
     const s=+m.start||1; if(m.n==="1") l.pts.slice(0,1).forEach((p,i)=>G.pts.push([+p[0],+p[1],s+i])); else l.pts.forEach((p,i)=>G.pts.push([+p[0],+p[1],s+i])); G.ids.push(l.id); });
   return Object.values(g).map(G=>{ G.pts.sort((a,b)=>a[2]-b[2]); return G; }).sort((a,b)=>a.tract.localeCompare(b.tract)||String(a.stand).localeCompare(String(b.stand),undefined,{numeric:true})); }
 /* ---- the grid itself ---- */
@@ -22884,9 +22884,9 @@ function spTap_(ll){ if(!_sp) return false;
   if(_sp.step==="set") return true;      // the grid is being set: taps on the map do nothing
   return false; }
 function spUse_(r){ if(!r.tract){ r.tract=propActiveTract_()||""; }
-  _sp.area=r; _sp.step="set"; _sp.ox=Math.random(); _sp.oy=Math.random();
-  try{ const b=[]; r.polys.forEach(pg=>pg[0].forEach(q=>b.push(q))); spBarDraw_(); fmap.fitBounds(b,{paddingTopLeft:[20,70],paddingBottomRight:[70,(($("spBar")||{}).getBoundingClientRect?$("spBar").getBoundingClientRect().height:200)+24],animate:false}); }catch(e){}
-  spPreview_(); }
+  _sp.area=r; _sp.step="set"; _sp.lid=null; _sp.ox=Math.random(); _sp.oy=Math.random(); spFit_();
+  spPreview_(); if(splOn_()) splRead_(); }
+function spFit_(){ try{ const b=[]; _sp.area.polys.forEach(pg=>pg[0].forEach(q=>b.push(q))); spBarDraw_(); fmap.fitBounds(b,{paddingTopLeft:[20,70],paddingBottomRight:[70,(($("spBar")||{}).getBoundingClientRect?$("spBar").getBoundingClientRect().height:200)+24],animate:false}); }catch(e){} }
 function spDrawTmp_(){ spTmpClear_(); const pts=_sp.pts; if(!fmap||!window.L) return;
   try{ if(pts.length>=3) _spTmp.push(L.polygon(pts,{color:"#ffd24a",weight:3,fillOpacity:.1,interactive:false}).addTo(fmap)); else if(pts.length===2) _spTmp.push(L.polyline(pts,{color:"#ffd24a",weight:3,interactive:false}).addTo(fmap));
     pts.forEach(q=>_spTmp.push(L.circleMarker(q,{radius:5,color:"#fff",weight:2,fillColor:"#ffd24a",fillOpacity:1,interactive:false}).addTo(fmap))); }catch(e){} }
@@ -22899,10 +22899,11 @@ function spSpacing_(){ const mode=_sp.mode||"density", v=parseFloat(_sp.val);
   if(!(v>0)) return 0;
   if(mode==="density") return Math.sqrt(10000/v);
   if(mode==="spacing") return v;
+  if(mode==="num") return Math.sqrt(spHa_(_sp.area.polys)*10000/v);      /* v661: so many points in all, by the lidar only */
   const plot=parseFloat(_sp.plot)||10; return Math.sqrt(plot*100/v); }      // % of the area in plots of `plot` m²
 function spPreview_(){ spTmpClear_(); if(!_sp||!_sp.area) return; const s=spSpacing_();
   try{ _sp.area.polys.forEach(pg=>_spTmp.push(L.polygon(pg,{color:"#ffd24a",weight:3,fill:false,interactive:false}).addTo(fmap))); }catch(e){}
-  _sp.grid=[]; if(s>=2){ const ox=_sp.ox*s, oy=_sp.oy*s; _sp.grid=spGrid_(_sp.area.polys, s, ox, oy, spEdge_()); }
+  _sp.grid=[]; if(splOn_()){ splMake_(); splShow_(); } else if(s>=2){ const ox=_sp.ox*s, oy=_sp.oy*s; _sp.grid=spGrid_(_sp.area.polys, s, ox, oy, spEdge_()); }
   const many=_sp.grid.length>3000;
   if(!many) try{ _sp.grid.forEach((q,i)=>_spTmp.push(L.circleMarker(q,{radius:4,color:"#1c2b1e",weight:1.5,fillColor:"#ffd24a",fillOpacity:1,interactive:false}).addTo(fmap))); }catch(e){}
   spBar_(); }
@@ -22910,6 +22911,7 @@ function spReroll_(){ _sp.ox=Math.random(); _sp.oy=Math.random(); spPreview_(); 
 function spSet_(k,v){ _sp[k]=v; if(k==="mode"){ _sp.val=""; } spPreview_(); }
 function spEdge_(){ const e=parseFloat(_sp&&_sp.edge); return e>0?e:0; }
 function spMake_(){ const A=_sp.area, s=spSpacing_(), pts=_sp.grid||[];
+  const lid=splOn_()&&_sp.lid&&_sp.lid.G?_sp.lid:null; if(splOn_()&&!pts.length){ toast(lid?"Choose how many points first":"The lidar is not read yet",true); return; }
   if(!pts.length){ toast("No grid point falls inside — use a closer spacing, or 🎲 a new start",true); return; }
   if(pts.length>20000){ toast("That is "+pts.length.toLocaleString()+" points — use a wider spacing",true); return; }
   let t=A.tract||propActiveTract_(); if(!t){ toast("Choose the property first (🏠 Property) — the points are kept with it",true); return; }
@@ -22919,9 +22921,9 @@ function spMake_(){ const A=_sp.area, s=spSpacing_(), pts=_sp.grid||[];
   const gid=lnNewId_(), made=new Date().toISOString().slice(0,10);
   for(let i=0;i<pts.length;i+=SP_MAXROW){ const part=pts.slice(i,i+SP_MAXROW), one=part.length===1;
     lnTouch_({id:i?lnNewId_():gid, tract:t, kind:"sample", pts:one?[part[0],part[0]]:part, name:String(A.stand||"").slice(0,60),
-      note:`SAMPLE grid=${gid} stand=${encodeURIComponent(A.stand||"")} spacing=${s.toFixed(2)}`+(spEdge_()?` edge=${spEdge_()}`:"")+` start=${i+1} made=${made}`+(one?" n=1":"")}, true); }
+      note:`SAMPLE grid=${gid} stand=${encodeURIComponent(A.stand||"")}`+(lid?` pick=lidar`+(lid.year?` year=${lid.year}`:""):` spacing=${s.toFixed(2)}`)+(spEdge_()?` edge=${spEdge_()}`:"")+` start=${i+1} made=${made}`+(one?" n=1":"")}, true); }
   spSetSave_();
-  spTmpClear_(); spRender_(); _sp.made={stand:A.stand, n:pts.length, s, gid, tract:t, edge:spEdge_()}; _sp.step="done"; spBar_();
+  spTmpClear_(); spRender_(); _sp.made={stand:A.stand, n:pts.length, s, gid, tract:t, edge:spEdge_(), lid:!!lid}; _sp.step="done"; spBar_();
   toast(`${pts.length} sample points made in ${A.stand||"the compartment"} — on every crew device once sent`); }
 function spDeleteGrid_(gid, quiet){ const G=spGrids_().find(x=>x.gid===gid); if(!G) return;
   if(!quiet && !confirm(`Delete the ${G.pts.length} sample points in ${G.stand||"this compartment"}? (Plots already made at them stay.)`)) return;
@@ -22973,7 +22975,7 @@ function spAddOk_(){ const a=_spAdd, c=crosshairLatLng_(); if(!a||!c) return; co
     a.gid=G.gid; }
   const num=spAddNext_();
   lnTouch_({id:lnNewId_(), tract:G.tract, kind:"sample", pts:[q,q], name:String(G.stand||"").slice(0,60),
-    note:`SAMPLE grid=${G.gid} stand=${encodeURIComponent(G.stand||"")}`+(G.spacing?` spacing=${(+G.spacing).toFixed(2)}`:"")+(G.edge?` edge=${G.edge}`:"")+` start=${num} made=${made} n=1 hand=1`}, true);
+    note:`SAMPLE grid=${G.gid} stand=${encodeURIComponent(G.stand||"")}`+(G.spacing?` spacing=${(+G.spacing).toFixed(2)}`:"")+(G.pick?` pick=${G.pick}`+(G.year?` year=${G.year}`:""):"")+(G.edge?` edge=${G.edge}`:"")+` start=${num} made=${made} n=1 hand=1`}, true);
   a.n++; try{ spRender_(); }catch(e){} spAddBar_(); toast(`Point ${num} added — move to the next spot and ✓ again, or ✓ Done`); }
 function spRender_(){ if(!fmap||!window.L) return;
   try{ const sig=spGrids_().map(G=>G.gid+":"+G.pts.length).join(",")+"|"+(layerVis.sample!==false); if(sig!==_spSigLbl){ _spSigLbl=sig; _lblPts=null; setTimeout(()=>{ try{ csRender_(); }catch(e){} try{ renderLabels(); }catch(e){} },0); } }catch(e){}      /* v475: names move off new points */
@@ -22985,8 +22987,74 @@ function spRender_(){ if(!fmap||!window.L) return;
   const pick=!!((typeof _sp!=="undefined"&&_sp)||(typeof _cnt!=="undefined"&&_cnt));
   spGrids_().forEach(G=>G.pts.forEach(p=>{ if(!vb.contains([p[0],p[1]])) return;
     L.circleMarker([p[0],p[1]],{radius:4,color:"#1c2b1e",weight:1.5,fillColor:"#ffffff",fillOpacity:.9,interactive:!pick,bubblingMouseEvents:false}).on("click",e=>{ if(ftBusy_()){ try{ fmap.fire("click",{latlng:e.latlng}); }catch(x){} setTimeout(()=>{ try{ fmap.closePopup(); }catch(x){} },0); return; } window._ptTapAt=Date.now(); }).addTo(spLayer)      /* v500: the tap stays with the point (the compartment's popup used to replace its popup); while a tool is drawing (Select, Measure…) it goes to the map as a corner */
-      .bindPopup(`<div style="font-family:monospace;font-size:11px;color:#16271a"><b>Sample point ${p[2]}</b>${G.stand?" — "+esc(G.stand):""}<br>${G.spacing?G.spacing.toFixed(1)+" m grid · ":""}${p[0].toFixed(5)}, ${p[1].toFixed(5)}<br><a href="javascript:void(0)" onclick="placeFromRef(${p[0]},${p[1]},'${p[2]}')">Place plot here ›</a>`+(spNurMode_()?`<br><a href="javascript:void(0)" onclick="nurFromPoint_(${p[0]},${p[1]},'${p[2]}','${esc(String(G.gid||""))}')">🌱 Nursery plot here ›</a>`:"")+`<br><a href="javascript:void(0)" onclick="spMoveStart_('${esc(String(G.gid||""))}',${p[2]})">⌖ Move this point to the cross-hair ›</a><br><a href="javascript:void(0)" onclick="spAddStart_('${esc(String(G.gid||""))}')">＋ Add a point to this set at the cross-hair ›</a></div>`);
+      .bindPopup(`<div style="font-family:monospace;font-size:11px;color:#16271a"><b>Sample point ${p[2]}</b>${G.stand?" — "+esc(G.stand):""}<br>${G.spacing?G.spacing.toFixed(1)+" m grid · ":G.pick==="lidar"?"spread by lidar"+(G.year?" ("+esc(G.year)+")":"")+" · ":""}${p[0].toFixed(5)}, ${p[1].toFixed(5)}<br><a href="javascript:void(0)" onclick="placeFromRef(${p[0]},${p[1]},'${p[2]}')">Place plot here ›</a>`+(spNurMode_()?`<br><a href="javascript:void(0)" onclick="nurFromPoint_(${p[0]},${p[1]},'${p[2]}','${esc(String(G.gid||""))}')">🌱 Nursery plot here ›</a>`:"")+`<br><a href="javascript:void(0)" onclick="spMoveStart_('${esc(String(G.gid||""))}',${p[2]})">⌖ Move this point to the cross-hair ›</a><br><a href="javascript:void(0)" onclick="spAddStart_('${esc(String(G.gid||""))}')">＋ Add a point to this set at the cross-hair ›</a></div>`);
     if(lbl && z>=17 && nLbl++<400) L.marker([p[0],p[1]],{interactive:false,keyboard:false,icon:L.divIcon({className:"",iconSize:[40,14],iconAnchor:[-5,7],html:`<div style="font:700 11px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000">${p[2]}</div>`})}).addTo(spLayer); })); }
+/* ============ v661 — sample points spread by the lidar ============
+   Chris, 2026-12-29: "We already have a plot/sample tool, can this be improved to include option to use lidar info?" A second way to place the
+   points of ⊞ Sample points; the even grid is unchanged and stays the one it opens with. It only chooses WHERE points go: by the lidar rule,
+   nothing here fills in or changes a plot, a compartment or a report.
+   MUST stay a fair sample, because reports use the plain average of a compartment's plots and its ± as if the plots were drawn at random. So
+   points are never put "where they are missing": spots a few metres apart cover the compartment from a random start, every spot has the SAME
+   chance (points / spots), and the draw is the local pivotal method (Grafström, Lundström and Schelin 2012): a spot taken makes the spots most
+   like it, near it on the ground and of like height and cover, less likely. Tall, short and open parts so get their share by area, the plain
+   average stays unbiased, and the ± is if anything a little wide. Main height and cover are lidStats_ and LID_TREE within LID_R of the spot, as at a plot.
+   SPL_DH and SPL_DC: differences smaller than these are not stretched, so an even plantation is spread by distance alone.
+   On seven Mississauga compartments of 3 to 25 ha read live, 6 points missed the lidar's own average height by 0.9 to 1.4 m, an even grid by 1.2 to 2.0 m (about a quarter less).
+   Checked on the crews' own plots (13 compartments with 9 or more, 29 Dec 2026, basal area): no bias; the miss of the average is about 5 % less than with a
+   random choice at 3 and 4 plots, about 11 % less at 5 and 6. */
+const SPL_MAX=400, SPL_SPOTS=3000, SPL_DH=3, SPL_DC=.15, SPL_OPEN=.25, SPL_FEW=.1;
+const SPL_BANDS=[["Open, or few trees","#ff8a28"],["Trees under 10 m","#cfe27a"],["Trees 10 to 15 m","#74c476"],["Trees 15 to 20 m","#2a9d87"],["Trees 20 to 25 m","#2b6f9a"],["Trees 25 to 30 m","#6f6dd0"],["Trees over 30 m","#a04fc0"],["No lidar here","#9e9e9e"]];
+function splOn_(){ return !!(_sp&&_sp.how==="lidar"); }
+function spHow_(k){ if(!_sp||(_sp.how||"grid")===k) return; if(k==="lidar"){ _sp.gridSet={mode:_sp.mode,val:_sp.val}; _sp.how=k; if(!(parseFloat(_sp.val)>0)) _sp.mode="num"; spPreview_(); splRead_(); }
+  else{ _sp.how="grid"; if(_sp.mode==="num") Object.assign(_sp,_sp.gridSet||{mode:"density",val:""}); spPreview_(); } }
+/* the lidar of the area, read once and kept while its panel is open */
+async function splRead_(){ const A=_sp&&_sp.area; if(!A||(_sp.lid&&_sp.lid.A===A&&!_sp.lid.err)) return; const job=_sp.lid={sp:1,A}, live=()=>!!(_sp&&_sp.lid===job); spBar_();
+  try{ if(isOffline()) throw new Error("offline"); let a=1/0,b=1/0,x=-1/0,y=-1/0,la=0,lo=0,n=0; A.polys.forEach(pg=>pg[0].forEach(q=>{ const p=lidXY_(q[0],q[1]); a=Math.min(a,p[0]); b=Math.min(b,p[1]); x=Math.max(x,p[0]); y=Math.max(y,p[1]); la+=q[0]; lo+=q[1]; n++; }));
+    const m=(LID_R+1)/Math.cos(la/n*Math.PI/180), yr=lidYear_(la/n,lo/n,job); job.mb=(x-a+2*m)*(y-b+2*m)/LID_PX/LID_PX*4.25/1e6; spBar_(); const G=await lidGrid_(a-m,b-m,x+m,y+m,job,(d,t)=>{ if(!live()) return; const e=$("splProg"); if(e) e.textContent=t>1?" "+d+" of "+t+" parts":""; });
+    if(!live()) return; if(!G.H.some(z=>z===z)) throw new Error("none"); job.year=await yr; if(!live()) return; job.G=G; if(splOn_()){ spPreview_(); spFit_(); } }
+  catch(e){ if(!live()) return; const w=String(e&&e.message||e); job.no=w==="big"||w==="none"; job.err=w==="big"?"This area is too large to read at once. Use the even grid, or draw a smaller area.":w==="none"&&!isOffline()?"The province has no lidar treetops here. Use the even grid.":lidWhy_(e); spBar_(); } }
+/* {h, c, k}: main height, cover and which of SPL_BANDS, round one spot */
+function splAt_(G,lat,lon){ const v=lidRound_(G,lat,lon,LID_R), full=Math.PI*Math.pow(LID_R/Math.cos(lat*Math.PI/180)/G.px,2); if(v.length<full*.5) return {h:null,c:null,k:7};
+  const c=v.filter(z=>z>LID_TREE).length/v.length, h=lidStats_(v).main||0; return {h,c,k:c<SPL_OPEN?0:h<10?1:h<15?2:h<20?3:h<25?4:h<30?5:6}; }
+/* the draw: U = one row of numbers for each spot, n = how many; gives the places in U. The chance is n / U.length for every spot */
+function splDraw_(U,n,rnd){ const N=U.length, R=rnd||Math.random, p=new Float64Array(N).fill(n/N), I=Array.from({length:N},(_,i)=>i), at=I.slice(), drop=i=>{ const q=at[i], z=I.pop(); if(z!==i){ I[q]=z; at[z]=q; } }, E=1e-9;
+  if(n>=N) return I; while(I.length>1){ const i=I[Math.floor(R()*I.length)], u=U[i]; let j=-1, bd=1/0, same=0; for(const k of I){ if(k===i) continue; const w=U[k]; let d=0; for(let t=0;t<u.length;t++){ const g=u[t]-w[t]; d+=g*g; if(d>bd) break; } if(d<bd){ bd=d; j=k; same=1; } else if(d===bd&&R()*++same<1) j=k; }
+    const s=p[i]+p[j]; if(s<1){ if(R()*s<p[j]){ p[i]=0; p[j]=s; } else{ p[i]=s; p[j]=0; } } else if(R()*(2-s)<1-p[j]){ p[i]=1; p[j]=s-1; } else{ p[i]=s-1; p[j]=1; }
+    [i,j].forEach(k=>{ if(p[k]<E||p[k]>1-E) drop(k); }); }
+  return Array.from(p.keys()).filter(k=>p[k]>.5); }
+/* a short walk through points in metres: the nearest next from the north-west, then crossings undone; gives their order */
+function splWalk_(Q){ const n=Q.length, d=(a,b)=>Math.hypot(Q[a][0]-Q[b][0],Q[a][1]-Q[b][1]), left=Q.map((_,i)=>i), o=[]; if(n<3) return left.sort((a,b)=>Q[b][1]-Q[a][1]);
+  let c=left.reduce((b,i)=>Q[i][0]-Q[i][1]<Q[b][0]-Q[b][1]?i:b,0); while(left.length){ left.splice(left.indexOf(c),1); o.push(c); if(left.length) c=left.reduce((b,i)=>d(c,i)<d(c,b)?i:b,left[0]); }
+  for(let r=0,better=true;better&&r<30;r++){ better=false; for(let i=1;i<n-1;i++) for(let j=i+1;j<n;j++){ const was=d(o[i-1],o[i])+(j<n-1?d(o[j],o[j+1]):0), now=d(o[i-1],o[j])+(j<n-1?d(o[i],o[j+1]):0); if(now<was-1e-6){ for(let a=i,b=j;a<b;a++,b--){ const t=o[a]; o[a]=o[b]; o[b]=t; } better=true; } } }
+  return o; }
+/* the plots already in the area, this device's and the Sheet's, each once */
+function splPlots_(polys){ const S=new Set(), L=[], add=(id,lat,lon)=>{ lat=parseFloat(lat); lon=parseFloat(lon); if(!isFinite(lat)||!isFinite(lon)) return; const k=String(id||"")||lat.toFixed(5)+","+lon.toFixed(5); if(S.has(k)) return; S.add(k); if(polys.some(pg=>pointInRing_(lat,lon,pg[0])&&!pg.slice(1).some(h=>pointInRing_(lat,lon,h)))) L.push([lat,lon]); };
+  try{ saved.forEach(p=>{ if(p) add(p._id,p.Y,p.X); }); }catch(e){} try{ (crewData||[]).forEach(r=>add(r.id,r.lat,r.lon)); }catch(e){} return L; }
+/* spots, draw and table: fills _sp.grid (in walking order) and _sp.lid.T = [{share, pts, plots}] by SPL_BANDS */
+function splMake_(){ const j=_sp.lid, A=_sp.area, s=spSpacing_(), m2=spHa_(A.polys)*1e4; _sp.grid=[]; if(!j||!j.G) return; j.T=null; j.many=j.none=false;
+  let n=_sp.mode==="num"?Math.round(parseFloat(_sp.val))||0:0, step=Math.max(Math.min(20,s>0?s/3:20),Math.sqrt(m2/SPL_SPOTS)), C=[];
+  for(let t=0;t<4;t++,step/=2){ C=spGrid_(A.polys,step,_sp.ox*step,_sp.oy*step,spEdge_()); if(s>0&&_sp.mode!=="num") n=C.length?Math.max(1,Math.round(C.length*step*step/(s*s))):0; if(C.length>=Math.max(12,5*n)||step<4) break; }
+  j.none=!C.length; if(!C.length) return; const F=C.map(q=>splAt_(j.G,q[0],q[1])), P=cgProj_(C[0][0],C[0][1]), X=C.map(P.xy), K=splParts_(m2), T=j.T=SPL_BANDS.map((b,k)=>({share:K.share[k],pts:0,plots:0}));
+  const own=splPlots_(A.polys); j.own=own.length; own.forEach(q=>T[splAt_(j.G,q[0],q[1]).k].plots++);
+  if(!(n>0)) return; if(n>SPL_MAX||n>C.length){ j.many=true; return; }
+  const sd=(v,f)=>{ const a=v.reduce((x,y)=>x+y,0)/v.length; return Math.max(f,Math.sqrt(v.reduce((x,y)=>x+(y-a)*(y-a),0)/v.length)); }, ok=F.filter(f=>f.h!=null), mid=k=>ok.length?ok.reduce((a,f)=>a+f[k],0)/ok.length:0, h=F.map(f=>f.h==null?mid("h"):f.h), c=F.map(f=>f.c==null?mid("c"):f.c);
+  const dx=Math.max(sd(X.map(q=>q[0]),1),sd(X.map(q=>q[1]),1)), dh=sd(h,SPL_DH), dc=sd(c,SPL_DC), pick=splDraw_(X.map((q,i)=>[q[0]/dx,q[1]/dx,h[i]/dh,c[i]/dc]),n);
+  pick.forEach(i=>T[F[i].k].pts++); _sp.grid=splWalk_(pick.map(i=>X[i])).map(i=>C[pick[i]]); }
+/* the area by SPL_BANDS, on spots of its own that stay put, so the shares and the colours do not change from draw to draw */
+function splParts_(m2){ const j=_sp.lid, e=spEdge_(); if(j.K&&j.K.edge===e) return j.K; let step=Math.max(5,Math.sqrt(m2/1500)), C=[]; for(let t=0;t<5&&C.length<100;t++,step/=2) C=spGrid_(_sp.area.polys,step,step/2,step/2,e); step*=2;
+  const F=C.map(q=>splAt_(j.G,q[0],q[1])), share=SPL_BANDS.map((b,k)=>F.filter(f=>f.k===k).length/(C.length||1)); return j.K={edge:e,step,C,F,share}; }
+/* the parts of the area in their colours, under the points */
+function splShow_(){ const j=_sp.lid&&_sp.lid.T&&_sp.lid.K, C=j&&j.C, polys=_sp.area.polys; if(!C||!C.length||!fmap||!window.L) return; try{ let a=90,b=180,c=-90,d=-180; polys.forEach(pg=>pg[0].forEach(q=>{ a=Math.min(a,q[0]); c=Math.max(c,q[0]); b=Math.min(b,q[1]); d=Math.max(d,q[1]); }));
+    const P=cgProj_(a,b), e=P.xy([c,d]), k=Math.min(4,1200/Math.max(e[0],e[1])), cv=document.createElement("canvas"), x=cv.getContext("2d"), at=q=>{ const z=P.xy(q); return [z[0]*k,(e[1]-z[1])*k]; }, w=j.step*k; cv.width=Math.ceil(e[0]*k); cv.height=Math.ceil(e[1]*k);
+    x.beginPath(); polys.forEach(pg=>pg.forEach(r=>{ r.forEach((q,i)=>{ const z=at(q); x[i?"lineTo":"moveTo"](z[0],z[1]); }); x.closePath(); })); x.clip("evenodd");
+    C.forEach((q,i)=>{ const z=at(q); x.fillStyle=SPL_BANDS[j.F[i].k][1]; x.fillRect(z[0]-w/2-.5,z[1]-w/2-.5,w+1,w+1); }); _spTmp.push(L.imageOverlay(cv.toDataURL(),[[a,b],[c,d]],{interactive:false,opacity:.55}).addTo(fmap)); }catch(e){} }
+function splHtml_(){ const j=_sp.lid, box=(h,c)=>`<div id="splBox" style="margin:6px 0;padding:8px;border-radius:8px;background:#0f2412;border:1px solid ${c||"#2a4030"};font-size:13px;line-height:1.45">${h}</div>`; if(!j) return ""; if(j.err) return box(esc(j.err)+(j.no?"":`<br><button type="button" class="btn ghost" style="margin-top:6px;padding:7px 12px;font-size:13px" onclick="splRead_()">Try again</button>`),"#8a6d1a");
+  if(!j.G) return box(`Reading the lidar${j.mb>=1?", about "+Math.round(j.mb)+" MB":""}…<span id="splProg"></span>`); if(!j.T) return "";
+  const pc=v=>v>0&&v<.01?"under 1 %":Math.round(v*100)+" %", R=j.T.map((t,i)=>({t,b:SPL_BANDS[i],i})).filter(r=>r.t.share>0||r.t.plots), n=(_sp.grid||[]).length, td='style="text-align:right;padding:3px 0 3px 8px"', miss=j.own?R.filter(r=>r.i<7&&!r.t.plots&&r.t.share>=SPL_FEW):[];
+  return box(`<b>What the lidar shows</b>${j.year?` (flown ${esc(j.year)})`:""}<table style="width:100%;border-collapse:collapse;margin-top:4px"><tr style="color:#a9c9b0;font-size:12px"><td></td><td ${td}>Area</td>${n?`<td ${td}>New points</td>`:""}${j.own?`<td ${td}>Plots now</td>`:""}</tr>`+
+      R.map(r=>`<tr><td style="padding:3px 0"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${r.b[1]};margin-right:6px;vertical-align:-1px"></i>${r.b[0]}</td><td ${td}>${pc(r.t.share)}</td>${n?`<td ${td}><b>${r.t.pts}</b></td>`:""}${j.own?`<td ${td}>${r.t.plots}</td>`:""}</tr>`).join("")+`</table>`+
+      (miss.length?`<div id="splMiss" style="color:#ffd24a;margin-top:6px"><b>No plot yet in:</b> ${miss.map(r=>r.b[0].replace(/^[A-Z]/,z=>z.toLowerCase())+" ("+pc(r.t.share)+" of the area)").join(", ")}.</div>`:"")+
+      `<div style="color:#a9c9b0;font-size:12px;margin-top:6px">Every spot has the same chance, and each kind of forest gets about its share of the points. So your averages and their ± stay fair. Trees cut${j.year?" since "+esc(j.year):" since the survey"} still show here. This only places points: nothing is filled in.</div>`); }
 /* ---- export: shapefile (UTM 17N), GPX (waypoints named by number), CSV ---- */
 function spExport_(gid, fmt, G0){ const G=G0||spGrids_().find(x=>x.gid===gid); if(!G) return; const base=("FRIsample_"+(G.tract||"")+"_"+(G.stand||"")).replace(/[^A-Za-z0-9_-]+/g,"_");      /* v501: G0 = points picked with ☒ Select ([lat,lon,num,stand]) */
   const dl=(name,data,type)=>{ const blob=new Blob([data],{type}), url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000); };
@@ -23002,7 +23070,7 @@ function spExport_(gid, fmt, G0){ const G=G0||spGrids_().find(x=>x.gid===gid); i
 function spBarDraw_(){ spBar_(); }
 function spBar_(){ if(!_sp) return;
   let bar=$("spBar")||_spBarEl; if(!bar){ bar=document.createElement("div"); bar.id="spBar"; document.body.appendChild(bar); } _spBarEl=bar; try{ document.body.classList.add("bar-open","pw-open"); }catch(e){}
-  bar.style.cssText="position:fixed;left:8px;right:8px;bottom:10px;z-index:5450;max-height:50vh;overflow-y:auto;background:rgba(16,36,15,.97);border:1px solid #4caf50;border-radius:12px;padding:10px;color:#eafae8;font:13px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.5)";
+  bar.style.cssText="position:fixed;left:8px;right:8px;bottom:10px;z-index:5450;max-height:"+(_sp.step==="set"&&splOn_()?"62vh":"50vh")+";overflow-y:auto;background:rgba(16,36,15,.97);border:1px solid #4caf50;border-radius:12px;padding:10px;color:#eafae8;font:13px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.5)";
   const B=(fn,label,main,dis)=>`<button type="button" class="btn ${main?"submit":"ghost"}" ${dis?"disabled":""} style="flex:1;min-width:0;padding:9px 6px;font-size:13px" onclick="${fn}">${label}</button>`;
   const chip=(k,v,label,on)=>`<button type="button" onclick="spSet_('${k}','${v}')" style="padding:6px 9px;margin:0 4px 4px 0;border-radius:14px;border:1px solid ${on?"#ffd24a":"#2f7a44"};background:${on?"#3a3410":"#123a1c"};color:${on?"#ffd24a":"#e8f0e6"};font-size:13px">${label}</button>`;
   const head=t=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1;font-size:15px">${t}</b><button type="button" class="bbar-q" onclick="helpOne_('sample')" title="What does this do?">?</button><button type="button" onclick="spClose_()" title="Close" style="border:0;background:none;color:#a9c9b0;font-size:20px;line-height:1;padding:0 4px">✕</button></div>`;
@@ -23010,7 +23078,7 @@ function spBar_(){ if(!_sp) return;
   if(st==="pick"){ const gs=spGrids_(propActiveTract_());
     h=head("⊞ Sample points")+`<div style="color:#cfe3d2;line-height:1.45;margin-bottom:8px">A grid of reference points in a compartment, to walk to and put plots on. <b>Tap the compartment</b> on the map — or draw one.</div>`+
       `<div style="display:flex;gap:6px">`+B("_sp.step='draw';_sp.pts=[];spBar_()","✏ Draw one")+B("spAddStart_()","⌖ Add points by hand")+`</div>`+
-      (gs.length?`<div style="border-top:1px solid #2a4030;margin:10px 0 4px;padding-top:8px;color:#a9c9b0">Sample points on ${esc(propActiveTract_())}</div>`+gs.map(G=>`<div style="display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px"><span style="flex:1"><b>${esc(G.stand||"—")}</b> · ${G.pts.length} pts${G.spacing?" · "+G.spacing.toFixed(1)+" m":""}${G.edge?" · "+G.edge+" m from edge":""}</span>`+
+      (gs.length?`<div style="border-top:1px solid #2a4030;margin:10px 0 4px;padding-top:8px;color:#a9c9b0">Sample points on ${esc(propActiveTract_())}</div>`+gs.map(G=>`<div style="display:flex;align-items:center;gap:6px;margin:4px 0;font-size:12px"><span style="flex:1"><b>${esc(G.stand||"—")}</b> · ${G.pts.length} pts${G.spacing?" · "+G.spacing.toFixed(1)+" m":G.pick==="lidar"?" · by lidar":""}${G.edge?" · "+G.edge+" m from edge":""}</span>`+
         `<select onchange="if(this.value){ spExport_('${G.gid}',this.value); this.value=''; }" style="font-size:13px;padding:4px;border-radius:6px;background:#16271a;color:#e8f0e6;border:1px solid #33623a"><option value="">Export…</option><option value="shp">Shapefile</option><option value="gpx">GPX</option><option value="csv">CSV</option></select>`+
         `<button type="button" onclick="spDeleteGrid_('${G.gid}')" title="Delete" style="padding:4px 8px;border-radius:6px;border:1px solid #7a2f2f;background:#3a1212;color:#ffb4a9">🗑</button></div>`).join(""):""); }
   else if(st==="draw"){ const n=_sp.pts.length;
@@ -23018,17 +23086,18 @@ function spBar_(){ if(!_sp) return;
       `<input id="spDrawName" type="text" placeholder="Name (optional) — e.g. 115q or Block A" maxlength="40" style="width:100%;box-sizing:border-box;font-size:16px;padding:8px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6;margin-bottom:6px">`+
       `<div style="display:flex;gap:6px">`+B("spDrawDone_()","✓ Use this area",n>=3,n<3)+B("_sp.pts.pop();spDrawTmp_();spBar_()","↶ Corner",false,!n)+B("_sp.step='pick';spTmpClear_();spBar_()","Cancel")+`</div>`; }
   else if(st==="set"){ const A=_sp.area, ha=spHa_(A.polys), m=_sp.mode||"density", s=spSpacing_(), n=(_sp.grid||[]).length, per=s>0?10000/(s*s):0;
-    const opts={density:[["1","1/ha"],["2","2/ha"],["4","4/ha"],["10","10/ha"],["25","25/ha"]], spacing:[["10","10 m"],["15","15 m"],["20","20 m"],["25","25 m"],["50","50 m"],["100","100 m"]], pct:[["2","2%"],["5","5%"],["10","10%"]]}[m];
+    const opts={density:[["1","1/ha"],["2","2/ha"],["4","4/ha"],["10","10/ha"],["25","25/ha"]], spacing:[["10","10 m"],["15","15 m"],["20","20 m"],["25","25 m"],["50","50 m"],["100","100 m"]], pct:[["2","2%"],["5","5%"],["10","10%"]], num:[["3","3"],["4","4"],["5","5"],["6","6"],["8","8"],["10","10"]]}[m], ld=splOn_(), lj=ld&&_sp.lid;
     h=head(`⊞ ${esc(A.stand||"Sample points")}`)+`<div style="color:#a9c9b0;font-size:12px;margin:-4px 0 8px">${esc(A.tract||"no property")} · ${(ha*HA_AC).toFixed(2)} ac (${ha.toFixed(2)} ha)</div>`+
-      `<div style="display:flex;gap:4px;margin-bottom:6px">${[["density","Points per ha"],["spacing","Spacing"],["pct","% of area"]].map(([k,l])=>`<button type="button" onclick="spSet_('mode','${k}')" style="flex:1;padding:7px 4px;border-radius:8px;border:1px solid ${m===k?"#4caf50":"#2a4030"};background:${m===k?"#1f5a2c":"#14201a"};color:#e8f0e6;font-size:12px">${l}</button>`).join("")}</div>`+
-      `<div>${opts.map(([v,l])=>chip("val",v,l,String(_sp.val)===v)).join("")}<input type="number" inputmode="decimal" min="0" step="any" placeholder="${m==="spacing"?"other m":m==="density"?"other /ha":"other %"}" value="${opts.some(o=>o[0]===String(_sp.val))?"":esc(_sp.val||"")}" onchange="spSet_('val',this.value)" style="width:90px;font-size:15px;padding:5px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div>`+
+      `<div id="spHow" style="display:flex;gap:4px;margin-bottom:8px">${[["grid","⊞ Even grid"],["lidar","🌲 Spread by lidar"]].map(([k,l])=>`<button type="button" aria-pressed="${(k==="lidar")===ld}" onclick="spHow_('${k}')" style="flex:1;padding:9px 4px;border-radius:8px;border:1px solid ${(k==="lidar")===ld?"#ffd24a":"#2a4030"};background:${(k==="lidar")===ld?"#3a3410":"#14201a"};color:${(k==="lidar")===ld?"#ffd24a":"#e8f0e6"};font-size:14px">${l}</button>`).join("")}</div>`+
+      `<div style="display:flex;gap:4px;margin-bottom:6px">${(ld?[["num","How many"]]:[]).concat([["density","Points per ha"],["spacing","Spacing"],["pct","% of area"]]).map(([k,l])=>`<button type="button" onclick="spSet_('mode','${k}')" style="flex:1;padding:7px 4px;border-radius:8px;border:1px solid ${m===k?"#4caf50":"#2a4030"};background:${m===k?"#1f5a2c":"#14201a"};color:#e8f0e6;font-size:12px">${l}</button>`).join("")}</div>`+
+      `<div>${opts.map(([v,l])=>chip("val",v,l,String(_sp.val)===v)).join("")}<input type="number" inputmode="decimal" min="0" step="any" placeholder="${m==="num"?"other":m==="spacing"?"other m":m==="density"?"other /ha":"other %"}" value="${opts.some(o=>o[0]===String(_sp.val))?"":esc(_sp.val||"")}" onchange="spSet_('val',this.value)" style="width:90px;font-size:15px;padding:5px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div>`+
       (m==="pct"?`<div style="font-size:12px;color:#cfe3d2;margin:2px 0 4px">Plot size: ${[["10","10 m² (regen)"],["100","100 m²"],["400","400 m²"]].map(([v,l])=>chip("plot",v,l,String(_sp.plot||"10")===v)).join("")}</div>`:"")+
       `<div style="font-size:12px;color:#cfe3d2;margin:4px 0 2px">Keep from the edge: ${[["0","None"],["10","10 m"],["20","20 m"],["30","30 m"]].map(([v,l])=>chip("edge",v,l,String(_sp.edge||"0")===v)).join("")}<input id="spEdgeOther" type="number" inputmode="decimal" min="0" step="any" placeholder="other m" value="${["0","10","20","30"].includes(String(_sp.edge||"0"))?"":esc(_sp.edge)}" onchange="spSet_('edge',this.value)" style="width:80px;font-size:15px;padding:5px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div>`+
-      `<div style="margin:6px 0;padding:8px;border-radius:8px;background:#0f2412;border:1px solid #2a4030;font-size:13px">${s>0?`<b style="font-size:16px;color:#ffd24a">${n.toLocaleString()}</b> point${n===1?"":"s"} · <b>${s.toFixed(1)} m</b> apart · ${per.toFixed(per<10?1:0)}/ha${spEdge_()?` · ${spEdge_()} m in from the edge`:""}${n>3000?" · too many to preview":""}`:"Choose a density, a spacing or a %"}${s>0&&!n?`<div style="color:#ffd24a;margin-top:3px">No grid point falls inside${spEdge_()?" "+spEdge_()+" m from the edge — less edge distance,":" —"} closer spacing, or 🎲</div>`:""}</div>`+
-      `<div style="display:flex;gap:6px">`+B("spMake_()","✓ Make points",true,!n)+B("spReroll_()","🎲 New start",false,!(s>0))+B("_sp.step='pick';_sp.area=null;spTmpClear_();spBar_()","◂ Back")+`</div>`+
-      `<div style="color:#8fae95;font-size:11px;margin-top:6px;line-height:1.4">🎲 shifts the grid to a new random start. Rows run west–east; numbers follow the walking order (snaking down the rows from the north-west). Every crew device gets them; tap a point → Place plot here. Your choices are kept for next time. Layers → 📍 Plots and compartments → ⊞ Sample points switches them on/off or removes them.</div>`; }
+      `<div style="margin:6px 0;padding:8px;border-radius:8px;background:#0f2412;border:1px solid #2a4030;font-size:13px${ld&&n&&m==="num"?";display:none":""}">${ld?(n?`<b style="font-size:16px;color:#ffd24a">${n.toLocaleString()}</b> point${n===1?"":"s"} · ${(n/ha).toFixed(n/ha<10?1:0)}/ha${spEdge_()?` · ${spEdge_()} m in from the edge`:""}`:lj&&lj.many?"That is too many points to spread by lidar. Choose fewer, or use the even grid":lj&&lj.none?"No room inside"+(spEdge_()?" "+spEdge_()+" m from the edge. Choose less edge distance":""):s>0?"Waiting for the lidar":"Choose how many points"):s>0?`<b style="font-size:16px;color:#ffd24a">${n.toLocaleString()}</b> point${n===1?"":"s"} · <b>${s.toFixed(1)} m</b> apart · ${per.toFixed(per<10?1:0)}/ha${spEdge_()?` · ${spEdge_()} m in from the edge`:""}${n>3000?" · too many to preview":""}`:"Choose a density, a spacing or a %"}${!ld&&s>0&&!n?`<div style="color:#ffd24a;margin-top:3px">No grid point falls inside${spEdge_()?" "+spEdge_()+" m from the edge — less edge distance,":" —"} closer spacing, or 🎲</div>`:""}</div>`+
+      `<div style="display:flex;gap:6px">`+B("spMake_()","✓ Make points",true,!n)+B("spReroll_()",ld?"🎲 New draw":"🎲 New start",false,ld?!n:!(s>0))+B("_sp.step='pick';_sp.area=null;spTmpClear_();spBar_()","◂ Back")+`</div>`+(ld?splHtml_():"")+
+      `<div style="color:#8fae95;font-size:11px;margin-top:6px;line-height:1.4">${ld?"🎲 draws the spots again by chance. Numbers follow a short walk from the north-west.":"🎲 shifts the grid to a new random start. Rows run west–east; numbers follow the walking order (snaking down the rows from the north-west)."} Every crew device gets them; tap a point → Place plot here. Your choices are kept for next time. Layers → 📍 Plots and compartments → ⊞ Sample points switches them on/off or removes them.</div>`; }
   else if(st==="done"){ const d=_sp.made;
-    h=head("⊞ Sample points made")+`<div style="color:#cfe3d2;line-height:1.45;margin-bottom:8px"><b>${d.n.toLocaleString()}</b> points in <b>${esc(d.stand||"the area")}</b>, ${d.s.toFixed(1)} m apart${d.edge?`, at least ${d.edge} m in from the edge`:""}, numbered 1–${d.n} in walking order. They go to every crew device with the next sync.</div>`+
+    h=head("⊞ Sample points made")+`<div style="color:#cfe3d2;line-height:1.45;margin-bottom:8px"><b>${d.n.toLocaleString()}</b> points in <b>${esc(d.stand||"the area")}</b>, ${d.lid?"spread by lidar":d.s.toFixed(1)+" m apart"}${d.edge?`, at least ${d.edge} m in from the edge`:""}, numbered 1–${d.n} in walking order. They go to every crew device with the next sync.</div>`+
       `<div style="display:flex;gap:6px;margin-bottom:6px">`+B(`spExport_('${d.gid}','shp')`,"⬇ Shapefile")+B(`spExport_('${d.gid}','gpx')`,"⬇ GPX")+B(`spExport_('${d.gid}','csv')`,"⬇ CSV")+`</div>`+
       `<div style="display:flex;gap:6px">`+B("_sp.step='pick';_sp.area=null;spBar_()","Another compartment")+B("spClose_()","✓ Close",true)+`</div>`; }
   bar.innerHTML=h; }
