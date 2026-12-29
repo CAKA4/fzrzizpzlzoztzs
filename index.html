@@ -1688,7 +1688,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-29 · v668";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-29 · v669";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3159,6 +3159,7 @@ function sharedCompAt_(lat,lon){ try{
 
 /* ---------- load a saved plot back into the form (for editing) ---------- */
 function loadPlot(d){
+  _ageKept_="";
   currentPhotoNames = String(d.PHOTOS||"").split(/;\s*/).filter(Boolean);
   SIMPLE.forEach(k=>{ setField($(k), d[k]!==undefined ? d[k] : ""); });
   $("DATE").value=dateForInput(d.DATE);
@@ -3480,7 +3481,8 @@ function submitPlot(){
   const d=collect(); d._trees=treeCount();
   const {blocks,warns}=validatePlot(d);
   if(blocks.length){ showValidate(blocks,warns,null); return; }
-  const go=()=>{ if(warns.length){ showValidate([],warns,()=>finalizeSubmit(d)); return; } finalizeSubmit(d); };
+  const go0=()=>{ if(warns.length){ showValidate([],warns,()=>finalizeSubmit(d)); return; } finalizeSubmit(d); };
+  const go=()=>{ const a=ageDiffer_(d); if(a) askAge_(d,a,go0); else go0(); };      // v669
   if(plotIsBare_(d)) askIncludeBare_(d,go); else if(plotOneTree_(d)) askIncludeOne_(d,go); else go();
 }
 /* A plot with no trees and no regen is either a real opening (a measured zero that belongs in the
@@ -3518,6 +3520,47 @@ function askIncludeOne_(d,then){
     `<button type="button" onclick="_bareAnswer_('N')" style="display:block;width:100%;text-align:left;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #7a5a2f;background:#2a1f12;color:#e8f0e6;font:inherit;font-size:14px">⊘ Leave out of the analysis — only marking this tree</button>`,
     ()=>{ if(_bareCtx_){ _bareCtx_=null; toast("Not submitted — choose include or leave out"); } });
   _bareCtx_={d:d,then:then};
+}
+/* v669 (Chris, 2026-12-29, from Hall 64b and 64d, where the crews' ages differed from the layer's and were averaged): "if the user has entered
+   an age in a plot, when the user goes to submit the plot, a message should appear to ask the user if they want to use the layers age or their
+   entered age". Not asked: no age entered, the same age, an age inside the layer's range, a plot left out of the analysis, a saved plot whose age
+   and compartment were not changed, and a plot with a cored age (measured on the tree; the reports go by it before AGE).
+   The layer's age is the compartment's own record, brought to this year, else the loaded boundary file's age field. */
+let _ageKept_="", _ageCtx_=null;
+function ageLayers_(d){ const out=[], t=String(d.TRACT||"").trim();
+  [d.STANDID,d.POLYNAME].forEach(n=>{ n=String(n||"").trim(); if(!t||!n||n==="-") return; try{ const c=cfGet_(t,n), v=c&&c.fields?ageNowTxt_(c.fields):""; if(v) out.push(v); }catch(e){} });
+  try{ const la=parseFloat(d.Y), lo=parseFloat(d.X), v=isFinite(la)&&isFinite(lo)?ageAt_(la,lo):null; if(ageValue_(v)!=null) out.push(String(v)); }catch(e){}
+  return out; }
+function ageDiffer_(d){
+  const mine=ageValue_(d.AGE); if(mine==null || ageValue_(d.AGECORED)!=null || String(d.INANALYSIS||"Y").toUpperCase()==="N") return null;
+  const was=editingAudit!=null?auditPlots[editingAudit]:editingIndex!=null?saved[editingIndex]:null;
+  if(was && ageValue_(was.AGE)===mine && propK_(was.TRACT)===propK_(d.TRACT) && propK_(was.STANDID)===propK_(d.STANDID)) return null;
+  const L=ageLayers_(d); if(!L.length) return null;
+  const fits=v=>{ const m=String(v).match(/(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)/); return m ? mine>=Math.min(+m[1],+m[2]) && mine<=Math.max(+m[1],+m[2]) : Math.round(ageValue_(v))===Math.round(mine); };
+  if(L.some(fits)) return null;      // the same, or filled in from the layer rather than entered
+  const range=/\d\s*[-–—]\s*\d/.test(L[0]), layer=range?L[0].replace(/\s*[-–—]\s*/," to "):String(Math.round(ageValue_(L[0])));
+  const key=[propK_(d.TRACT),propK_(d.STANDID),mine,layer].join("|"); if(_ageKept_===key) return null;
+  const others=[]; [[saved,editingIndex],[auditPlots,editingAudit]].forEach(([A,me])=>(A||[]).forEach((p,i)=>{ if(!p||i===me||propK_(p.TRACT)!==propK_(d.TRACT)||propK_(p.STANDID)!==propK_(d.STANDID)) return;
+    let a=ageValue_(p.AGECORED); if(a==null) a=ageValue_(p.AGE); if(a!=null&&others.indexOf(a)<0) others.push(a); }));
+  let over=false; try{ const c=cfGet_(d.TRACT,d.STANDID); over=/^(1|true|yes|y)$/i.test(String((c&&c.fields&&c.fields.AGEOVR)||"").trim()); }catch(e){}
+  return {over, mine:String(d.AGE).trim(), layer, set:range?"":layer, key, others:others.sort((a,b)=>a-b)}; }
+function askAge_(d,a,then){
+  const st=String(d.STANDID||d.POLYNAME||"").trim(), O=a.others.map(String), list=O.length>1?O.slice(0,-1).join(", ")+" and "+O[O.length-1]:O[0]||"";
+  const btn=(v,t,s)=>`<button type="button" onclick="_ageAnswer_('${v}')" style="display:block;width:100%;text-align:left;padding:12px;margin:7px 0;border-radius:8px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:16px"><b>${t}</b><br><span style="font-size:13px;color:#a9c9b0">${s}</span></button>`;
+  showInfoSheet_("Which age should this plot use?",
+    `<div style="color:#e8f0e6;font-size:15px;line-height:1.5;margin-bottom:10px">You entered <b>${esc(a.mine)} years</b>. The compartment layer says <b>${esc(a.layer)} years</b>${st?` for ${esc(st)}`:""}.</div>`+
+    (list?`<div style="color:#e8f0e6;font-size:14px;line-height:1.5;margin-bottom:10px">Other plots here on this device: ${esc(list)} years.</div>`:"")+
+    btn("layer",`Use the layer's age: ${esc(a.layer)}`,"The trees here are the same age as the rest of the compartment")+
+    btn("mine",`Keep my age: ${esc(a.mine)}`,"The trees here are a different age, or the layer is wrong")+
+    `<div style="color:#a9c9b0;font-size:13px;line-height:1.5;margin:10px 0">${a.over?`Reports use the age set on this compartment, whichever you choose.`:`Each compartment gets one age in the reports: the average of its plots. Where the plots are 20 years or more apart, a note beside it says “mixed ages”, with the range.`}</div>`,
+    ()=>{ if(_ageCtx_){ _ageCtx_=null; toast("Not submitted — choose which age to use"); } });
+  _ageCtx_={d,a,then};
+}
+function _ageAnswer_(v){
+  const c=_ageCtx_; _ageCtx_=null; closeInfoSheet_(); if(!c) return;
+  if(v==="layer"){ c.d.AGE=c.a.set; setField($("AGE"),c.a.set); }      // the form too, so "Fill it in" does not bring the question back
+  else _ageKept_=c.a.key;
+  c.then();
 }
 let _bareCtx_=null;
 function _bareAnswer_(v){
@@ -4530,6 +4573,7 @@ function tractChanged_(){
     standChanged_(); }catch(e){}
   try{ refreshSpeciesSelects(); }catch(e){} }      // v446: this property's species order (A–Z on a new one)
 function nextPlot(){
+  _ageKept_="";      // v669: asked afresh on the next plot
   const stand=$("STANDID").value, tract=$("TRACT").value;
   const carryStand = stand===ADD_STAND?"":stand;
   document.querySelectorAll("input,textarea").forEach(el=>el.value="");
