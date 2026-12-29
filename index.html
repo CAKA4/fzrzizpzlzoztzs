@@ -264,7 +264,7 @@ try{ (function(){
   .map-rail.edit-open #toolEdit{ border-color:#c8952a; color:#e8b84b; background:#1c2e14; }
   body.bar-open .map-drop, body.bar-open .map-chips, body.bar-open .map-legend{ display:none !important; }   /* an editing bar has the bottom of the screen */
   #dataSheet label:has(input[type=checkbox]), #infoSheet label:has(input[type=checkbox]){ text-transform:none; letter-spacing:0; }
-  .pdf-opacity-bar{ position:absolute; left:10px; bottom:180px; z-index:5200; display:flex; align-items:center; gap:8px;
+  .pdf-opacity-bar{ position:absolute; left:10px; bottom:calc(180px + var(--lift,0px)); z-index:5200; display:flex; align-items:center; gap:8px;
     background:rgba(15,30,13,.92); border:1px solid var(--line2,#33623a); border-radius:8px; padding:6px 11px; font-family:var(--mono); }
   .pdf-opacity-bar label{ font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:#7a9a76; }
   .pdf-opacity-bar input[type=range]{ width:90px; accent-color:#c8952a; }
@@ -286,13 +286,13 @@ try{ (function(){
   body.moving .map-drop{ bottom:10px; }
   .measure-bar #measureText{ font-family:var(--mono); font-size:12px; color:#e8b84b; white-space:normal; flex:1; min-width:0; line-height:1.3; }
   .measure-bar button{ flex:none; background:#16271a; border:1px solid var(--line2,#33623a); color:#cdebcf; font:inherit; font-size:11px; text-transform:uppercase; letter-spacing:.05em; padding:6px 10px; border-radius:7px; cursor:pointer; }
-  .map-chips{ position:absolute; left:10px; right:60px; bottom:74px; z-index:5300; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-start; }
+  .map-chips{ position:absolute; left:10px; right:60px; bottom:calc(74px + var(--lift,0px)); z-index:5300; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-start; }
   body.layers-open .map-chips, body.layers-open .map-legend, body.layers-open .map-drop{ display:none !important; }   /* keep the Layers checklist tappable */
   .map-chips button{ background:rgba(15,30,13,.9); border:1px solid #33623a; color:#cdebcf; font-family:var(--mono); font-size:11px; padding:6px 10px; border-radius:16px; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.4); }
   .map-chips button:active{ background:#123a1c; }
   /* The legend is pointer-events:none so taps pass through to the map beneath it. That also made the
      KEY header untappable — it has to opt back in, which is what .map-legend #lgToggle does below. */
-  .map-legend{ position:absolute; left:10px; bottom:150px; z-index:5150; pointer-events:none; font-family:var(--mono); font-size:10px;
+  .map-legend{ position:absolute; left:10px; bottom:calc(150px + var(--lift,0px)); z-index:5150; pointer-events:none; font-family:var(--mono); font-size:10px;
     color:#9ab; background:rgba(15,30,13,.82); border:1px solid #284a2c; border-radius:7px; padding:6px 9px;
     display:flex; flex-direction:column; gap:3px; }
   .map-legend i{ display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:middle; }
@@ -336,6 +336,19 @@ try{ (function(){
   .live-legend .lr i{ width:11px; height:11px; border-radius:50%; flex:none; border:1px solid #fff8; }
   .live-legend .lr b{ font-weight:700; } .live-legend .lr span{ color:#9bb6a3; margin-left:auto; padding-left:8px; }
   .map-drop{ position:absolute; left:10px; right:60px; bottom:10px; z-index:5200; }
+  /* v666: the map's credits and "Only … · Show all", above the orange button whatever its height (mapFootPlace_) */
+  #mapFoot{ position:absolute; left:10px; right:66px; bottom:calc(var(--foot,0px) + 4px); z-index:900; display:flex; flex-direction:column; align-items:flex-start; gap:4px; pointer-events:none; }
+  #mapCred{ font:11px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:#fff; background:rgba(0,0,0,.62); padding:2px 6px; border-radius:4px; }
+  #mapOnlyChip{ pointer-events:auto; font:13px system-ui; color:#fff; background:rgba(15,30,13,.92); border:1px solid #33623a; padding:5px 8px; border-radius:9px; display:flex; gap:8px; align-items:center; max-width:100%; box-sizing:border-box; }
+  body.bar-open #mapFoot{ display:none; }   /* an editing bar has the bottom of the screen, as for the Key */
+  /* v666: a hidden export's sign, under the top bar of the map or the form; under any page that is opened */
+  #xpMini{ position:fixed; left:10px; max-width:min(calc(100vw - 82px),380px); z-index:30; display:none; text-align:left; margin:0; padding:7px 12px 8px; min-height:44px; box-sizing:border-box; border-radius:12px; border:2px solid #4cc274; background:#10241a; color:#e8f0e6; font:13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; cursor:pointer; box-shadow:0 4px 16px rgba(0,0,0,.5); }
+  #xpMini b, #xpMini span{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #xpMini b{ font-size:14px; } #xpMini span{ color:#cfe6d3; white-space:normal; }
+  #xpMini i{ display:block; height:4px; margin-top:5px; border-radius:3px; background:#203a28; overflow:hidden; } #xpMini i>u{ display:block; height:100%; background:#4cc274; } #xpMini i>u.go{ animation:xpPulse 1.4s ease-in-out infinite; }
+  #xpMini.wait{ border-color:#e8b04a; } #xpMini.ok{ background:#1f6b34; border-color:#8fe6a0; }
+  body.map-open #xpMini{ z-index:5250; } body.layers-open #xpMini{ display:none !important; }
+  body.xp-mini #terKey{ top:calc(136px + env(safe-area-inset-top)); } body.xp-mini .live-legend{ top:calc(env(safe-area-inset-top) + 124px); }
+  body.xp-mini #imgNotice{ top:calc(124px + env(safe-area-inset-top)) !important; } body.xp-mini.pw-open .toast{ top:calc(124px + env(safe-area-inset-top)); }
   /* Cancel was dark text on the same amber as the confirm button — near-invisible and easy to hit by
      mistake. It now reads as the secondary action it is. */
   .dropbtn.cancel{ background:#20130f !important; border-color:#7a3a3a !important; color:#ffd9d2 !important;
@@ -1675,7 +1688,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-29 · v665";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-29 · v666";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -4295,7 +4308,7 @@ function emailSummaryPdf(tract, extra, fromSet){ if(_analysisSet==="audit" && li
   const to=String(cruiserEmail||"").trim();
   const dl=/&dl=1/.test(extra||""), tShow=t.replace(/\n/g,", ");      /* v547 */
   if(!dl && mailNeedsEmail_()){ toast("Add your email in “Entered by” first — that's where the PDF goes",true); openCruiser(); return; }
-  if(_xp&&!_xp.finished){ _xpNext=()=>emailSummaryPdf(tract, extra, fromSet); toast("The PDF starts when the report before it is finished"); return; }
+  if(_xp&&!_xp.finished){ if(_xpNext){ toast("Two reports are already under way. Start this one when they are finished",true); return; } _xpNext=()=>emailSummaryPdf(tract, extra, fromSet); toast("The PDF starts when the report before it is finished"); return; }
   toast(dl?`Building ${t?`“${tShow}” `:""}PDF… it downloads when ready (may take a minute)`:`Building ${t?`“${tShow}” `:""}PDF and emailing… (may take a minute)`);
   /* v601: the PDF is followed in the same panel as the workbook, with ✕ Cancel. It was given up on after 20 s, with a message about an
      email, and a PDF to download that took longer never arrived. */
@@ -7949,16 +7962,16 @@ let _xp=null;
 function xpOpen_(job, tract, what){ xpClose_(true); let el=$("xpPanel");
   if(!el){ el=document.createElement("div"); el.id="xpPanel"; document.body.appendChild(el); }
   el.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:99000;background:#10241a;border:1px solid #2f7a44;border-radius:14px;padding:12px 14px;color:#e8f0e6;font:14px system-ui;box-shadow:0 8px 30px rgba(0,0,0,.5)";
-  _xp={job, tract:tract||"", pdf:!!(what&&what.pdf), want:(what&&what.dl)?"dl":"mail", t0:Date.now(), stage:"Starting", done:null, total:null, stopping:false, finished:false, timer:null, hidden:false};
+  _xp={job, tract:tract||"", pdf:!!(what&&what.pdf), want:(what&&what.dl)?"dl":"mail", t0:Date.now(), stage:"Starting", done:null, total:null, stopping:false, finished:false, timer:null, hidden:false, heardAt:Date.now()};
   xpAwake_(); xpRender_(); _xp.timer=setInterval(xpPoll_, 3000); setTimeout(xpPoll_, 1200); }
 function xpFmt_(ms){ const s=Math.max(0,Math.round(ms/1000)); return s<60?s+" s":Math.floor(s/60)+" min "+String(s%60).padStart(2,"0")+" s"; }
 /* v625 (Chris, 2026-12-27: "I saw a message popup periodically at the bottom but it was hidden"): while the panel is up, messages go to the top */
 function xpUp_(on){ try{ document.body.classList.toggle("xp-open",!!on); }catch(e){} }
-function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; xpUp_(!_xp.hidden); if(_xp.hidden){ el.style.display="none"; return; } el.style.display="block";
+function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; xpUp_(!_xp.hidden); xpMini_(); if(_xp.hidden){ el.style.display="none"; return; } el.style.display="block";
   const X=_xp, many=String(X.tract||"").split("\n").filter(Boolean).length, notes=/^Writing (compartment notes|the property descriptions)$/.test(X.stage)&&X.total, pct=notes?Math.round(100*(X.done||0)/X.total):null;
   const thing=X.pdf?"PDF":"Workbook", asIs=X.want==="dl"?"⬇ Download as is now":"✉ Send as is now", asIsOn=X.want==="dl"?"Finishing as is…":"Sending as is…";
   const title=X.finished?(X.cancelled?"✕ Cancelled":X.ok?(X.dl?"✓ "+thing+" downloaded":"✓ "+thing+" emailed"):"✗ Export stopped"):"📗 Preparing "+(many>3?many+" properties":X.tract?"“"+esc(X.tract).replace(/\n/g,", ")+"”":"all properties")+"…";
-  const line=X.finished?esc(X.msg||""):esc(X.stage)+(notes?" — "+(X.done||0)+" of "+X.total:"")+(X.stopping&&!X.finished?" · "+asIsOn.toLowerCase():"");
+  const line=X.finished?esc(X.msg||""):xpQuiet_(X)?esc(xpQuiet_(X)):esc(X.stage)+(notes?" — "+(X.done||0)+" of "+X.total:"")+(X.stopping&&!X.finished?" · "+asIsOn.toLowerCase():"");
   el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${title}</b><span style="color:#8fae95;font-size:12px">${xpFmt_((X.endAt||Date.now())-X.t0)}</span></div>`+
     `<div style="margin-top:4px;color:#cfe6d3;font-size:13px">${line}</div>`+
     (!X.finished?`<div style="height:6px;background:#203a28;border-radius:4px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct==null?100:Math.max(4,pct)}%;background:#4cc274;${pct==null?"opacity:.45;animation:xpPulse 1.4s ease-in-out infinite":""}"></div></div>`:"")+
@@ -7969,6 +7982,27 @@ function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; xpUp_(!_xp.hi
       `<button type="button" class="btn ghost" style="flex:1;padding:8px" onclick="${X.finished?"xpClose_()":"xpHide_()"}">${X.finished?"Close":"Hide"}</button></div>`+
     (!X.finished&&!X.stopping&&!X.pdf?`<div style="color:#8fae95;font-size:11px;margin-top:6px">${asIs.slice(2).replace(" now","")} stops writing the remaining compartment notes (they keep their last summary or a short digest) and uses the saved property description. Cancel stops the whole thing: nothing is ${X.want==="dl"?"downloaded":"sent"}.</div>`:"")+
     (!X.finished&&X.prep?`<div style="color:#8fae95;font-size:11px;margin-top:6px">Keep this page open. ${many===1?"":"With many properties the writing can take a while. "}If the connection drops or the screen goes dark, it carries on where it stopped when you come back; what is already written is kept.</div>`:""); }
+/* v666 (Chris, 2026-12-29: "When I hide the export window info, I don't know if it continues to run"): hidden, the export keeps a small sign
+   under the top bar with its step and time; a tap opens the panel again. When the file is ready the sign says so and stays until it is
+   tapped (the message alone was gone in seconds); an export that stops opens the panel by itself, as before. */
+let _xpMiniT=null;
+function xpQuiet_(X){ const q=Date.now()-(X.heardAt||X.t0); return !X.finished&&!document.hidden&&q>50000?"No answer from the Sheet for "+xpFmt_(q)+". Still trying":""; }
+function xpMini_(){ const X=_xp, on=!!(X&&X.hidden); let el=$("xpMini");
+  try{ document.body.classList.toggle("xp-mini",on); }catch(e){}
+  if(!on){ clearInterval(_xpMiniT); _xpMiniT=null; if(el) el.style.display="none"; return; }
+  if(!el){ el=document.createElement("button"); el.type="button"; el.id="xpMini"; el.addEventListener("click",xpShow_); document.body.appendChild(el);
+    try{ new MutationObserver(xpMiniPlace_).observe(document.body,{attributes:true,attributeFilter:["class"]}); window.addEventListener("resize",xpMiniPlace_); }catch(e){} }
+  if(!_xpMiniT) _xpMiniT=setInterval(xpMini_,1000);
+  const thing=X.pdf?"PDF":"Excel report", quiet=xpQuiet_(X), many=String(X.tract||"").split("\n").filter(Boolean), n=!X.finished&&X.total?(X.done||0)+" of "+X.total:"", pct=n?Math.max(4,Math.min(100,Math.round(100*(X.done||0)/X.total))):null;
+  const head=X.finished?(X.ok?"✓ "+thing+(X.dl?" downloaded":" emailed"):"✗ Export stopped"):"📗 "+thing+" · "+xpFmt_(Date.now()-X.t0), of=many.length>1?many.length+" properties":many[0]||"All properties";
+  const line=X.finished?of+" · tap to see":quiet||(n?X.stage.replace(/^Writing (the )?(\w)/,(m,a,c)=>c.toUpperCase())+" "+n:X.stage);
+  el.className=X.finished?(X.ok?"ok":"wait"):quiet||/^Waiting for the connection/.test(X.stage)?"wait":"";
+  el.setAttribute("aria-label",head+". "+line+". Opens the export window");
+  el.innerHTML=`<b>${esc(head)}</b><span>${esc(line)}</span>`+(X.finished?"":`<i><u class="${pct==null?"go":""}" style="width:${pct==null?100:pct}%"></u></i>`);
+  el.style.display="block"; xpMiniPlace_(); }
+function xpMiniPlace_(){ try{ const el=$("xpMini"); if(!el||!_xp||!_xp.hidden) return; const bar=document.querySelector(document.body.classList.contains("map-open")?".map-top":".appbar"), r=bar&&bar.getBoundingClientRect();
+  el.style.top=Math.round(Math.max(8,(r?r.bottom:56)+8))+"px"; }catch(e){} }
+function xpShow_(){ if(!_xp) return; _xp.hidden=false; xpRender_(); }
 /* v601 (Chris, 2026-12-24: "we should have a cancel button after make excel is selected otherwise app must be closed to start again"):
    ✕ Cancel lets go of the export at once — an answer that still comes back is thrown away — and tells the Sheet, which stops at its
    next step and sends nothing. "Change and start again" opens the same page with the same properties. */
@@ -7980,7 +8014,7 @@ function xpAgain_(){ const t=(_xp&&_xp.tract)||""; xpClose_(); openReportModal(S
 /* a finished report nobody wants any more: the Sheet's waiting copy goes */
 function xpDrop_(job){ try{ jsonp_("action=exportget&drop=1&job="+encodeURIComponent(job), ()=>{}, 30000); }catch(e){} }
 function xpPoll_(){ if(!_xp||_xp.finished||_xp.polling) return; const job=_xp.job, X=_xp; X.polling=true;
-  jsonp_("action=exportprog&job="+encodeURIComponent(job), r=>{ X.polling=false; if(!_xp||_xp.job!==job||_xp.finished) return; const p=r&&r.prog;
+  jsonp_("action=exportprog&job="+encodeURIComponent(job), r=>{ X.polling=false; if(r) X.heardAt=Date.now(); if(!_xp||_xp.job!==job||_xp.finished) return; const p=r&&r.prog;
     if(r&&r.prep&&_xp.onPrep) _xp.onPrep(r.prep);      // v622: a stage's answer the phone missed
     if(p&&!(_xp.prep&&p.stage==="Starting")){ _xp.stage=p.stage||_xp.stage; _xp.done=p.done; _xp.total=p.total; if(p.stopped) _xp.stopping=true; _xp.srvT=p.t; _xp.seenAt=Date.now(); }
     /* v591: the Sheet keeps its answer — a phone that slept (and lost the answer) collects it here. While the answer itself can
@@ -8003,7 +8037,7 @@ function xpCollect_(job, done){ const X=_xp; if(!X||X.job!==job||X.finished||X.c
   X.collecting=true; X.stage="Collecting the finished report"; X.done=null; X.total=null; xpRender_();
   jsonp_("action=exportget&job="+encodeURIComponent(job), r=>{ if(!_xp||_xp.job!==job) return; X.collecting=false;
     if(r) X.deliver(r); else xpRender_(); }, 120000); }
-try{ document.addEventListener("visibilitychange",()=>{ try{ if(!document.hidden&&_xp&&!_xp.finished){ setTimeout(xpPoll_,800); xpAwake_(); } }catch(e){} }); }catch(e){}
+try{ document.addEventListener("visibilitychange",()=>{ try{ if(!document.hidden&&_xp&&!_xp.finished){ _xp.heardAt=Date.now(); setTimeout(xpPoll_,800); xpAwake_(); } }catch(e){} }); }catch(e){}
 /* v622 (Chris, 2026-12-26: "I will sometimes export multiple tracts, could take hours?", "Eg york regional forest has over 20 tracts"):
    the notes and descriptions, the slow part, are written before the report in stages of under five minutes, so Google's 6-minute limit
    never cuts off a report of many properties. Each stage says what is left; the same request is sent again until nothing is. A stage
@@ -8031,12 +8065,12 @@ function xpAwake_(){ try{ if(_xpWake||document.hidden||!navigator.wakeLock) retu
 function xpSleep_(){ try{ if(_xpWake&&_xpWake.release) _xpWake.release(); }catch(e){} }
 function xpStop_(){ if(!_xp||_xp.finished||_xp.stopping) return; const job=_xp.job; _xp.stopping=true; xpRender_();
   jsonp_("action=exportstop&job="+encodeURIComponent(job), r=>{ if(!(r&&r.ok)&&_xp&&_xp.job===job){ _xp.stopping=false; xpRender_(); toast("Couldn't reach the Sheet to stop the notes — the export carries on",true); } }, 15000); }
-function xpHide_(){ if(!_xp) return; _xp.hidden=true; xpRender_(); toast("The export carries on — you'll get a message when it's "+(_xp.want==="dl"?"downloaded":"emailed")); }
+function xpHide_(){ if(!_xp) return; _xp.hidden=true; xpRender_(); toast("The export carries on. Tap the green sign at the top to open this again"); }
 function xpDone_(job, resp){ if(!_xp||_xp.job!==job) return; clearInterval(_xp.timer); xpSleep_(); _xp.finished=true; _xp.endAt=Date.now(); _xp.ok=!!(resp&&resp.ok);
   const n=resp&&resp.notes; _xp.dl=!!(resp&&resp.dl); _xp.msg=_xp.ok&&_xp.dl?("Saved to this device"+(resp.photosDone!=null?" with "+resp.photosDone+" photo"+(resp.photosDone===1?"":"s")+" (one zip)":"")):_xp.ok?("Sent to "+(resp.to||"you")+(n&&n.total?" · compartment notes "+n.written+" of "+n.total+(n.stopped?" (sent as is — export again to finish them)":""):"")):((resp&&resp.error)||"Couldn't make the report");
-  if(_xp.hidden&&!_xp.ok) _xp.hidden=false; xpRender_(); if(_xp.ok) setTimeout(()=>{ if(_xp&&_xp.job===job) xpClose_(); }, 12000);
-  if(_xpNext) setTimeout(()=>{ const f=_xpNext; _xpNext=null; if(f) f(); }, 2500); }
-function xpClose_(quiet){ if(_xp){ clearInterval(_xp.timer); xpSleep_(); } _xp=null; xpUp_(false); const el=$("xpPanel"); if(el) el.style.display="none"; }
+  const hid=_xp.hidden; if(hid&&!_xp.ok) _xp.hidden=false; xpRender_(); if(_xp.ok&&!hid) setTimeout(()=>{ if(_xp&&_xp.job===job&&!_xp.hidden) xpClose_(); }, 12000);      /* v666: hidden, the sign stays until it is tapped */
+  if(_xpNext) setTimeout(()=>{ const f=_xpNext; _xpNext=null; if(f) f(); if(hid&&_xp&&_xp.job!==job&&!_xp.finished){ _xp.hidden=true; xpRender_(); } }, 2500); }
+function xpClose_(quiet){ if(_xp){ clearInterval(_xp.timer); xpSleep_(); } _xp=null; xpUp_(false); xpMini_(); const el=$("xpPanel"); if(el) el.style.display="none"; }
 function xpJob_(){ return "x"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function emailReport(tract, extra, onDone){      /* v579: onDone(ok, error) — the client setup's list says how it went */
   if(!connected){ toast("Connect to a Sheet first",true); return; }
@@ -8045,6 +8079,9 @@ function emailReport(tract, extra, onDone){      /* v579: onDone(ok, error) — 
   if(repPhOn_()&&!/&ph=/.test(extra||"")){ if(dl) extra=(extra||"")+"&ph=1"; else toast("📷 Photos come only with ⬇ Download — this report is emailed without them"); }
   if(!dl && mailNeedsEmail_()){ toast("Add your email in “Entered by” first — that's where the report goes",true); openCruiser(); return; }
   if(isOffline()){ toast("Need internet to make the report",true); return; }
+  /* v666: a second report started while one was hidden took over its window, and the first stopped at its next stage without a word. It waits now, as the PDF does. */
+  if(_xp&&!_xp.finished){ if(_xpNext){ toast("Two reports are already under way. Start this one when they are finished",true); if(onDone) onDone(false,"two reports are already under way"); return; }
+    _xpNext=()=>emailReport(tract, extra, onDone); toast("This report starts when the one before it is finished"); return; }
   const t=String(tract||"").trim(), tShow=t.replace(/\n/g,", ");      // v551: several properties
   toast(dl?`Analyzing ${t?`“${tShow}”`:"all plots"} — the workbook downloads when it's ready; the panel below follows it`:`Analyzing ${t?`“${tShow}”`:"all plots"} and emailing to ${mailToWords_()} — the panel below follows it`);      /* says where it goes (other accounts: the address on the login) */
   const job=xpJob_();      /* v496: so the device can follow it and stop the notes */
@@ -16062,11 +16099,9 @@ function mapOnlySet_(t){ mapOnly=String(t||""); try{ STORE&&STORE.setItem("fi_ma
 function mapOnlyClear_(){ if(!mapOnly) return; mapOnlySet_(""); toast("Showing every property"); }
 function mapOnlyApply_(){ try{ renderBoundaries(); }catch(e){} try{ renderMapPins(); }catch(e){} try{ if(crewShown&&crewData.length) renderCrewPlots(crewData,true); }catch(e){}
   try{ lioRender_(); }catch(e){} mapOnlyChip_(); try{ const b=$("findShowAll"); if(b) b.style.display=mapOnly?"":"none"; }catch(e){} }
-function mapOnlyChip_(){ let c=$("mapOnlyChip"); const mv=$("mapView"); if(!c&&mv){ c=document.createElement("div"); c.id="mapOnlyChip";
-    c.style.cssText="position:absolute;left:6px;bottom:calc(26px + env(safe-area-inset-bottom));z-index:900;font:12px system-ui;color:#fff;background:rgba(15,30,13,.92);border:1px solid #33623a;padding:5px 8px;border-radius:9px;display:flex;gap:8px;align-items:center;max-width:80%";
-    mv.appendChild(c); }
+function mapOnlyChip_(){ let c=$("mapOnlyChip"); if(!c){ const f=mapFoot_(); if(f){ c=document.createElement("div"); c.id="mapOnlyChip"; f.insertBefore(c,f.firstChild); } }
   if(!c) return; if(!mapOnly){ c.style.display="none"; return; }
-  c.style.display="flex"; c.innerHTML=`<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Only <b>${esc(mapOnly)}</b></span><button type="button" onclick="mapOnlyClear_()" style="flex:none;padding:3px 8px;border-radius:7px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:12px">Show all</button>`; }
+  c.style.display="flex"; c.innerHTML=`<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Only <b>${esc(mapOnly)}</b></span><button type="button" onclick="mapOnlyClear_()" style="flex:none;padding:7px 12px;border-radius:7px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:13px">Show all</button>`; }
 /* v403: one rail button for the property names and the point symbols — both on, or both off */
 function namesToggle_(){ const on=!(labelVis.ov!==false && labelVis.pts!==false); labelVis.ov=on; labelVis.pts=on; try{ STORE&&STORE.setItem("fi_labelvis",JSON.stringify(labelVis)); }catch(e){}
   try{ ovRender_(); }catch(e){} try{ ftRender_(); }catch(e){} const el=$("ovLblChk"); if(el) el.checked=on; namesBtn_(); toast(on?"Property names and points shown":"Property names and points hidden"); }
@@ -16255,11 +16290,7 @@ function lioRender_(){
   const p=propGet_(t);
   if(p&&Array.isArray(p.boundary)&&p.boundary.length) bndShow_(p.tract||propActiveTract_(),p.boundary).forEach(r=>L.polygon(r,{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,fill:false,interactive:false}).addTo(propLineLayer));
   else if(t) ovAutoOutline_(t).forEach(r=>L.polygon(r,{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,fill:false,interactive:false}).addTo(propLineLayer));      // v432
-  let at=$("lioAttrib");
-  if(!at){ const mv=$("mapView"); if(mv){ at=document.createElement("div"); at.id="lioAttrib";
-    at.style.cssText="position:absolute;left:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:900;font:10px system-ui;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:4px;pointer-events:none;max-width:70%";
-    mv.appendChild(at); } }
-  const cred=caCredits_(SRC); if(at){ at.textContent=cred.length?(any?"Ontario (Open Government Licence), ":"")+cred.join(", ")+" · credits in ◫ Layers":LIO_ATTRIB; at.style.display=any||cred.length?"block":"none"; }      /* v665: + the authorities' */
+  const cred=caCredits_(SRC), at=mapCred_("lioAttrib"); if(at){ at.textContent=(cred.length?(any?"Ontario (Open Government Licence), ":"")+cred.join(", ")+" · credits in ◫ Layers.":LIO_ATTRIB)+" "; at.style.display=any||cred.length?"inline":"none"; mapFootPlace_(); }      /* v665: + the authorities' */
   lioLabels_(); lioLayerVis_(); try{ namesBtn_(); }catch(e){} try{ mapOnlyChip_(); }catch(e){}
   try{ ovRender_(); }catch(e){}
   try{ mnRender_(); }catch(e){}
@@ -16379,7 +16410,7 @@ function lblReg_(){ let sig=""; try{ const c=fmap.getCenter(), sz=fmap.getSize()
   if(LBL_REG.sig!==sig){ LBL_REG.sig=sig; LBL_REG.boxes=[]; lblChrome_(); } return LBL_REG; }
 /* the buttons and panels over the map are taken too, so no name sits under the rail, the zoom buttons or the bottom bar */
 function lblChrome_(){ try{ const mc=fmap.getContainer().getBoundingClientRect();
-  document.querySelectorAll("#mapView .map-rail, #mapView .map-drop, #mapView .map-chips > *, #mapView .leaflet-control-container .leaflet-control, #mapView .map-legend, #lioAttrib").forEach(el=>{
+  document.querySelectorAll("#mapView .map-rail, #mapView .map-drop, #mapView .map-chips > *, #mapView .leaflet-control-container .leaflet-control, #mapView .map-legend, #mapFoot > *").forEach(el=>{
     const r=el.getBoundingClientRect(); if(!r.width||!r.height||getComputedStyle(el).display==="none") return;
     LBL_REG.boxes.push({x0:r.left-mc.left, x1:r.right-mc.left, y0:r.top-mc.top, y1:r.bottom-mc.top, cx:0, cy:0, owner:"ui", rank:9, txt:""}); }); }catch(e){} }
 function lblClear_(owner){ const R=lblReg_(); R.boxes=R.boxes.filter(b=>b.owner!==owner); }
@@ -17754,11 +17785,22 @@ function terMoreHtml_(){ const row=(id,t,on,f)=>`<div class="visrow" id="${id}">
     (TERR.con?`<div class="map-field"><label>Height between the lines</label><div id="tconSteps" style="display:flex;gap:6px">${TCON_STEPS.map(s=>`<button type="button" aria-pressed="${s===TERR.conInt}" onclick="tconSet_(${s})" style="flex:1;margin:0;padding:10px 2px;text-align:center;font-size:14px;border-radius:8px;border:1px solid ${s===TERR.conInt?"#8fe6a0;background:#1f6b34;color:#fff;font-weight:700":"#33623a;background:#16271a;color:#e8f0e6"}">${s} m</button>`).join("")}</div>
       <label for="tconOwn">Or type your own, in metres</label><input id="tconOwn" type="text" inputmode="decimal" value="${tconTxt_(TERR.conInt)}" onchange="tconSet_(this.value)" onkeydown="if(event.key==='Enter')this.blur()" style="font-size:16px;padding:8px;border-radius:8px;border:1px solid ${own?"#8fe6a0":"#33623a"};background:#16271a;color:#e8f0e6"></div><div class="ls-muted" style="font-size:11px;line-height:1.45;padding:2px">Every fifth line is heavier and carries its height above sea level. Farther out only the heavier lines show. Lines closer than 1 m can follow small bumps that are not real.</div>`:""); }
 function imgCredit_(src){
-  let el=$("imgCredit");
-  if(!el){ const mv=$("mapView"); if(!mv) return; el=document.createElement("div"); el.id="imgCredit";
-    el.style.cssText="position:absolute;right:66px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:900;font:9px system-ui;color:#fff;background:rgba(0,0,0,.4);padding:1px 4px;border-radius:3px;pointer-events:none"; mv.appendChild(el); }
-  el.textContent="Imagery: "+(src.credit||src.name)+(TERR.on||TERR.tree||TERR.con?" · Ground: Ontario lidar":"");
+  const el=mapCred_("imgCredit"); if(!el) return;
+  el.textContent="Imagery: "+(src.credit||src.name)+(TERR.on||TERR.tree||TERR.con?" · Ground: Ontario lidar":""); mapFootPlace_();
 }
+/* v666 (Chris, 2026-12-29: "I think there might be message beneath the create inventory plot"): it was the map's credit line. The provincial
+   credit, the photo's credit and "Only … · Show all" each had a fixed place at the bottom, under the orange button. They now share one
+   place, #mapFoot, which stands above whatever is in the button's place; the Key and the chips move up by as much as they need. */
+function mapFoot_(){ let f=$("mapFoot"); if(f) return f; const mv=$("mapView"); if(!mv) return null;
+  f=document.createElement("div"); f.id="mapFoot"; mv.appendChild(f);
+  try{ const ro=new ResizeObserver(()=>mapFootPlace_()); ro.observe($("mapDrop")); ro.observe(f); }catch(e){} return f; }
+function mapCred_(id){ let el=$(id); if(el) return el; const f=mapFoot_(); if(!f) return null;
+  let c=$("mapCred"); if(!c){ c=document.createElement("div"); c.id="mapCred"; f.appendChild(c); }
+  el=document.createElement("span"); el.id=id; if(id==="lioAttrib") c.insertBefore(el,c.firstChild); else c.appendChild(el); return el; }
+function mapFootPlace_(){ try{ const f=$("mapFoot"), mv=$("mapView"), d=$("mapDrop"); if(!f||!mv||!mv.offsetHeight) return;
+  const dh=d&&d.offsetHeight?d.offsetHeight+10:0, foot=dh?dh+"px":"env(safe-area-inset-bottom)";
+  if(mv.style.getPropertyValue("--foot")!==foot) mv.style.setProperty("--foot",foot);
+  const lift=dh&&f.offsetHeight?Math.max(0,dh+4+f.offsetHeight+6-74)+"px":"0px"; if(mv.style.getPropertyValue("--lift")!==lift) mv.style.setProperty("--lift",lift); }catch(e){} }
 function imgRender_(){
   try{ ["photo","fill"].forEach(k=>{ const el=$("alpha_"+k), lab=$("alpha_"+k+"_v"); if(el) el.value=MAP_ALPHA[k]; if(lab) lab.textContent=MAP_ALPHA[k]+"%"; }); }catch(e){}
   const nm=$("imgName"); if(nm) nm.textContent=imgSource_().name;
