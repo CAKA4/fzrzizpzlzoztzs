@@ -17074,9 +17074,11 @@ function terRender_(){ terSum_(); const box=$("terBox"); if(!box) return;
    answers, so each request has a time limit and is asked again. The main height is the 75th percentile of the cells taller than 2 m, the
    tallest the 99th (a wire or a bird is one cell).
    v657 (Chris, 2026-12-29: "Can the user select tree height or ground height/elevation?"): two buttons choose tree height or ground elevation
-   (metres above sea level, CGVD2013). For looking only, by the same rule. The ground alone is smooth, so a compartment's is read at 2 map units
-   a cell (LID_GPX): within 0.1 m and 0.2 % of full detail on five compartments, with a sixteenth of the download. Slope is over 10 m on the ground. */
-const LID_BASE="https://ws.geoservices.lrc.gov.on.ca/arcgis5/rest/services/Elevation/", LID_PX=0.5, LID_BLOCK=800, LID_MAX=12e6, LID_R=11.3, LID_OFF=5, LID_KM=6378137, LID_GPX=2, LID_SLOPE=5;
+   (metres above sea level, CGVD2013). For looking only, by the same rule. The ground alone is smooth, so a large compartment's is read
+   coarser (lidGpx_: 1, 2 or 4 map units a cell, about 400,000 cells at most): the average slope stays within 0.2 %, the lowest and highest within
+   a few tenths of a metre. A small one is read at full detail. Slope is over 10 m on the ground. */
+const LID_BASE="https://ws.geoservices.lrc.gov.on.ca/arcgis5/rest/services/Elevation/", LID_PX=0.5, LID_BLOCK=800, LID_MAX=12e6, LID_R=11.3, LID_OFF=5, LID_KM=6378137, LID_GMAX=4e5, LID_SLOPE=5;
+function lidGpx_(dx,dy){ return [.5,1,2].find(p=>dx*dy/p/p<=LID_GMAX)||4; }
 const LID_RULE=encodeURIComponent(JSON.stringify({rasterFunction:"Arithmetic",rasterFunctionArguments:{Raster:"$$",Raster2:10,Operation:3},outputPixelType:"S16"}));
 var _lid=null, _lidTmp=[], _lidWait=20000, _lidKind="tree";
 function lidXY_(lat,lon){ return [lon*Math.PI/180*LID_KM, Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))*LID_KM]; }
@@ -17150,7 +17152,7 @@ async function lidPoint_(lat,lon){ let near=null; if(_lidKind!=="ground") try{ c
 async function lidComp_(){ const c=_lid&&_lid.comp; if(!c||!c.polys||!c.polys.length) return; const gr=_lidKind==="ground", job=lidNew_({step:"comp",kind:_lidKind,comp:c,done:0,all:0}); lidMark_(); lidBar_();
   try{ if(isOffline()) throw new Error("offline"); let a=1/0,b=1/0,x=-1/0,y=-1/0,la=0,lo=0,n=0; c.polys.forEach(pg=>pg[0].forEach(q=>{ const p=lidXY_(q[0],q[1]); a=Math.min(a,p[0]); b=Math.min(b,p[1]); x=Math.max(x,p[0]); y=Math.max(y,p[1]); la+=q[0]; lo+=q[1]; n++; }));
     const inP=p=>c.polys.some(pg=>pointInRing_(p.lat,p.lon,pg[0])&&!pg.slice(1).some(h=>pointInRing_(p.lat,p.lon,h))), P=lidPlots_().filter(inP), m=(LID_R+1)/Math.cos(la/n*Math.PI/180), at=P[0]||{lat:c.polys[0][0][0][0],lon:c.polys[0][0][0][1]};
-    const yr=lidYear_(at.lat,at.lon,job,gr), G=await lidGrid_(a-m,b-m,x+m,y+m,job,(d,t)=>{ if(job===_lid){ job.done=d; job.all=t; const e=$("lidProg"); if(e) e.textContent=t>1?" "+d+" of "+t+" parts":""; } },gr?LID_GPX:0); if(job!==_lid) return;
+    const yr=lidYear_(at.lat,at.lon,job,gr), G=await lidGrid_(a-m,b-m,x+m,y+m,job,(d,t)=>{ if(job===_lid){ job.done=d; job.all=t; const e=$("lidProg"); if(e) e.textContent=t>1?" "+d+" of "+t+" parts":""; } },gr?lidGpx_(x-a+2*m,y-b+2*m):0); if(job!==_lid) return;
     if(gr){ job.s=lidLand_(G,c.polys,Math.cos(la/n*Math.PI/180)); if(!job.s) throw new Error("none"); lidEnds_(job.s); lidBar_(); lidFit_(job); job.year=await yr; if(job===_lid) lidBar_(); return; }
     job.s=lidStats_(lidInside_(G,c.polys)); if(!job.s) throw new Error("none");
     job.P=P.map(p=>({p,s:lidStats_(lidRound_(G,p.lat,p.lon,LID_R))})).sort((q,r)=>q.p.plot.localeCompare(r.p.plot,undefined,{numeric:true})); lidBar_(); job.year=await yr; if(job===_lid) lidBar_(); }
