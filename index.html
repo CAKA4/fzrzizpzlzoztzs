@@ -1675,7 +1675,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-29 · v663";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-29 · v664";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -22988,8 +22988,10 @@ function spGrid_(polys, spacing, ox, oy, edge){      // polys: [[ring lat/lon, h
   const far=(x,y)=>{ const E2=E*E; for(const q of segs){ const dx=q[2]-q[0], dy=q[3]-q[1], L2=dx*dx+dy*dy; let t=L2?((x-q[0])*dx+(y-q[1])*dy)/L2:0; t=t<0?0:t>1?1:t;
       const ex=q[0]+t*dx-x, ey=q[1]+t*dy-y; if(ex*ex+ey*ey<E2) return false; } return true; };
   const inside=(x,y)=>R.some(pg=>cgInRing_(x,y,pg[0]) && !pg.slice(1).some(h=>cgInRing_(x,y,h))) && (E<=0 || far(x,y));
-  const rows=[]; for(let y=n-oy; y>=s; y-=spacing){ const row=[]; for(let x=w+ox; x<=e; x+=spacing) if(inside(x,y)) row.push([x,y]); if(row.length) rows.push(row); if(rows.length>4000) break; }
-  const out=[]; rows.forEach((row,i)=>{ (i%2?row.slice().reverse():row).forEach(q=>out.push(P.ll(q))); });
+  /* v664: the point is tested as it is KEPT, rounded to the 7 decimals of the map and the Sheet. Tested before the rounding, a point within a few mm of the line could be kept just outside it */
+  const within=q=>polys.some(pg=>pointInRing_(q[0],q[1],pg[0])&&!pg.slice(1).some(h=>pointInRing_(q[0],q[1],h)));
+  const rows=[]; for(let y=n-oy; y>=s; y-=spacing){ const row=[]; for(let x=w+ox; x<=e; x+=spacing) { const q=P.ll([x,y]), z=P.xy(q); if(inside(z[0],z[1])&&within(q)) row.push(q); } if(row.length) rows.push(row); if(rows.length>4000) break; }
+  const out=[]; rows.forEach((row,i)=>{ (i%2?row.slice().reverse():row).forEach(q=>out.push(q)); });
   return out; }
 function spHa_(polys){ const p0=polys[0][0][0], P=cgProj_(p0[0],p0[1]); let a=0; polys.forEach(pg=>pg.forEach((r,i)=>{ const v=Math.abs(cgArea_(r.map(P.xy))); a+=i?-v:v; })); return a/10000; }
 /* what the tap picked: a compartment drawn in the app (all its pieces), else a loaded compartment file's polygon */
