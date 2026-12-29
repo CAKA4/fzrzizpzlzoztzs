@@ -886,6 +886,7 @@ try{ (function(){
       <div><label>Ht-tree species <span class="code">HTSPP</span></label><select id="HTSPP"></select></div>
       <div><label>Ht-tree DBH <span class="code">HTDBH</span></label><select id="HTDBH"></select></div>
       <div><label>Ht-tree height — m <span class="code">HT</span></label><select id="HT"></select></div>
+      <div class="full" id="htlBox" style="grid-column:1/-1"></div>
       <div><label>Age — cored, actual yrs <span class="code">AGECORED</span></label><select id="AGECORED"></select></div>
       <!-- AGE is stamped from the compartment layer when the plot's GPS lands inside a polygon. It had no
            input on the form, so autoStandTract_ had nothing to write to and collect() never sent it. -->
@@ -1674,7 +1675,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-29 · v662";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-29 · v663";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3103,7 +3104,7 @@ function collect(){
   for(const id in ADDABLE){ if(d[id]===ADDABLE[id].sentinel) d[id]=""; else if(d[id]) addableAdd(id,d[id]); }
   d.HTSPP=spv(d.HTSPP);
   d.GRNDSPEC = getGround().join("; ");
-  d.INANALYSIS = plotInAnalysis||"Y";
+  d.INANALYSIS = plotInAnalysis||"Y"; const hl_=htlSend_(d.HT); if(hl_) d._htl=hl_;      // v663
   [...treeRows.children].forEach((r,k)=>{ const i=k+1;
     d[`T${i}SP`]=spv(r.querySelector(".t_sp").value); d[`T${i}S`]=r.querySelector(".t_s").value;
     d[`T${i}Q`]=r.querySelector(".t_q").value; d[`T${i}QL`]=r.querySelector(".t_ql").value;
@@ -3163,7 +3164,7 @@ function loadPlot(d){
   const map={adrgn:"ADRGN",eargn:"EARGN",shrub:"SHRUB"};
   for(const kind in map){ const pre=map[kind]; $(PAIR[kind].el).innerHTML="";
     for(let i=1;i<=5;i++){ const sp=d[pre+"SP"+i],n=d[pre+"N"+i]; if(sp||n) addPair(kind,{sp:(kind==="shrub"?sp:codeFor(sp)),n}); } }
-  setSel($("HTSPP"), codeFor(d.HTSPP||""));
+  setSel($("HTSPP"), codeFor(d.HTSPP||"")); htlSet_(d._htl&&d._htl.no?d._htl:htlOf_(d));
   updateTally();
 }
 
@@ -3840,6 +3841,7 @@ function grabPlot(i,mode){
       else setField($(f), d[f]!==undefined?d[f]:"");
     });
   }
+  if(htlOf_(d)) setField($("HT"),""); htlSet_(null);      // v663: a height the lidar gave for another spot is not this plot's
   standChanged_();   // keeps the automatic plot number AND redraws the stand-dependent ground marks
   updateTally(); autoGPS();                                   // recapture GPS at the new spot
   closePlotPick();
@@ -4523,7 +4525,7 @@ function nextPlot(){
   standSelect(); setSel($("STANDID"), carryStand);                 // carry the prior plot's stand forward
   tractSelect(); setSel($("TRACT"), tract===ADD_TRACT?"":tract);   // carry the prior plot's tract forward
   { const ht=$("HTSPP"); if(ht) sppSelect(ht); }                   // rebuild so most-used species stay at the top
-  htSelect_($("HT"));                                              // refresh height order from latest usage
+  htSelect_($("HT")); htlSet_(null);                               // refresh height order from latest usage
   defaultNoneFields_();   // pest / disease / SAR / invasive fields default to None
   plotInAnalysis="Y";   // a fresh plot starts included
   setField($("PLOTNUM"), nextPlotFor(carryStand)); try{ delete $("PLOTNUM").dataset.touched; }catch(e){} renderGround([]); currentPhotoNames=[]; clearPhotos(); setNow(); updateTally(); autoGPS(); updateHdrAt_(); updateMoveBtn_();
@@ -10958,6 +10960,7 @@ function plotCardHtml_(p, an){
   if(pcHas_(p.GRNDSPEC)) ground+=pcRow_("Ground species", pcVal_(p.GRNDSPEC));
   // Sample tree
   let sample=""; Object.keys(PLOTCARD_SAMPLE_).forEach(k=>{ if(pcHas_(p[k])) sample+=pcRow_(PLOTCARD_SAMPLE_[k], pcVal_(p[k])); });
+  { const x=htlOf_(p); if(x) sample+=`<div style="padding:4px 0;color:#f0d48a;font-size:13px">${htlFrom_(x,p.HT)}</div>`; }      // v663
   // SAR & invasives (only observed)
   let sar=""; Object.keys(PLOTCARD_SAR_).forEach(k=>{ if(pcHas_(p[k])) sar+=pcRow_(PLOTCARD_SAR_[k], pcVal_(p[k])); });
   if(Array.isArray(p._filled)&&p._filled.length) sar+=`<div style="padding:4px 0;color:#f0d48a;font-size:13px">Filled in from the tally: ${esc(p._filled.map(gapSetTxt_).join(" · "))}</div>`;
@@ -12689,7 +12692,7 @@ const HELP_ROWS=[
   ["count","#️⃣","Count","How many plots and reference points there are: everything on the map, just what's on the screen, inside a compartment you tap, or inside an area you draw — with the area and plots per hectare."],
   ["flow","💧","Water flow downhill (◫ Layers → ⛰ Shape of the ground)","Tap a spot on the map and a blue line shows the way water would run downhill from there. Choose how far to follow it: 100 m, 250 m, 500 m, 1 km, or type your own, up to 2 km. Where the ground makes a real hollow the line stops, because water would gather there; you can carry on past it. A dashed orange piece crosses raised ground such as a road or trail: the lidar cannot see culverts, so look for one there. It follows the shape of the ground only, not soil, rain or underground drains. For looking only: nothing is saved and no plot or report changes. It needs signal."],
   ["lidarmap","🌲","Tree height colours and contour lines (◫ Layers → ⛰ Shape of the ground)","Two layers from the province's lidar. The colours show how tall the trees are, from pale yellow (short) to dark purple (tall); ground under 2 m is left clear. The contour lines join places of the same height above sea level: choose 0.5, 1, 2 or 5 m between them, or type your own. Every fifth line is heavier and carries its height. For looking only: nothing is saved and no plot or report changes. They need signal the first time you look at a place."],
-  ["lidar","🌲","Tree height, tree cover and ground elevation (◫ Layers → ⛰ Shape of the ground)","How tall the trees are, how much of the ground is under trees, or how high the ground is above sea level, by the province's lidar, measured by laser from an aircraft. Choose one, then tap a spot, a plot or a compartment, or ✏ Draw an area and tap its corners. An area over about 150 ha is read along evenly spaced lines instead of every part, which gives its tree cover to within a few points (it says how close) but not its openings. In an area you draw, buildings and wires count as trees do. For the ground, a compartment shows its lowest and highest points, marked on the map, and its slope. For the trees, the main height is the general level of the treetops; the tallest is the top of the tallest trees. A recorded height more than 5 m above the tallest or below the main height is marked for a look. Tree cover shows how much of a compartment is under trees taller than 5 m, colours the openings of 100 m² or larger orange on the map, and estimates the basal area, volume and stems from the property's plots in other compartments, beside the plots in this one. It is only for checking: nothing is saved, and no plot or report changes. It needs signal."],
+  ["lidar","🌲","Tree height, tree cover and ground elevation (◫ Layers → ⛰ Shape of the ground)","How tall the trees are, how much of the ground is under trees, or how high the ground is above sea level, by the province's lidar, measured by laser from an aircraft. Choose one, then tap a spot, a plot or a compartment, or ✏ Draw an area and tap its corners. An area over about 150 ha is read along evenly spaced lines instead of every part, which gives its tree cover to within a few points (it says how close) but not its openings. In an area you draw, buildings and wires count as trees do. For the ground, a compartment shows its lowest and highest points, marked on the map, and its slope. For the trees, the main height is the general level of the treetops; the tallest is the top of the tallest trees. A recorded height more than 5 m above the tallest or below the main height is marked for a look. Estimated today adds growth for each year since the lidar was flown: 15 cm a year to start, and − and + change it on this device. Young trees can grow much faster. Tree cover shows how much of a compartment is under trees taller than 5 m, colours the openings of 100 m² or larger orange on the map, and estimates the basal area, volume and stems from the property's plots in other compartments, beside the plots in this one. It is only for checking: nothing is saved, and no plot or report changes. It needs signal."],
   ["lidartools","🌲","Lidar tools","Shows on the right side of the map while Shaded ground, Tree height colours or Contour lines is on (◫ Layers → ⛰ Shape of the ground). Tap it and choose Tree height, Ground elevation, Tree cover or Water flow, then tap the map. Tap the same one again to close it. For looking only: nothing is saved."],
   ["select","☒","Select","Tap corners around plots or ⊞ sample points to pick them out, then delete, export or email just those (sample points: shapefile, GPX or CSV, or delete them — the others keep their numbers)."],
   ["pdf","🗺","PDF","Appears once a georeferenced PDF is loaded. Shows or hides it; the slider sets how see-through it is."],
@@ -17124,7 +17127,7 @@ const LID_RULE=encodeURIComponent(JSON.stringify({rasterFunction:"Arithmetic",ra
 var _lid=null, _lidTmp=[], _lidWait=20000, _lidKind="tree", _lidKeep=null, _lidPl={};
 function lidXY_(lat,lon){ return [lon*Math.PI/180*LID_KM, Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))*LID_KM]; }
 async function lidAsk_(url,kind,job){ let err=null;
-  for(let k=0;k<3;k++){ if(job&&(job.sp?!(_sp&&_sp.lid===job):job!==_lid)) throw new Error("closed"); const c=new AbortController(), t=setTimeout(()=>c.abort(),_lidWait);
+  for(let k=0;k<3;k++){ if(job&&(job.ht?job!==_htJob:job.sp?!(_sp&&_sp.lid===job):job!==_lid)) throw new Error("closed"); const c=new AbortController(), t=setTimeout(()=>c.abort(),_lidWait);
     try{ const r=await fetch(url,{signal:c.signal}); if(!r.ok) throw new Error("status "+r.status); const v=kind==="json"?await r.json():await r.arrayBuffer(); if(kind==="json"&&v&&v.error) throw new Error("fault"); if(kind!=="json"&&v.byteLength<kind) throw new Error("fault"); return v; }
     catch(e){ err=e; } finally{ clearTimeout(t); } if(k<2) await new Promise(z=>setTimeout(z,600*(k+1))); }
   throw err; }
@@ -17215,8 +17218,8 @@ function lidClear_(){ try{ _lidTmp.forEach(m=>fmap.removeLayer(m)); }catch(e){} 
 function lidNew_(o){ _lid=o; lidClear_(); return o; }
 function lidTap_(ll){ if(!_lid) return false; if(lidOther_()){ lidClose_(); return false; } if(_lid.step==="draw"){ _lid.pts.push([+ll.lat,+ll.lng]); lidDrawTmp_(); lidBar_(); return true; } lidPoint_(+ll.lat,+ll.lng); return true; }
 /* every recorded height, this device's plots first: {lat, lon, stand, plot, ht, year, out} */
-function lidPlots_(){ const L=[], seen=new Set(), add=(id,lat,lon,stand,plot,ht,date)=>{ lat=parseFloat(lat); lon=parseFloat(lon); ht=parseFloat(ht); if(!isFinite(lat)||!isFinite(lon)||!(ht>0)) return; const k=String(id||"")||[stand,plot,lat.toFixed(5),lon.toFixed(5)].join("|"); if(seen.has(k)) return; seen.add(k); let out=false; try{ out=htLeft_({_id:id},ht); }catch(e){} L.push({lat,lon,stand:String(stand||""),plot:String(plot||"?"),ht,year:(String(date||"").match(/20\d\d/)||[""])[0],out}); };
-  try{ saved.forEach(p=>{ if(p) add(p._id,p.Y,p.X,p.STANDID,p.PLOTNUM,p.HT,p.DATE); }); }catch(e){} try{ (crewData||[]).forEach(r=>add(r.id,r.lat,r.lon,r.stand,r.plot,r.ht,r.date)); }catch(e){} return L; }
+function lidPlots_(){ const L=[], seen=new Set(), add=(id,lat,lon,stand,plot,ht,date,src)=>{ lat=parseFloat(lat); lon=parseFloat(lon); ht=parseFloat(ht); if(!isFinite(lat)||!isFinite(lon)||!(ht>0)) return; const k=String(id||"")||[stand,plot,lat.toFixed(5),lon.toFixed(5)].join("|"); if(seen.has(k)) return; seen.add(k); let out=false; try{ out=htLeft_({_id:id},ht); }catch(e){} L.push({lat,lon,stand:String(stand||""),plot:String(plot||"?"),ht,year:(String(date||"").match(/20\d\d/)||[""])[0],out,lid:!!src}); };
+  try{ saved.forEach(p=>{ if(p) add(p._id,p.Y,p.X,p.STANDID,p.PLOTNUM,p.HT,p.DATE,htlOf_(p)); }); }catch(e){} try{ (crewData||[]).forEach(r=>add(r.id,r.lat,r.lon,r.stand,r.plot,r.ht,r.date,r.hl)); }catch(e){} return L; }
 function lidOdd_(ht,s){ return !s||s.main==null?0:ht>s.top+LID_OFF?1:ht<s.main-LID_OFF?-1:0; }
 function lidWhy_(e){ const m=String(e&&e.message||e); return isOffline()?"This needs signal. The heights come from the province's map service.":m==="big"?_lid&&_lid.comp&&_lid.comp.drawn?"This area is too large to read. Draw a smaller one.":"This compartment is too large to read at once. Tap single spots in it instead.":m==="none"?_lidKind==="ground"||_lidKind==="flow"?"The province has no lidar ground here.":"The province has no lidar treetops here.":"The province's map service is not answering. Try again in a moment."; }
 async function lidPoint_(lat,lon){ if(_lidKind==="flow") return flowPoint_(lat,lon,0); let near=null; if(_lidKind!=="ground") try{ const t=fmap.latLngToContainerPoint([lat,lon]); lidPlots_().forEach(p=>{ const q=fmap.latLngToContainerPoint([p.lat,p.lon]), d=Math.hypot(q.x-t.x,q.y-t.y); if(d<=22&&(!near||d<near.d)) near={d,p}; }); }catch(e){}
@@ -17329,6 +17332,54 @@ const LID_DIFFN=15, LID_DIFFP=3, LID_DIFF={"2015":{"*":[24,4,-5.5,9.9,-10.1,6.0]
 function lidType_(j){ try{ if(j.plot){ const p=(crewData||[]).find(z=>z.lat===j.plot.lat&&z.lon===j.plot.lon&&z.ft); if(p) return String(p.ft); } const c=j.comp, a=c&&c.stand?standAnGet_(c.stand,c.tract):null; return a&&a.ft?String(a.ft):""; }catch(e){ return ""; } }
 /* {n, type, main: [low, high], top: [low, high]}, or {few, n, type} */
 function lidDiff_(year,type){ const Y=LID_DIFF[String(year||"").slice(0,4)]||{}, g=Y[type||"*"]||[0,0]; return g[0]<LID_DIFFN||g[1]<LID_DIFFP?{few:true,n:g[0],type}:{n:g[0],type,main:[g[2],g[3]],top:[g[4],g[5]]}; }
+/* ---- v663: about how tall the trees are now (Chris, 2026-12-29: "an estimate of what the height might actually be … if the data is from a prior
+   year. For instance, we could assume about 50 centimeters of growth per year") ----
+   The lidar's height and so many cm for each year since the survey. The person sets the rate, kept on this device. 15 to start (his card, the same day): where the province flew the same forest twice, the main treetop height rose 5 to 12 cm a year. An estimate, always
+   apart from what the lidar measured. The usual difference from crews' heights already holds the growth, so the two are never added together. */
+const LID_GROW=15, LID_GSTEP=5, LID_GTOP=150;
+function lidRate_(){ let v=NaN; try{ v=parseInt(STORE&&STORE.getItem("fi_lidgrow"),10); }catch(e){} return v>=0&&v<=LID_GTOP?v:LID_GROW; }
+function lidRateBy_(d){ const v=Math.max(0,Math.min(LID_GTOP,lidRate_()+d)); try{ STORE&&STORE.setItem("fi_lidgrow",String(v)); }catch(e){} const b=$("lidBar"), t=b?b.scrollTop:0; lidBar_(); if(b) b.scrollTop=t; }
+/* {n: years since the survey, now: this year}; null when the year is not known or there are several. A survey over two years counts from its last. */
+function lidAge_(year){ const m=/^(20\d\d)(?:-(\d\d|20\d\d))?$/.exec(String(year||"").trim()); if(!m) return null; const y=m[2]?+(m[2].length===2?"20"+m[2]:m[2]):+m[1], now=new Date().getFullYear(); return {y,now,n:Math.max(0,now-y)}; }
+function lidGrown_(h,n,r){ return h+n*r/100; }
+function lidNowHtml_(year,rows,dif){ const a=lidAge_(year), box=x=>`<div id="lidNow" style="border:1px solid #3d6b4a;border-radius:10px;padding:8px 10px;margin:8px 0;line-height:1.45">${x}</div>`; if(!String(year||"").trim()) return "";
+  if(!a) return box("<b>Estimated height today:</b> not given, because this area was flown in different years. Tap a spot to see it there."); if(!a.n) return box("<b>Estimated height today:</b> the same. The lidar was flown this year."); const r=lidRate_(), yrs=a.n+" year"+(a.n===1?"":"s"), st=(d,t,l)=>`<button type="button" class="btn ghost" style="min-width:52px;min-height:44px;font-size:22px" aria-label="${l}" onclick="lidRateBy_(${d})">${t}</button>`;
+  return box(`<b>Estimated today, ${a.now}</b>`+rows.filter(q=>q[1]!=null).map(q=>`<div style="display:flex;gap:8px;padding:3px 0"><span style="flex:1">${q[0]}</span><b style="font-size:18px;white-space:nowrap">about ${Math.round(lidGrown_(q[1],a.n,r))} m</b></div>`).join("")+
+    `<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span style="flex:1">Growth in a year</span>${st(-LID_GSTEP,"−","Less growth")}<b style="min-width:58px;text-align:center" id="lidRateV">${r} cm</b>${st(LID_GSTEP,"+","More growth")}</div><div style="color:#cfe3d2;font-size:13px;margin-top:4px">An estimate, not measured: ${yrs} of growth added to the lidar's height. Young trees can grow much faster.${dif?" The usual difference from crews' heights already includes growth, so do not add the two.":""}</div>`); }
+/* ---- v663: the height for the plot being entered, from the lidar (Chris, 2026-12-29: "when the user captures a plot … they can have the option to
+   click a button to get the tree height from the LiDAR data … and then to adjust it if necessary given the age of the LiDAR data and also what they
+   observe") ----
+   Chris's own exception to "never fill in": only on a tap, and only after the person has seen it and tapped Use. The main treetop height within 11.3 m
+   of the plot, plus the growth since. _htl goes with the plot and says where the height came from: {y survey year, m main, t tallest, e the estimate,
+   n this year, r cm a year}, or {no: 1} once a person says it was measured. Any change to the height keeps it, until then or until it is cleared. */
+var _htl=null, _htJob=null, _htlIx=null;
+/* where a plot's height came from: its own note, else the Sheet's for the same height */
+function htlOf_(p){ if(!p||!(parseFloat(p.HT)>0)) return null; if(p._htl) return p._htl.no?null:p._htl; const id=String(p._id||p.PlotID||""); if(!id) return null;
+  try{ if(!_htlIx||_htlIx.d!==crewData){ const m={}; (crewData||[]).forEach(r=>{ if(r.hl&&r.id) m[r.id]=r; }); _htlIx={d:crewData,m}; } const r=_htlIx.m[id]; return r&&parseFloat(r.ht)===parseFloat(p.HT)?r.hl:null; }catch(e){ return null; } }
+function htlSend_(ht){ return _htl&&(_htl.no||_htl.y)&&parseFloat(ht)>0?Object.assign({},_htl):null; }
+function htlSet_(x){ _htJob=null; _htl=x?Object.assign({},x):null; htlDraw_(); }
+function htlFrom_(x,ht){ const v=parseFloat(ht); return `From the lidar${x.y?` flown in ${esc(String(x.y))} (${Math.round(x.m)} m then${x.n>x.y?`, about ${x.e} m estimated for ${esc(String(x.n))}`:""})`:""}${x.y&&v!==x.e?`, changed to ${esc(String(v))} m by the crew`:""}. Not measured.`; }
+function htlDraw_(){ const b=$("htlBox"); if(!b) return; const j=_htJob, v=$("HT").value, note=t=>`<div class="hint" style="font-size:13.5px">${t}</div>`, btn=(f,t,c)=>`<button type="button" class="btn ${c||"ghost"}" style="white-space:normal;min-height:46px;line-height:1.25" onclick="${f}">${t}</button>`, get=t=>`<button type="button" class="addbtn" id="htlGet" onclick="htlGet_()">${t}</button>`;
+  if(j&&j.err){ b.innerHTML=`<div style="color:#f0d48a;line-height:1.45;font-size:14px;margin-bottom:6px">${esc(j.err)}</div><div class="bbar-row">${btn("htlGet_()","↻ Try again")}${btn("htlSet_(_htl)","Close")}</div>`; return; }
+  if(j&&!j.s){ b.innerHTML=waitBox_("Reading the lidar at this plot…"); return; }
+  if(j){ const s=j.s, st=(d,t,l)=>`<button type="button" class="btn ghost" style="min-width:56px;min-height:48px;font-size:24px" aria-label="${l}" onclick="htlBy_(${d})">${t}</button>`;
+    b.innerHTML=`<div id="htlCard" style="border:1px solid #3d6b4a;border-radius:10px;padding:10px;font-size:15px;line-height:1.45"><b>Lidar flown in ${esc(String(j.y))}</b><div>Main treetop height about ${Math.round(s.main)} m, tallest ${Math.round(s.top)} m, within 11 m of the plot.</div>`+
+      `<div>${j.n>j.y?`Estimated for ${j.n}: about <b>${j.e} m</b>, with ${j.r} cm of growth a year.`:"Flown this year, so no growth is added."}</div><div style="display:flex;align-items:center;gap:8px;margin:8px 0"><span style="flex:1"><b>Height to use</b></span>${st(-1,"−","Lower")}<b style="font-size:22px;min-width:62px;text-align:center" id="htlV">${j.v} m</b>${st(1,"+","Higher")}</div>`+
+      note("Do the trees look taller or shorter than this from where you stand? Change it with − and +. It is the general height of the trees here, not of one tree.")+(v&&+v!==j.v?`<div style="color:#f0d48a;margin-top:6px">This replaces the ${esc(v)} m entered now.</div>`:"")+
+      `<div class="bbar-row" style="margin-top:8px"><button type="button" class="btn submit" id="htlUse" onclick="htlUse_()">✓ Use ${j.v} m</button>${btn("htlSet_(_htl)","Cancel")}</div></div>`; return; }
+  if(_htl&&!_htl.no&&v){ b.innerHTML=`<div id="htlSrc" style="color:#f0d48a;font-size:14px;line-height:1.45;margin-bottom:6px">🌲 ${htlFrom_(_htl,v)}</div><div class="bbar-row">${btn("htlGet_()","Get it again")}${btn("htlMeasured_()","I measured it")}</div>`; return; }
+  b.innerHTML=get("🌲 Get the height from the lidar"); }
+async function htlGet_(){ const lat=parseFloat($("Y").value), lon=parseFloat($("X").value), job=_htJob={ht:true}; const bad=t=>{ if(job===_htJob){ job.err=t; htlDraw_(); } };
+  if(!isFinite(lat)||!isFinite(lon)) return bad("The plot has no GPS position yet. Tap Capture GPS near the top of the form, then try again.");
+  const off="This needs signal. Type the height yourself, or leave it empty: with signal later, tap Edit on this plot in the saved plots and get it then."; if(isOffline()) return bad(off); htlDraw_();
+  try{ const c=lidXY_(lat,lon), R=(LID_R+2)/Math.cos(lat*Math.PI/180), yr=lidYear_(lat,lon,job), G=await lidGrid_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,job), s=lidStats_(lidRound_(G,lat,lon,LID_R)), a=lidAge_(await yr); if(job!==_htJob) return;
+    if(!s) return bad("The province has no lidar here. Type the height yourself."); if(s.main==null) return bad("The lidar shows hardly any trees within 11 m of this plot, so there is no height to use."); if(!a) return bad("The province's map service did not say which year the lidar was flown. Try again in a moment.");
+    Object.assign(job,{y:a.y,n:a.now,r:lidRate_()}); job.e=job.v=Math.max(1,Math.min(50,Math.round(lidGrown_(s.main,a.n,job.r)))); job.s=s; htlDraw_(); }
+  catch(e){ bad(isOffline()?off:String(e&&e.message)==="none"?"The province has no lidar here. Type the height yourself.":"The province's map service is not answering. Try again in a moment, or type the height yourself."); } }
+function htlBy_(d){ const j=_htJob; if(!j||!j.s) return; j.v=Math.max(1,Math.min(50,j.v+d)); htlDraw_(); }
+function htlUse_(){ const j=_htJob; if(!j||!j.s) return; setField($("HT"),String(j.v)); htlSet_({y:j.y,m:Math.round(j.s.main*10)/10,t:Math.round(j.s.top*10)/10,e:j.e,n:j.n,r:j.r}); scheduleDraftSave(); toast(`Height ${j.v} m, marked as from the lidar`); }
+function htlMeasured_(){ htlSet_({no:1}); scheduleDraftSave(); toast("Kept as a measured height"); }
+try{ $("HT").addEventListener("change",()=>{ if(!$("HT").value&&_htl) _htl={no:1}; htlDraw_(); }); htlDraw_(); }catch(e){}
 function lidDiffTxt_(r){ const w=z=>{ const k=Math.round(Math.abs(z)); return k?k+" m "+(z<0?"lower":"higher"):"the same"; }; return w(r[0])+" to "+w(r[1]); }
 function lidDiffHtml_(g,year,comp){ const t=g.type?esc(g.type):"", one=g.n===1?"plot":"plots", kind=t?`${t} ${one}`:one+" of all forest types", box=x=>`<div id="lidDiff" style="color:#cfe3d2;font-size:13px;line-height:1.45;margin-top:6px">${x}</div>`;
   if(g.few) return box(`<b>Usual difference from crews' heights:</b> too few similar plots to tell (${g.n} ${kind} on lidar flown in ${esc(year)}).`);
@@ -17354,16 +17405,16 @@ function lidBar_(){ lidRail_(); if(!_lid) return; const j=_lid, m=z=>Math.round(
   else if(j.kind==="cover") h+=lidCover_(j,when,big,amber,nm)+foot();
   else if(j.step==="point"){ const s=j.s, g=j.year&&s.main!=null?lidDiff_(j.year,lidType_(j)):null, gd=k=>g&&!g.few?"crews usually record "+lidDiffTxt_(g[k]):"";
     h+=when+big(j.here<2?"At this spot: open ground or low plants":"At this spot",j.here<2?"under 2 m":m(j.here));
-    h+=s.main==null?`<div>Hardly any trees within 11 m.</div>`:big("Main treetop height within 11 m","about "+m(s.main),gd("main"))+big("Tallest within 11 m",m(s.top),gd("top"));
-    if(j.plot){ const p=j.plot, o=lidOdd_(p.ht,s); h+=big(`Recorded at ${esc(p.stand)} plot ${esc(p.plot)}`,esc(String(p.ht))+" m",[p.year,p.out?"left out of the reports":""].filter(Boolean).join(", "))+(o?amber(o>0?"The recorded height is well above the lidar's tallest. It may be worth a look.":"The recorded height is well below the lidar's main height. It may be worth a look."):""); }
+    h+=s.main==null?`<div>Hardly any trees within 11 m.</div>`:big("Main treetop height within 11 m","about "+m(s.main),gd("main"))+big("Tallest within 11 m",m(s.top),gd("top"))+lidNowHtml_(j.year,[["At this spot",j.here>=2?j.here:null],["Main treetop height",s.main],["Tallest",s.top]],!!g);
+    if(j.plot){ const p=j.plot, o=p.lid?0:lidOdd_(p.ht,s); h+=big(`Recorded at ${esc(p.stand)} plot ${esc(p.plot)}`,esc(String(p.ht))+" m",[p.year,p.lid?"taken from the lidar, not measured":"",p.out?"left out of the reports":""].filter(Boolean).join(", "))+(o?amber(o>0?"The recorded height is well above the lidar's tallest. It may be worth a look.":"The recorded height is well below the lidar's main height. It may be worth a look."):""); }
     if(g) h+=lidDiffHtml_(g,j.year);
     h+=foot()+(whole?`<div class="bbar-row" style="margin-top:8px">${whole}</div>`:""); }
-  else { const s=j.s, P=j.P||[], odd=P.filter(x=>lidOdd_(x.p.ht,x.s)).length, td='style="padding:5px 4px;border-top:1px solid #2a4030;text-align:right"';
+  else { const s=j.s, P=j.P||[], odd=P.filter(x=>!x.p.lid&&lidOdd_(x.p.ht,x.s)).length, td='style="padding:5px 4px;border-top:1px solid #2a4030;text-align:right"';
     h+=lidHead_(j,nm);
-    h+=when; h+=s.main==null?`<div>Hardly any trees taller than 2 m.</div>`:big("Main treetop height","about "+m(s.main))+big("Tallest",m(s.top));
+    h+=when; h+=s.main==null?`<div>Hardly any trees taller than 2 m.</div>`:big("Main treetop height","about "+m(s.main))+big("Tallest",m(s.top))+lidNowHtml_(j.year,[["Main treetop height",s.main],["Tallest",s.top]],!j.comp.drawn&&!j.lines);
     h+=big("Covered by trees taller than 2 m",Math.round(s.cover*100)+" %"); h+=lidDrawnNote_(j); if(j.year&&s.main!=null&&!j.comp.drawn&&!j.lines) h+=lidDiffHtml_(lidDiff_(j.year,lidType_(j)),j.year,true);
     if(P.length){ h+=`<div style="margin-top:6px"><b>Recorded heights beside the lidar</b>${odd?amber(`${odd} of ${P.length} differ${odd===1?"s":""} by more than ${LID_OFF} m. ${odd===1?"It":"They"} may be worth a look.`):""}</div><table style="border-collapse:collapse;width:100%"><tr style="color:#a9c9b0;font-size:12.5px"><td style="padding:3px 4px">Plot</td><td style="text-align:right;padding:3px 4px">Recorded</td><td style="text-align:right;padding:3px 4px">Lidar, main to tallest</td></tr>`+
-      P.map(x=>{ const o=lidOdd_(x.p.ht,x.s); return `<tr${o?' style="color:#f0d48a"':""}><td style="padding:5px 4px;border-top:1px solid #2a4030">${esc(x.p.plot)}${o?" · look":""}${x.p.out?" · left out":""}</td><td ${td}>${esc(String(x.p.ht))} m</td><td ${td}>${!x.s?"no lidar":x.s.main==null?"open":Math.round(x.s.main)+" to "+m(x.s.top)}</td></tr>`; }).join("")+`</table>`; }
+      P.map(x=>{ const o=x.p.lid?0:lidOdd_(x.p.ht,x.s); return `<tr${o?' style="color:#f0d48a"':""}><td style="padding:5px 4px;border-top:1px solid #2a4030">${esc(x.p.plot)}${o?" · look":""}${x.p.lid?" · from lidar":""}${x.p.out?" · left out":""}</td><td ${td}>${esc(String(x.p.ht))} m</td><td ${td}>${!x.s?"no lidar":x.s.main==null?"open":Math.round(x.s.main)+" to "+m(x.s.top)}</td></tr>`; }).join("")+`</table>`; }
     else if(!j.lines) h+=`<div class="hint">No recorded heights in this ${j.comp.drawn?"area":"compartment"} to compare.</div>`;
     h+=foot(); }
   if(!flw&&(j.s||j.err)) h+=lidDrawRow_(j);
