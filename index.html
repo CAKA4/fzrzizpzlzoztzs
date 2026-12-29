@@ -15816,11 +15816,11 @@ const LIO_STYLE={
    When one authority asked does not answer the whole layer fails, so half an answer is never taken for "not regulated". */
 const CA_AG_="https://services1.arcgis.com/d0ZCwU7eGKVeNiEE/arcgis/rest/services/", CA_LS_="https://gis.lsrca.on.ca/gis/rest/services/OpenData/MapServer/";
 const CA_WHO_={
-  trca:{re:/^Toronto and Region/i, name:"Toronto and Region Conservation Authority", credit:"Contains information made available under the Toronto and Region Conservation Authority (TRCA)'s Open Data Licence v 1.0", terms:"https://trca.ca/about/open-data-licence/"},
-  lsrca:{re:/^Lake Simcoe/i, name:"Lake Simcoe Region Conservation Authority", credit:"Contains Information made available under Lake Simcoe Region Conservation Authority Open Data Licence v1.0.", terms:"https://lsrca.on.ca/index.php/home/open-data/"},
-  cvc:{re:/^Credit Valley/i, name:"Credit Valley Conservation", credit:"Contains Information made available under Credit Valley Conservation Authority Open Data Licence v1.0.", terms:"https://geohub.cvc.ca/portal/sharing/rest/content/items/93888c79b9d6442fb940dbfd701c4158/data"},
-  cloca:{re:/^Central Lake Ontario/i, name:"Central Lake Ontario Conservation", credit:"Contains Information made available under Central Lake Ontario Conservation Authority's Open Data Licence v1.0.", terms:"https://camaps.maps.arcgis.com/sharing/rest/content/items/20586dab57ce40fd9b102d97c144302c/data"},
-  krca:{re:/^Kawartha/i, name:"Kawartha Conservation", part:"inside the City of Kawartha Lakes only", credit:"Kawartha Conservation areas: City of Kawartha Lakes. Contains information licensed under the Open Government Licence – Ontario.", terms:"https://www.ontario.ca/page/open-government-licence-ontario"}
+  trca:{re:/^Toronto and Region/i, short:"TRCA", name:"Toronto and Region Conservation Authority", credit:"Contains information made available under the Toronto and Region Conservation Authority (TRCA)'s Open Data Licence v 1.0", terms:"https://trca.ca/about/open-data-licence/"},
+  lsrca:{re:/^Lake Simcoe/i, short:"LSRCA", name:"Lake Simcoe Region Conservation Authority", credit:"Contains Information made available under Lake Simcoe Region Conservation Authority Open Data Licence v1.0.", terms:"https://lsrca.on.ca/index.php/home/open-data/"},
+  cvc:{re:/^Credit Valley/i, short:"CVC", name:"Credit Valley Conservation", credit:"Contains Information made available under Credit Valley Conservation Authority Open Data Licence v1.0.", terms:"https://geohub.cvc.ca/portal/sharing/rest/content/items/93888c79b9d6442fb940dbfd701c4158/data"},
+  cloca:{re:/^Central Lake Ontario/i, short:"CLOCA", name:"Central Lake Ontario Conservation", credit:"Contains Information made available under Central Lake Ontario Conservation Authority's Open Data Licence v1.0.", terms:"https://camaps.maps.arcgis.com/sharing/rest/content/items/20586dab57ce40fd9b102d97c144302c/data"},
+  krca:{re:/^Kawartha/i, short:"Kawartha Lakes", name:"Kawartha Conservation", part:"inside the City of Kawartha Lakes only", credit:"Kawartha Conservation areas: City of Kawartha Lakes. Contains information licensed under the Open Government Licence – Ontario.", terms:"https://www.ontario.ca/page/open-government-licence-ontario"}
 };
 const caYes_=v=>String(v)==="1";
 const caTrcaWhy_=p=>String(p.criteria_layers_contribution||"").split(/\n/).map(x=>x.trim()).filter(x=>x&&!/^Total Criteria/i.test(x)).map(x=>({"Meanderbelt":"room for the stream to move (meander belt)","Crest of Slope":"valley slope","Flood Hazard Estimated":"flooding (estimated)","Flood Hazard Engineered":"flooding (engineered mapping)","Provincial Significant Wetland":"provincially significant wetland","Locally Significant Wetland":"locally significant wetland","ELC and Unevaluated Wetland":"wetland, not evaluated","Shoreline Hazard":"shoreline"}[x]||x.toLowerCase())).join(", ");
@@ -15922,7 +15922,7 @@ function caEdges_(feats){ const K=(a,b)=>{ const p=a[0]+","+a[1], q=b[0]+","+b[1
     const k=K(p,q); cnt.set(k,(cnt.get(k)||0)+1); segs.push([p,q,k]); } segs.push(null); })); });
   const out=[]; let cur=null; segs.forEach(s=>{ if(!s||cnt.get(s[2])>1){ cur=null; return; } if(!cur){ cur=[[s[0][1],s[0][0]]]; out.push(cur); } cur.push([s[1][1],s[1][0]]); });
   return out; }
-function caCredits_(S){ const o=[]; LIO_LAYERS.forEach(L_=>{ const d=S&&S.layers&&S.layers[L_.k]; if(L_.src!=="ca"||!lioVis[L_.k]||!d||!d.cov||!(d.fc&&d.fc.features.length)) return; d.cov.ok.forEach(w=>{ const c=(CA_WHO_[w]||{}).credit; if(c&&o.indexOf(c)<0) o.push(c); }); }); return o; }
+function caCredits_(S){ const o=[]; LIO_LAYERS.forEach(L_=>{ const d=S&&S.layers&&S.layers[L_.k]; if(L_.src!=="ca"||!lioVis[L_.k]||!d||!d.cov||!(d.fc&&d.fc.features.length)) return; d.cov.ok.forEach(w=>{ const c=(CA_WHO_[w]||{}).short; if(c&&o.indexOf(c)<0) o.push(c); }); }); return o; }
 let _lioCaOpen=false;
 function caSectionHtml_(row){ const ls=LIO_LAYERS.filter(L_=>L_.src==="ca"), on=ls.some(L_=>lioVis[L_.k]), hd={careg:"Conservation authority", wellhead:"Drinking water"};
   return `<details id="lioCa" class="lgroup" style="margin:12px 0 4px"${(_lioCaOpen||on)?" open":""} ontoggle="_lioCaOpen=this.open"><summary>➕ Conservation authority maps: regulated areas, floodplains, drinking water</summary><div class="lgroup-body"><div style="font-size:13px;line-height:1.4;color:#f3e2c8;padding:4px 2px">${esc(CA_GUIDE_)}</div>`+
@@ -16261,7 +16261,7 @@ function lioRender_(){
   if(!at){ const mv=$("mapView"); if(mv){ at=document.createElement("div"); at.id="lioAttrib";
     at.style.cssText="position:absolute;left:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:900;font:10px system-ui;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:4px;pointer-events:none;max-width:70%";
     mv.appendChild(at); } }
-  const cred=caCredits_(SRC); if(at){ at.textContent=(any?[LIO_ATTRIB]:[]).concat(cred).join(" "); at.style.display=any||cred.length?"block":"none"; }      /* v665: + the authorities' */
+  const cred=caCredits_(SRC); if(at){ at.textContent=cred.length?(any?"Ontario (Open Government Licence), ":"")+cred.join(", ")+" · credits in ◫ Layers":LIO_ATTRIB; at.style.display=any||cred.length?"block":"none"; }      /* v665: + the authorities' */
   lioLabels_(); lioLayerVis_(); try{ namesBtn_(); }catch(e){} try{ mapOnlyChip_(); }catch(e){}
   try{ ovRender_(); }catch(e){}
   try{ mnRender_(); }catch(e){}
