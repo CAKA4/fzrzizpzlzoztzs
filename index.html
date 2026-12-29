@@ -264,7 +264,7 @@ try{ (function(){
   .map-rail.edit-open #toolEdit{ border-color:#c8952a; color:#e8b84b; background:#1c2e14; }
   body.bar-open .map-drop, body.bar-open .map-chips, body.bar-open .map-legend{ display:none !important; }   /* an editing bar has the bottom of the screen */
   #dataSheet label:has(input[type=checkbox]), #infoSheet label:has(input[type=checkbox]){ text-transform:none; letter-spacing:0; }
-  .pdf-opacity-bar{ position:absolute; left:10px; bottom:180px; z-index:5200; display:flex; align-items:center; gap:8px;
+  .pdf-opacity-bar{ position:absolute; left:10px; bottom:calc(180px + var(--lift,0px)); z-index:5200; display:flex; align-items:center; gap:8px;
     background:rgba(15,30,13,.92); border:1px solid var(--line2,#33623a); border-radius:8px; padding:6px 11px; font-family:var(--mono); }
   .pdf-opacity-bar label{ font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:#7a9a76; }
   .pdf-opacity-bar input[type=range]{ width:90px; accent-color:#c8952a; }
@@ -286,13 +286,13 @@ try{ (function(){
   body.moving .map-drop{ bottom:10px; }
   .measure-bar #measureText{ font-family:var(--mono); font-size:12px; color:#e8b84b; white-space:normal; flex:1; min-width:0; line-height:1.3; }
   .measure-bar button{ flex:none; background:#16271a; border:1px solid var(--line2,#33623a); color:#cdebcf; font:inherit; font-size:11px; text-transform:uppercase; letter-spacing:.05em; padding:6px 10px; border-radius:7px; cursor:pointer; }
-  .map-chips{ position:absolute; left:10px; right:60px; bottom:74px; z-index:5300; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-start; }
+  .map-chips{ position:absolute; left:10px; right:60px; bottom:calc(74px + var(--lift,0px)); z-index:5300; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-start; }
   body.layers-open .map-chips, body.layers-open .map-legend, body.layers-open .map-drop{ display:none !important; }   /* keep the Layers checklist tappable */
   .map-chips button{ background:rgba(15,30,13,.9); border:1px solid #33623a; color:#cdebcf; font-family:var(--mono); font-size:11px; padding:6px 10px; border-radius:16px; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.4); }
   .map-chips button:active{ background:#123a1c; }
   /* The legend is pointer-events:none so taps pass through to the map beneath it. That also made the
      KEY header untappable — it has to opt back in, which is what .map-legend #lgToggle does below. */
-  .map-legend{ position:absolute; left:10px; bottom:150px; z-index:5150; pointer-events:none; font-family:var(--mono); font-size:10px;
+  .map-legend{ position:absolute; left:10px; bottom:calc(150px + var(--lift,0px)); z-index:5150; pointer-events:none; font-family:var(--mono); font-size:10px;
     color:#9ab; background:rgba(15,30,13,.82); border:1px solid #284a2c; border-radius:7px; padding:6px 9px;
     display:flex; flex-direction:column; gap:3px; }
   .map-legend i{ display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align:middle; }
@@ -336,6 +336,19 @@ try{ (function(){
   .live-legend .lr i{ width:11px; height:11px; border-radius:50%; flex:none; border:1px solid #fff8; }
   .live-legend .lr b{ font-weight:700; } .live-legend .lr span{ color:#9bb6a3; margin-left:auto; padding-left:8px; }
   .map-drop{ position:absolute; left:10px; right:60px; bottom:10px; z-index:5200; }
+  /* v666: the map's credits and "Only … · Show all", above the orange button whatever its height (mapFootPlace_) */
+  #mapFoot{ position:absolute; left:10px; right:66px; bottom:calc(var(--foot,0px) + 4px); z-index:900; display:flex; flex-direction:column; align-items:flex-start; gap:4px; pointer-events:none; }
+  #mapCred{ font:11px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:#fff; background:rgba(0,0,0,.62); padding:2px 6px; border-radius:4px; }
+  #mapOnlyChip{ pointer-events:auto; font:13px system-ui; color:#fff; background:rgba(15,30,13,.92); border:1px solid #33623a; padding:5px 8px; border-radius:9px; display:flex; gap:8px; align-items:center; max-width:100%; box-sizing:border-box; }
+  body.bar-open #mapFoot{ display:none; }   /* an editing bar has the bottom of the screen, as for the Key */
+  /* v666: a hidden export's sign, under the top bar of the map or the form; under any page that is opened */
+  #xpMini{ position:fixed; left:10px; max-width:min(calc(100vw - 82px),380px); z-index:30; display:none; text-align:left; margin:0; padding:7px 12px 8px; min-height:44px; box-sizing:border-box; border-radius:12px; border:2px solid #4cc274; background:#10241a; color:#e8f0e6; font:13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; cursor:pointer; box-shadow:0 4px 16px rgba(0,0,0,.5); }
+  #xpMini b, #xpMini span{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #xpMini b{ font-size:14px; } #xpMini span{ color:#cfe6d3; white-space:normal; }
+  #xpMini i{ display:block; height:4px; margin-top:5px; border-radius:3px; background:#203a28; overflow:hidden; } #xpMini i>u{ display:block; height:100%; background:#4cc274; } #xpMini i>u.go{ animation:xpPulse 1.4s ease-in-out infinite; }
+  #xpMini.wait{ border-color:#e8b04a; } #xpMini.ok{ background:#1f6b34; border-color:#8fe6a0; }
+  body.map-open #xpMini{ z-index:5250; } body.layers-open #xpMini{ display:none !important; }
+  body.xp-mini #terKey{ top:calc(136px + env(safe-area-inset-top)); } body.xp-mini .live-legend{ top:calc(env(safe-area-inset-top) + 124px); }
+  body.xp-mini #imgNotice{ top:calc(124px + env(safe-area-inset-top)) !important; } body.xp-mini.pw-open .toast{ top:calc(124px + env(safe-area-inset-top)); }
   /* Cancel was dark text on the same amber as the confirm button — near-invisible and easy to hit by
      mistake. It now reads as the secondary action it is. */
   .dropbtn.cancel{ background:#20130f !important; border-color:#7a3a3a !important; color:#ffd9d2 !important;
@@ -1675,7 +1688,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-29 · v664";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-29 · v668";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -4295,7 +4308,7 @@ function emailSummaryPdf(tract, extra, fromSet){ if(_analysisSet==="audit" && li
   const to=String(cruiserEmail||"").trim();
   const dl=/&dl=1/.test(extra||""), tShow=t.replace(/\n/g,", ");      /* v547 */
   if(!dl && mailNeedsEmail_()){ toast("Add your email in “Entered by” first — that's where the PDF goes",true); openCruiser(); return; }
-  if(_xp&&!_xp.finished){ _xpNext=()=>emailSummaryPdf(tract, extra, fromSet); toast("The PDF starts when the report before it is finished"); return; }
+  if(_xp&&!_xp.finished){ if(_xpNext){ toast("Two reports are already under way. Start this one when they are finished",true); return; } _xpNext=()=>emailSummaryPdf(tract, extra, fromSet); toast("The PDF starts when the report before it is finished"); return; }
   toast(dl?`Building ${t?`“${tShow}” `:""}PDF… it downloads when ready (may take a minute)`:`Building ${t?`“${tShow}” `:""}PDF and emailing… (may take a minute)`);
   /* v601: the PDF is followed in the same panel as the workbook, with ✕ Cancel. It was given up on after 20 s, with a message about an
      email, and a PDF to download that took longer never arrived. */
@@ -7949,16 +7962,16 @@ let _xp=null;
 function xpOpen_(job, tract, what){ xpClose_(true); let el=$("xpPanel");
   if(!el){ el=document.createElement("div"); el.id="xpPanel"; document.body.appendChild(el); }
   el.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:99000;background:#10241a;border:1px solid #2f7a44;border-radius:14px;padding:12px 14px;color:#e8f0e6;font:14px system-ui;box-shadow:0 8px 30px rgba(0,0,0,.5)";
-  _xp={job, tract:tract||"", pdf:!!(what&&what.pdf), want:(what&&what.dl)?"dl":"mail", t0:Date.now(), stage:"Starting", done:null, total:null, stopping:false, finished:false, timer:null, hidden:false};
+  _xp={job, tract:tract||"", pdf:!!(what&&what.pdf), want:(what&&what.dl)?"dl":"mail", t0:Date.now(), stage:"Starting", done:null, total:null, stopping:false, finished:false, timer:null, hidden:false, heardAt:Date.now()};
   xpAwake_(); xpRender_(); _xp.timer=setInterval(xpPoll_, 3000); setTimeout(xpPoll_, 1200); }
 function xpFmt_(ms){ const s=Math.max(0,Math.round(ms/1000)); return s<60?s+" s":Math.floor(s/60)+" min "+String(s%60).padStart(2,"0")+" s"; }
 /* v625 (Chris, 2026-12-27: "I saw a message popup periodically at the bottom but it was hidden"): while the panel is up, messages go to the top */
 function xpUp_(on){ try{ document.body.classList.toggle("xp-open",!!on); }catch(e){} }
-function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; xpUp_(!_xp.hidden); if(_xp.hidden){ el.style.display="none"; return; } el.style.display="block";
+function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; xpUp_(!_xp.hidden); xpMini_(); if(_xp.hidden){ el.style.display="none"; return; } el.style.display="block";
   const X=_xp, many=String(X.tract||"").split("\n").filter(Boolean).length, notes=/^Writing (compartment notes|the property descriptions)$/.test(X.stage)&&X.total, pct=notes?Math.round(100*(X.done||0)/X.total):null;
   const thing=X.pdf?"PDF":"Workbook", asIs=X.want==="dl"?"⬇ Download as is now":"✉ Send as is now", asIsOn=X.want==="dl"?"Finishing as is…":"Sending as is…";
   const title=X.finished?(X.cancelled?"✕ Cancelled":X.ok?(X.dl?"✓ "+thing+" downloaded":"✓ "+thing+" emailed"):"✗ Export stopped"):"📗 Preparing "+(many>3?many+" properties":X.tract?"“"+esc(X.tract).replace(/\n/g,", ")+"”":"all properties")+"…";
-  const line=X.finished?esc(X.msg||""):esc(X.stage)+(notes?" — "+(X.done||0)+" of "+X.total:"")+(X.stopping&&!X.finished?" · "+asIsOn.toLowerCase():"");
+  const line=X.finished?esc(X.msg||""):xpQuiet_(X)?esc(xpQuiet_(X)):esc(X.stage)+(notes?" — "+(X.done||0)+" of "+X.total:"")+(X.stopping&&!X.finished?" · "+asIsOn.toLowerCase():"");
   el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${title}</b><span style="color:#8fae95;font-size:12px">${xpFmt_((X.endAt||Date.now())-X.t0)}</span></div>`+
     `<div style="margin-top:4px;color:#cfe6d3;font-size:13px">${line}</div>`+
     (!X.finished?`<div style="height:6px;background:#203a28;border-radius:4px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct==null?100:Math.max(4,pct)}%;background:#4cc274;${pct==null?"opacity:.45;animation:xpPulse 1.4s ease-in-out infinite":""}"></div></div>`:"")+
@@ -7969,6 +7982,27 @@ function xpRender_(){ const el=$("xpPanel"); if(!el||!_xp) return; xpUp_(!_xp.hi
       `<button type="button" class="btn ghost" style="flex:1;padding:8px" onclick="${X.finished?"xpClose_()":"xpHide_()"}">${X.finished?"Close":"Hide"}</button></div>`+
     (!X.finished&&!X.stopping&&!X.pdf?`<div style="color:#8fae95;font-size:11px;margin-top:6px">${asIs.slice(2).replace(" now","")} stops writing the remaining compartment notes (they keep their last summary or a short digest) and uses the saved property description. Cancel stops the whole thing: nothing is ${X.want==="dl"?"downloaded":"sent"}.</div>`:"")+
     (!X.finished&&X.prep?`<div style="color:#8fae95;font-size:11px;margin-top:6px">Keep this page open. ${many===1?"":"With many properties the writing can take a while. "}If the connection drops or the screen goes dark, it carries on where it stopped when you come back; what is already written is kept.</div>`:""); }
+/* v666 (Chris, 2026-12-29: "When I hide the export window info, I don't know if it continues to run"): hidden, the export keeps a small sign
+   under the top bar with its step and time; a tap opens the panel again. When the file is ready the sign says so and stays until it is
+   tapped (the message alone was gone in seconds); an export that stops opens the panel by itself, as before. */
+let _xpMiniT=null;
+function xpQuiet_(X){ const q=Date.now()-(X.heardAt||X.t0); return !X.finished&&!document.hidden&&q>50000?"No answer from the Sheet for "+xpFmt_(q)+". Still trying":""; }
+function xpMini_(){ const X=_xp, on=!!(X&&X.hidden); let el=$("xpMini");
+  try{ document.body.classList.toggle("xp-mini",on); }catch(e){}
+  if(!on){ clearInterval(_xpMiniT); _xpMiniT=null; if(el) el.style.display="none"; return; }
+  if(!el){ el=document.createElement("button"); el.type="button"; el.id="xpMini"; el.addEventListener("click",xpShow_); document.body.appendChild(el);
+    try{ new MutationObserver(xpMiniPlace_).observe(document.body,{attributes:true,attributeFilter:["class"]}); window.addEventListener("resize",xpMiniPlace_); }catch(e){} }
+  if(!_xpMiniT) _xpMiniT=setInterval(xpMini_,1000);
+  const thing=X.pdf?"PDF":"Excel report", quiet=xpQuiet_(X), many=String(X.tract||"").split("\n").filter(Boolean), n=!X.finished&&X.total?(X.done||0)+" of "+X.total:"", pct=n?Math.max(4,Math.min(100,Math.round(100*(X.done||0)/X.total))):null;
+  const head=X.finished?(X.ok?"✓ "+thing+(X.dl?" downloaded":" emailed"):"✗ Export stopped"):"📗 "+thing+" · "+xpFmt_(Date.now()-X.t0), of=many.length>1?many.length+" properties":many[0]||"All properties";
+  const line=X.finished?of+" · tap to see":quiet||(n?X.stage.replace(/^Writing (the )?(\w)/,(m,a,c)=>c.toUpperCase())+" "+n:X.stage);
+  el.className=X.finished?(X.ok?"ok":"wait"):quiet||/^Waiting for the connection/.test(X.stage)?"wait":"";
+  el.setAttribute("aria-label",head+". "+line+". Opens the export window");
+  el.innerHTML=`<b>${esc(head)}</b><span>${esc(line)}</span>`+(X.finished?"":`<i><u class="${pct==null?"go":""}" style="width:${pct==null?100:pct}%"></u></i>`);
+  el.style.display="block"; xpMiniPlace_(); }
+function xpMiniPlace_(){ try{ const el=$("xpMini"); if(!el||!_xp||!_xp.hidden) return; const bar=document.querySelector(document.body.classList.contains("map-open")?".map-top":".appbar"), r=bar&&bar.getBoundingClientRect();
+  el.style.top=Math.round(Math.max(8,(r?r.bottom:56)+8))+"px"; }catch(e){} }
+function xpShow_(){ if(!_xp) return; _xp.hidden=false; xpRender_(); }
 /* v601 (Chris, 2026-12-24: "we should have a cancel button after make excel is selected otherwise app must be closed to start again"):
    ✕ Cancel lets go of the export at once — an answer that still comes back is thrown away — and tells the Sheet, which stops at its
    next step and sends nothing. "Change and start again" opens the same page with the same properties. */
@@ -7980,7 +8014,7 @@ function xpAgain_(){ const t=(_xp&&_xp.tract)||""; xpClose_(); openReportModal(S
 /* a finished report nobody wants any more: the Sheet's waiting copy goes */
 function xpDrop_(job){ try{ jsonp_("action=exportget&drop=1&job="+encodeURIComponent(job), ()=>{}, 30000); }catch(e){} }
 function xpPoll_(){ if(!_xp||_xp.finished||_xp.polling) return; const job=_xp.job, X=_xp; X.polling=true;
-  jsonp_("action=exportprog&job="+encodeURIComponent(job), r=>{ X.polling=false; if(!_xp||_xp.job!==job||_xp.finished) return; const p=r&&r.prog;
+  jsonp_("action=exportprog&job="+encodeURIComponent(job), r=>{ X.polling=false; if(r) X.heardAt=Date.now(); if(!_xp||_xp.job!==job||_xp.finished) return; const p=r&&r.prog;
     if(r&&r.prep&&_xp.onPrep) _xp.onPrep(r.prep);      // v622: a stage's answer the phone missed
     if(p&&!(_xp.prep&&p.stage==="Starting")){ _xp.stage=p.stage||_xp.stage; _xp.done=p.done; _xp.total=p.total; if(p.stopped) _xp.stopping=true; _xp.srvT=p.t; _xp.seenAt=Date.now(); }
     /* v591: the Sheet keeps its answer — a phone that slept (and lost the answer) collects it here. While the answer itself can
@@ -8003,7 +8037,7 @@ function xpCollect_(job, done){ const X=_xp; if(!X||X.job!==job||X.finished||X.c
   X.collecting=true; X.stage="Collecting the finished report"; X.done=null; X.total=null; xpRender_();
   jsonp_("action=exportget&job="+encodeURIComponent(job), r=>{ if(!_xp||_xp.job!==job) return; X.collecting=false;
     if(r) X.deliver(r); else xpRender_(); }, 120000); }
-try{ document.addEventListener("visibilitychange",()=>{ try{ if(!document.hidden&&_xp&&!_xp.finished){ setTimeout(xpPoll_,800); xpAwake_(); } }catch(e){} }); }catch(e){}
+try{ document.addEventListener("visibilitychange",()=>{ try{ if(!document.hidden&&_xp&&!_xp.finished){ _xp.heardAt=Date.now(); setTimeout(xpPoll_,800); xpAwake_(); } }catch(e){} }); }catch(e){}
 /* v622 (Chris, 2026-12-26: "I will sometimes export multiple tracts, could take hours?", "Eg york regional forest has over 20 tracts"):
    the notes and descriptions, the slow part, are written before the report in stages of under five minutes, so Google's 6-minute limit
    never cuts off a report of many properties. Each stage says what is left; the same request is sent again until nothing is. A stage
@@ -8031,12 +8065,12 @@ function xpAwake_(){ try{ if(_xpWake||document.hidden||!navigator.wakeLock) retu
 function xpSleep_(){ try{ if(_xpWake&&_xpWake.release) _xpWake.release(); }catch(e){} }
 function xpStop_(){ if(!_xp||_xp.finished||_xp.stopping) return; const job=_xp.job; _xp.stopping=true; xpRender_();
   jsonp_("action=exportstop&job="+encodeURIComponent(job), r=>{ if(!(r&&r.ok)&&_xp&&_xp.job===job){ _xp.stopping=false; xpRender_(); toast("Couldn't reach the Sheet to stop the notes — the export carries on",true); } }, 15000); }
-function xpHide_(){ if(!_xp) return; _xp.hidden=true; xpRender_(); toast("The export carries on — you'll get a message when it's "+(_xp.want==="dl"?"downloaded":"emailed")); }
+function xpHide_(){ if(!_xp) return; _xp.hidden=true; xpRender_(); toast("The export carries on. Tap the green sign at the top to open this again"); }
 function xpDone_(job, resp){ if(!_xp||_xp.job!==job) return; clearInterval(_xp.timer); xpSleep_(); _xp.finished=true; _xp.endAt=Date.now(); _xp.ok=!!(resp&&resp.ok);
   const n=resp&&resp.notes; _xp.dl=!!(resp&&resp.dl); _xp.msg=_xp.ok&&_xp.dl?("Saved to this device"+(resp.photosDone!=null?" with "+resp.photosDone+" photo"+(resp.photosDone===1?"":"s")+" (one zip)":"")):_xp.ok?("Sent to "+(resp.to||"you")+(n&&n.total?" · compartment notes "+n.written+" of "+n.total+(n.stopped?" (sent as is — export again to finish them)":""):"")):((resp&&resp.error)||"Couldn't make the report");
-  if(_xp.hidden&&!_xp.ok) _xp.hidden=false; xpRender_(); if(_xp.ok) setTimeout(()=>{ if(_xp&&_xp.job===job) xpClose_(); }, 12000);
-  if(_xpNext) setTimeout(()=>{ const f=_xpNext; _xpNext=null; if(f) f(); }, 2500); }
-function xpClose_(quiet){ if(_xp){ clearInterval(_xp.timer); xpSleep_(); } _xp=null; xpUp_(false); const el=$("xpPanel"); if(el) el.style.display="none"; }
+  const hid=_xp.hidden; if(hid&&!_xp.ok) _xp.hidden=false; xpRender_(); if(_xp.ok&&!hid) setTimeout(()=>{ if(_xp&&_xp.job===job&&!_xp.hidden) xpClose_(); }, 12000);      /* v666: hidden, the sign stays until it is tapped */
+  if(_xpNext) setTimeout(()=>{ const f=_xpNext; _xpNext=null; if(f) f(); if(hid&&_xp&&_xp.job!==job&&!_xp.finished){ _xp.hidden=true; xpRender_(); } }, 2500); }
+function xpClose_(quiet){ if(_xp){ clearInterval(_xp.timer); xpSleep_(); } _xp=null; xpUp_(false); xpMini_(); const el=$("xpPanel"); if(el) el.style.display="none"; }
 function xpJob_(){ return "x"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function emailReport(tract, extra, onDone){      /* v579: onDone(ok, error) — the client setup's list says how it went */
   if(!connected){ toast("Connect to a Sheet first",true); return; }
@@ -8045,6 +8079,9 @@ function emailReport(tract, extra, onDone){      /* v579: onDone(ok, error) — 
   if(repPhOn_()&&!/&ph=/.test(extra||"")){ if(dl) extra=(extra||"")+"&ph=1"; else toast("📷 Photos come only with ⬇ Download — this report is emailed without them"); }
   if(!dl && mailNeedsEmail_()){ toast("Add your email in “Entered by” first — that's where the report goes",true); openCruiser(); return; }
   if(isOffline()){ toast("Need internet to make the report",true); return; }
+  /* v666: a second report started while one was hidden took over its window, and the first stopped at its next stage without a word. It waits now, as the PDF does. */
+  if(_xp&&!_xp.finished){ if(_xpNext){ toast("Two reports are already under way. Start this one when they are finished",true); if(onDone) onDone(false,"two reports are already under way"); return; }
+    _xpNext=()=>emailReport(tract, extra, onDone); toast("This report starts when the one before it is finished"); return; }
   const t=String(tract||"").trim(), tShow=t.replace(/\n/g,", ");      // v551: several properties
   toast(dl?`Analyzing ${t?`“${tShow}”`:"all plots"} — the workbook downloads when it's ready; the panel below follows it`:`Analyzing ${t?`“${tShow}”`:"all plots"} and emailing to ${mailToWords_()} — the panel below follows it`);      /* says where it goes (other accounts: the address on the login) */
   const job=xpJob_();      /* v496: so the device can follow it and stop the notes */
@@ -12683,7 +12720,7 @@ const HELP_ROWS=[
   ["text","✎","Text","Notes and arrows for the MFTIP maps: one tap for a note, two for an arrow (tail, then head). Size in inches as printed, bold, colour, and which map it goes on."],
   ["lines","⤳","Lines","Trails, private roads, skid trails and streams — and ponds, wetlands and other areas — for the MFTIP maps: made from the track log you recorded, traced over it, or tapped along the map. Each line has a name, a kind with its own line style, and a note. Shared through the Sheet."],
   ["points","📍","Points","Buildings, gates, species at risk, stick nests, dens and other features for the MFTIP maps: pick the kind, then tap the map (or use your position). Each point can carry a name, a note and photos; a sensitive point is left off a printed map unless asked for. Shared through the Sheet."],
-  ["sample","⊞","Sample","A grid of sample points in a compartment: tap the compartment (or draw an area), choose points per ha, a spacing or a % of the area, and how far to keep from the edge. The points are made from a random start and numbered in walking order. 🌲 Spread by lidar places them by the province's lidar instead: tall, short and open parts each get about their share, still by chance, and it shows which parts have no plot yet. Every crew device gets them; tap one → Place plot here, ⌖ move it, or ＋ add a point to its set at the cross-hair (⌖ Add points by hand on this panel adds them in the compartment under the cross-hair). Export as a shapefile, GPX or CSV; switch them on or off, or remove them, in ◫ Layers."],
+  ["sample","⊞","Sample","A grid of sample points in a compartment: tap the compartment (or draw an area), choose points per ha, a spacing or a % of the area, and a buffer inside the edge where no points go (10, 20, 30 m or your own distance; it is shaded on the map). The points are made from a random start and numbered in walking order. 🌲 Spread by lidar places them by the province's lidar instead: tall, short and open parts each get about their share, still by chance, and it shows which parts have no plot yet. Every crew device gets them; tap one → Place plot here, ⌖ move it, or ＋ add a point to its set at the cross-hair (⌖ Add points by hand on this panel adds them in the compartment under the cross-hair). Export as a shapefile, GPX or CSV; switch them on or off, or remove them, in ◫ Layers."],
   ["nursery","🌱","Nursery plots (☰ Menu → Show all tools)","Valuation plots of nursery stock, kept apart from the forest plots. Set the plot radius, client and valuation date for the property; make a grid with ⊞ Sample, then tap a point → 🌱 Nursery plot here (or ＋ New plot off the grid). Add photos to a plot (📷 take one, or 🖼 from the device) — they are backed up to your Drive Photos folder like the forest plots' photos. For each tree: species code (it stays from tree to tree), caliper or height, grade and health, defects. The summary gives live trees/ha by compartment with SE, CV, ±% at 95 % and the plots needed for ±15 %, then species × size class × grade per ha and stems from the compartment's area. Each plot goes to the Sheet's Nursery Plots and Nursery Trees tabs and is read back before it shows ✓; the 📗 workbook is made on the device."],
   ["measure","📐","Measure","Tap two or more points for a distance; close the shape for an area. Nothing is saved."],
   ["field","🥾","Walk & record","Opens a row of tools for the walk: Track, Route, Count and Select. It says REC while the track is recording."],
@@ -15593,7 +15630,17 @@ const LIO_LAYERS=[
   {k:"nep",       label:"Niagara Escarpment Plan",  svc:"LIO_Open06", id:26, name:"Niagara Escarpment Plan Designation", fields:"OGF_ID,DESIGNATION", off:0.0001, on:false, opt:true, lazy:true, lbl:["DESIGNATION"]},
   {k:"ppark",     label:"Provincial parks",         svc:"LIO_Open03", id:4,  name:"Provincial Park Regulated", fields:"OGF_ID,PROTECTED_AREA_NAME_ENG,PROVINCIAL_PARK_CLASS_ENG", off:0.0001, on:false, opt:true, lazy:true, lbl:["PROTECTED_AREA_NAME_ENG"]},
   {k:"cres",      label:"Conservation reserves",    svc:"LIO_Open03", id:2,  name:"Conservation Reserve Regulated", fields:"OGF_ID,PROTECTED_AREA_NAME_ENG", off:0.0001, on:false, opt:true, lazy:true, lbl:["PROTECTED_AREA_NAME_ENG"]},
-  {k:"ca",        label:"Conservation authority",   svc:"LIO_Open03", id:11, name:"Conservation Authority Admin Area", fields:"OGF_ID,COMMON_NAME,LEGAL_NAME", off:0.0005, on:false, opt:true, lazy:true, lbl:["COMMON_NAME","LEGAL_NAME"]}
+  {k:"ca",        label:"Conservation authority",   svc:"LIO_Open03", id:11, name:"Conservation Authority Admin Area", fields:"OGF_ID,COMMON_NAME,LEGAL_NAME", off:0.0005, on:false, opt:true, lazy:true, lbl:["COMMON_NAME","LEGAL_NAME"]},
+  /* v665 (Chris, 2026-12-29: "any other provincial or conservation authority layers we should show (eg lsrca, TRCA etc - flood regulated area)?" —
+     "Everything on the list"): deer wintering areas from the province, then the conservation authorities' own maps (CA_PARTS_ below) */
+  {k:"deer",      label:"Deer wintering areas",     svc:"LIO_Open10", id:10, name:"Wildlife Values Area", where:"HABITAT_CLASS='Overwintering' AND WILDLIFE_ACTIVITY_TYPE LIKE 'White-tailed%'", fields:"OGF_ID,WILDLIFE_ACTIVITY_TYPE,LOCATION_ACCURACY,VERIFICATION_STATUS_FLG,VERIFICATION_STATUS_DATE", off:0.00005, on:false, opt:true, lazy:true},
+  {k:"careg",     label:"Regulated areas (a permit may be needed)", src:"ca", on:false, opt:true, lazy:true},
+  {k:"caflood",   label:"Floodplains",                              src:"ca", on:false, opt:true, lazy:true},
+  {k:"cawet",     label:"Regulated wetlands, with their setback",   src:"ca", on:false, opt:true, lazy:true},
+  {k:"caslope",   label:"Regulated valley slopes, with their setback", src:"ca", on:false, opt:true, lazy:true},
+  {k:"wellhead",  label:"Drinking water protection zones (wells and lake intakes)", src:"ca", on:false, opt:true, lazy:true},
+  {k:"hva",       label:"Highly vulnerable aquifers",               src:"ca", on:false, opt:true, lazy:true},
+  {k:"sgra",      label:"Significant groundwater recharge areas",   src:"ca", on:false, opt:true, lazy:true}
 ];
 const LIO_PAGE=1000, LIO_MAX_PAGES=25, LIO_TIMEOUT_MS=20000;
 let lioVis={}; LIO_LAYERS.forEach(L_=>{ lioVis[L_.k]=L_.on; });
@@ -15628,10 +15675,10 @@ function lioResolve_(svc){
     return map;
   }).catch(()=>(m&&m.map)||{});
 }
-function lioFetchJson_(url){
+function lioFetchJson_(url, ms){
   const once=()=>new Promise((res,rej)=>{
     let ctl=null; try{ ctl=new AbortController(); }catch(e){}
-    const t=setTimeout(()=>{ try{ ctl&&ctl.abort(); }catch(e){} rej(new Error("timed out")); }, LIO_TIMEOUT_MS);
+    const t=setTimeout(()=>{ try{ ctl&&ctl.abort(); }catch(e){} rej(new Error("timed out")); }, ms||LIO_TIMEOUT_MS);
     fetch(url, ctl?{signal:ctl.signal}:{}).then(r=>{ if(r&&r.ok===false) throw new Error("HTTP "+r.status); return r.json(); })
       .then(j=>{ clearTimeout(t); if(j&&j.error) rej(new Error(String((j.error&&j.error.message)||"service error"))); else res(j); })
       .catch(e=>{ clearTimeout(t); rej(e); });
@@ -15641,13 +15688,14 @@ function lioFetchJson_(url){
 /* One layer for a box. Pages until a page comes back EMPTY (short pages happen mid-set) and drops
    duplicates on OGF_ID — both seen in the live tests of 2026-10-06. */
 async function lioFetchLayer_(L_, bbox){
+  if(L_.src==="ca") return caFetch_(L_,bbox);      // v665
   if(L_.src==="pc") return twFetch_(bbox);      // v416
   const ids=L_.url?null:await lioResolve_(L_.svc); const want=String(L_.name||"").toLowerCase();
   const id=(ids&&ids[want]!=null)?ids[want]:L_.id, base=L_.url?L_.url:LIO_BASE+L_.svc+"/MapServer/"+id;      /* v552: a layer from another service by its URL */
   const seen={}, feats=[]; let ended=false;
   for(let page=0; page<LIO_MAX_PAGES; page++){
     const q=["geometry="+bbox.join(","),"geometryType=esriGeometryEnvelope","inSR=4326","spatialRel=esriSpatialRelIntersects",
-      "outFields="+L_.fields,"returnGeometry=true","outSR=4326","geometryPrecision=6"].concat(L_.url?[]:["orderByFields=OBJECTID"]).concat([
+      "outFields="+L_.fields,"returnGeometry=true","outSR=4326","geometryPrecision=6"].concat(L_.where?["where="+encodeURIComponent(L_.where)]:[]).concat(L_.url?[]:["orderByFields=OBJECTID"]).concat([
       "resultOffset="+(page*LIO_PAGE),"resultRecordCount="+LIO_PAGE,"f=geojson"]);
     if(L_.off) q.push("maxAllowableOffset="+L_.off);
     const j=await lioFetchJson_(base+"/query?"+(L_.nopage?q.filter(x=>!/^result(Offset|RecordCount)=/.test(x)):q).join("&"));
@@ -15728,7 +15776,7 @@ async function lioEnsure_(tract, force, quiet){
     const out={v:1, tract:tract, bbox:want, at:new Date().toISOString(), layers:{}}, failed=[], failedOpt=[];
     for(const L_ of LIO_LAYERS){
       if(L_.lazy && !lioVis[L_.k]){ const old=cache&&cache.layers&&cache.layers[L_.k]; if(old) out.layers[L_.k]=old; continue; }      /* v552: soils / physiography only once turned on */
-      try{ const fc=await lioFetchLayer_(L_, want); out.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:out.at, cut:!!fc.cut, tv:fc.tv}; }
+      try{ const fc=await lioFetchLayer_(L_, want); out.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:out.at, cut:!!fc.cut, tv:fc.tv, cov:fc.cov}; }
       catch(e){ (L_.opt?failedOpt:failed).push(L_.label+": "+String(e&&e.message||e).slice(0,60));      // v416: an optional layer (woodland, towns) failing does not make the set partial
         const old=cache&&cache.layers&&cache.layers[L_.k]; if(old) out.layers[L_.k]=Object.assign({},old,{stale:true}); }
     }
@@ -15786,9 +15834,135 @@ const LIO_STYLE={
   ppark:    {color:"#1b5e20", weight:2, opacity:0.9, fillColor:"#81c784", fillOpacity:0.15},
   cres:     {color:"#33691e", weight:2, opacity:0.9, fillColor:"#c5e1a5", fillOpacity:0.15, dashArray:"4 3"},
   ca:       {color:"#00838f", weight:2, opacity:0.8, fill:false, dashArray:"12 4 2 4"},
+  deer:     {color:"#795548", weight:2, opacity:0.9, fillColor:"#d7a97b", fillOpacity:0.2, dashArray:"6 3"},
+  careg:    {color:"#e65100", weight:2, opacity:0.95, fillColor:"#ffb74d", fillOpacity:0.2},
+  caflood:  {color:"#1565c0", weight:2, opacity:0.95, fillColor:"#64b5f6", fillOpacity:0.28},
+  cawet:    {color:"#00695c", weight:2, opacity:0.9, fillColor:"#4db6ac", fillOpacity:0.22},
+  caslope:  {color:"#6d4c41", weight:2, opacity:0.9, fillColor:"#bc8f6f", fillOpacity:0.22},
+  wellhead: {color:"#6a1b9a", weight:2, opacity:0.9, fillColor:"#ba68c8", fillOpacity:0.18},
+  hva:      {color:"#ad1457", weight:1, opacity:0.85, fillColor:"#f48fb1", fillOpacity:0.18},
+  sgra:     {color:"#0277bd", weight:1, opacity:0.85, fillColor:"#81d4fa", fillOpacity:0.2},
   landform: {color:"#ef6c00", weight:1, opacity:0.8, fillColor:"#ffcc80", fillOpacity:0.15},
   towns:    {color:"#111", weight:2, opacity:1, fillColor:"#fff", fillOpacity:1}
 };
+/* ============ v665 — the conservation authorities' own maps ============
+   Chris, 2026-12-29. Each authority publishes its own; the property's authority (or authorities) is looked up in the province's list and only
+   theirs are asked. Used only where the terms allow it (checked 2026-12-29): the TRCA, LSRCA, CVC and CLOCA open data licences, and TRCA's
+   own terms for its floodplain (credit TRCA, not an approved flood plain map). NOT used, no terms stated: CVC's floodplain, Central Lake
+   Ontario's aquifer and recharge areas, the counties' copies of Nottawasaga Valley's lines. NOT used, it cannot be asked for one place
+   (error 400 or no answer, 2026-12-29): the City of Kawartha Lakes' copy of Kawartha Conservation's areas. A layer never says "none here" where there is no map: it says so.
+   When one authority asked does not answer the whole layer fails, so half an answer is never taken for "not regulated". */
+const CA_AG_="https://services1.arcgis.com/d0ZCwU7eGKVeNiEE/arcgis/rest/services/", CA_LS_="https://gis.lsrca.on.ca/gis/rest/services/OpenData/MapServer/";
+const CA_WHO_={
+  trca:{re:/^Toronto and Region/i, short:"TRCA", name:"Toronto and Region Conservation Authority", credit:"Contains information made available under the Toronto and Region Conservation Authority (TRCA)'s Open Data Licence v 1.0", terms:"https://trca.ca/about/open-data-licence/"},
+  lsrca:{re:/^Lake Simcoe/i, short:"LSRCA", name:"Lake Simcoe Region Conservation Authority", credit:"Contains Information made available under Lake Simcoe Region Conservation Authority Open Data Licence v1.0.", terms:"https://lsrca.on.ca/index.php/home/open-data/"},
+  cvc:{re:/^Credit Valley/i, short:"CVC", name:"Credit Valley Conservation", credit:"Contains Information made available under Credit Valley Conservation Authority Open Data Licence v1.0.", terms:"https://geohub.cvc.ca/portal/sharing/rest/content/items/93888c79b9d6442fb940dbfd701c4158/data"},
+  cloca:{re:/^Central Lake Ontario/i, short:"CLOCA", name:"Central Lake Ontario Conservation", credit:"Contains Information made available under Central Lake Ontario Conservation Authority's Open Data Licence v1.0.", terms:"https://camaps.maps.arcgis.com/sharing/rest/content/items/20586dab57ce40fd9b102d97c144302c/data"}
+};
+const caYes_=v=>String(v)==="1";
+const caTrcaWhy_=p=>String(p.criteria_layers_contribution||"").split(/\n/).map(x=>x.trim()).filter(x=>x&&!/^Total Criteria/i.test(x)).map(x=>({"Meanderbelt":"room for the stream to move (meander belt)","Crest of Slope":"valley slope","Flood Hazard Estimated":"flooding (estimated)","Flood Hazard Engineered":"flooding (engineered mapping)","Provincial Significant Wetland":"provincially significant wetland","Locally Significant Wetland":"locally significant wetland","ELC and Unevaluated Wetland":"wetland, not evaluated","Shoreline Hazard":"shoreline"}[x]||x.toLowerCase())).join(", ");
+const caLsWhy_=p=>[["FLOODPLAIN_TYPE","flooding"],["MEANDERBELT","room for the stream to move (meander belt)"],["SLOPE_TYPE","valley slope"],["SHORELINE_HAZARD","shoreline"],["WETLAND","wetland"]].filter(x=>caYes_(p[x[0]])).map(x=>x[1]).join(", ");
+const caZone_=z=>({A:"A: within 100 m of the well",B:"B: water reaches the well within 2 years",C:"C: water reaches the well within 5 years",C1:"C1: water reaches the well within 10 years",D:"D: water reaches the well within 25 years"}[String(z||"").trim().toUpperCase()]||String(z||""));
+const CA_PARTS_={
+  careg:[
+    {who:"trca",  url:CA_AG_+"TRCA_Regulation_Limit2/FeatureServer/0", fields:"OBJECTID,criteria_layers_contribution", pr:p=>({BECAUSE_OF:caTrcaWhy_(p)})},
+    {who:"lsrca", url:CA_LS_+"35", fields:"OBJECTID,FLOODPLAIN_TYPE,MEANDERBELT,SLOPE_TYPE,SHORELINE_HAZARD,WETLAND", pr:p=>({BECAUSE_OF:caLsWhy_(p)})},
+    {who:"cvc",   url:CA_AG_+"Generic_Regulations_Limit_2025/FeatureServer/0", fields:"objectid", oid:"objectid", whole:[-80.35,43.4,-79.45,44.05]},      /* one shape for the whole watershed */
+    {who:"cloca", url:"https://geo.cloca.com/swa/rest/services/CLOCA/OPENDATA/MapServer/15", fields:"OBJECTID", whole:true}],
+  caflood:[
+    {who:"trca",  url:CA_AG_+"Floodline_TRCA_Polygon/FeatureServer/1", fields:"OBJECTID,FloodPlainSource", pr:p=>({MAPPED:String(p.FloodPlainSource||"")})},
+    {who:"lsrca", url:CA_LS_+"35", where:"FLOODPLAIN_TYPE=1", fields:"OBJECTID"}],
+  cawet:[
+    {who:"trca",  url:CA_AG_+"TRCA_Regulation_Limit2/FeatureServer/0", where:"criteria_layers_contribution LIKE '%Wetland%'", fields:"OBJECTID,criteria_layers_contribution", pr:p=>({BECAUSE_OF:caTrcaWhy_(p)})},
+    {who:"lsrca", url:CA_LS_+"19", fields:"OBJECTID"}],
+  caslope:[
+    {who:"trca",  url:CA_AG_+"TRCA_Regulation_Limit2/FeatureServer/0", where:"criteria_layers_contribution LIKE '%Crest of Slope%'", fields:"OBJECTID,criteria_layers_contribution", pr:p=>({BECAUSE_OF:caTrcaWhy_(p)})},
+    {who:"lsrca", url:CA_LS_+"33", fields:"OBJECTID"}],
+  wellhead:[
+    {who:"trca",  url:CA_AG_+"TRSPA_SWP_Wellhead_Protection_Areas/FeatureServer/0", fields:"OBJECTID,AREA_NAME", pr:p=>({ZONE:caZone_(p.AREA_NAME), AROUND:"Municipal well"})},
+    {who:"trca",  url:CA_AG_+"TRSPA_SWP_Intake_Protection_Zones/FeatureServer/0", fields:"OBJECTID,IPZ_TYPE", pr:p=>({ZONE:String(p.IPZ_TYPE||""), AROUND:"Lake water intake"})},
+    {who:"lsrca", url:CA_LS_+"25", fields:"OBJECTID,ZONENAME,VULNERABILITYSCORE", pr:p=>({ZONE:caZone_(p.ZONENAME), AROUND:"Municipal well", SCORE:String(p.VULNERABILITYSCORE==null?"":p.VULNERABILITYSCORE)})},
+    {who:"lsrca", url:CA_LS_+"24", fields:"OBJECTID,IPZTYPE,VULNERABILITYSCORE", pr:p=>({ZONE:String(p.IPZTYPE||""), AROUND:"Lake water intake", SCORE:String(p.VULNERABILITYSCORE==null?"":p.VULNERABILITYSCORE)})}],
+  hva:[
+    {who:"trca",  url:CA_AG_+"TRSPA_SWP_Highly_Vulnerable_Aquifers/FeatureServer/0", fields:"OBJECTID"},
+    {who:"lsrca", url:CA_LS_+"29", fields:"OBJECTID"}],
+  sgra:[
+    {who:"trca",  url:CA_AG_+"TRSPA_SWP_Significant_Groundwater_Recharge_Areas/FeatureServer/0", fields:"OBJECTID"},
+    {who:"lsrca", url:CA_LS_+"26", fields:"OBJECTID"}]
+};
+const CA_TIMEOUT_MS=60000, CA_GUIDE_="A guide only: the conservation authority decides what is regulated, and some regulated places are not mapped. Ask them before any work.";
+/* whose area is it: the province's conservation authority areas touching the box */
+const _caWho={};
+function caWho_(bbox){ const key=bbox.map(x=>(+x).toFixed(4)).join(","); if(_caWho[key]) return _caWho[key];
+  const p=lioResolve_("LIO_Open03").then(ids=>{ const id=ids&&ids["conservation authority admin area"]!=null?ids["conservation authority admin area"]:11;
+    return lioFetchJson_(LIO_BASE+"LIO_Open03/MapServer/"+id+"/query?geometry="+bbox.join(",")+"&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&returnGeometry=false&outFields=COMMON_NAME,LEGAL_NAME&f=json"); })
+    .then(j=>{ if(!j||!Array.isArray(j.features)) throw new Error("could not look up the conservation authority"); const out=[]; j.features.forEach(f=>{ const a=f.attributes||{}, n=String(a.COMMON_NAME||a.LEGAL_NAME||"").trim(); if(n&&out.indexOf(n)<0) out.push(n); }); return out; });
+  _caWho[key]=p; p.catch(()=>{ delete _caWho[key]; }); return p; }
+/* a ring cut to a box (Sutherland–Hodgman), [lon,lat] */
+function caClip_(ring,b){ let r=ring; const sides=[[0,b[0],1],[0,b[2],-1],[1,b[1],1],[1,b[3],-1]];
+  for(const [ax,v,sg] of sides){ const o=[]; for(let i=0,n=r.length;i<n;i++){ const p=r[i], q=r[(i+1)%n], pi=(p[ax]-v)*sg>=0, qi=(q[ax]-v)*sg>=0;
+      if(pi) o.push(p); if(pi!==qi){ const t=(v-p[ax])/(q[ax]-p[ax]), c=[p[0]+(q[0]-p[0])*t, p[1]+(q[1]-p[1])*t]; c[ax]=v; o.push(c); } }
+    r=o; if(r.length<3) return []; }
+  return r; }
+function caArea_(r){ let a=0; for(let i=0,n=r.length;i<n;i++){ const p=r[i], q=r[(i+1)%n]; a+=(p[0]-r[0][0])*(q[1]-r[0][1])-(q[0]-r[0][0])*(p[1]-r[0][1]); } return a/2; }
+function caIn_(p,r){ let c=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ if(((r[i][1]>p[1])!==(r[j][1]>p[1]))&&(p[0]<(r[j][0]-r[i][0])*(p[1]-r[i][1])/(r[j][1]-r[i][1])+r[i][0])) c=!c; } return c; }
+/* a shape as the service gives it (rings; whole numbers and steps when it sent a transform), cut to the box → GeoJSON, or null when nothing is inside */
+function caGeom_(rings,tr,b){ const outs=[], holes=[], cut=[];
+  (rings||[]).forEach(r0=>{ if(!r0||r0.length<3) return; let r;
+    if(tr){ let x=0,y=0; const up=tr.originPosition!=="lowerLeft"?-1:1; r=r0.map((q,i)=>{ if(i){ x+=q[0]; y+=q[1]; } else { x=q[0]; y=q[1]; } return [tr.translate[0]+x*tr.scale[0], tr.translate[1]+up*y*tr.scale[1]]; }); }
+    else r=r0.map(q=>[+q[0],+q[1]]);
+    let w=1/0,s=1/0,e=-1/0,n=-1/0; for(const q of r){ if(q[0]<w)w=q[0]; if(q[0]>e)e=q[0]; if(q[1]<s)s=q[1]; if(q[1]>n)n=q[1]; }
+    if(e<=b[0]||w>=b[2]||n<=b[1]||s>=b[3]) return;
+    const l=r[r.length-1]; if(l[0]===r[0][0]&&l[1]===r[0][1]) r.pop(); const outer=caArea_(r)<0;      /* Esri: outer rings run clockwise */
+    const c=(w>=b[0]&&e<=b[2]&&s>=b[1]&&n<=b[3])?r:caClip_(r,b); if(c.length<3||Math.abs(caArea_(c))<1e-11) return;
+    (outer?outs:holes).push(c); });
+  if(!outs.length) return null;
+  const polys=outs.map(r=>({r,a:Math.abs(caArea_(r)),h:[]}));
+  holes.forEach(h=>{ const on=q=>q[0]===b[0]||q[0]===b[2]||q[1]===b[1]||q[1]===b[3], p=h.find(q=>!on(q))||[(b[0]+b[2])/2,(b[1]+b[3])/2]; let best=null;
+    polys.forEach(P=>{ if((!best||P.a<best.a)&&caIn_(p,P.r)) best=P; }); if(best) best.h.push(h); });
+  const cl=r=>{ const o=r.map(q=>[+q[0].toFixed(6),+q[1].toFixed(6)]); o.push(o[0].slice()); return o; };
+  return {type:"MultiPolygon", coordinates:polys.map(P=>[cl(P.r)].concat(P.h.map(cl)))}; }
+const _caWhole={};      /* a watershed in one shape (3 to 5 MB): asked once, then cut for each box for ten minutes */
+async function caPart_(P,bbox){
+  const q=(more)=>P.url+"/query?"+["where="+encodeURIComponent(P.where||"1=1"),"outFields="+P.fields,"returnGeometry=true","outSR=4326","f=json"].concat(more).join("&");
+  const J=u=>lioFetchJson_(u,CA_TIMEOUT_MS).then(j=>{ if(!j||!Array.isArray(j.features)) throw new Error("no features in the reply"); return j; });
+  if(P.whole){ let m=_caWhole[P.url]; if(!m||Date.now()-m.at>6e5){ const b=Array.isArray(P.whole)?P.whole:null;
+      m=_caWhole[P.url]={at:Date.now(), p:J(q(b?["quantizationParameters="+encodeURIComponent(JSON.stringify({mode:"view",originPosition:"upperLeft",tolerance:0.00002,extent:{xmin:b[0],ymin:b[1],xmax:b[2],ymax:b[3],spatialReference:{wkid:4326}}}))]:["geometryPrecision=6","maxAllowableOffset=0.00003"]))};
+      m.p.catch(()=>{ if(_caWhole[P.url]===m) delete _caWhole[P.url]; }); setTimeout(()=>{ if(_caWhole[P.url]===m) delete _caWhole[P.url]; },6e5); }
+    const j=await m.p; if(!j.features.length) throw new Error("the authority's map came back empty"); return {pages:[j],cut:false}; }
+  const pages=[], N=500; let cut=true, off=0;
+  for(let i=0;i<LIO_MAX_PAGES;i++){ const j=await J(q(["geometry="+bbox.join(","),"geometryType=esriGeometryEnvelope","inSR=4326","spatialRel=esriSpatialRelIntersects","geometryPrecision=6","maxAllowableOffset=0.00003","orderByFields="+(P.oid||"OBJECTID"),"resultOffset="+off,"resultRecordCount="+N]));
+    if(j.features.length) pages.push(j); off+=j.features.length; if(!j.features.length||(!j.exceededTransferLimit&&j.features.length<N)){ cut=false; break; } }
+  return {pages,cut}; }
+async function caFetch_(L_,bbox){
+  const parts=CA_PARTS_[L_.k]||[], names=await caWho_(bbox), ids=Object.keys(CA_WHO_).filter(w=>names.some(n=>CA_WHO_[w].re.test(n))), has=w=>parts.some(P=>P.who===w);
+  const cov={ok:ids.filter(has), no:names.filter(n=>!Object.keys(CA_WHO_).some(w=>CA_WHO_[w].re.test(n)&&has(w))), none:!names.length};
+  const got=await Promise.all(parts.filter(P=>cov.ok.indexOf(P.who)>=0).map(P=>caPart_(P,bbox).then(r=>Object.assign(r,{P}),e=>{ throw new Error(CA_WHO_[P.who].name+" did not answer ("+String(e&&e.message||e).slice(0,40)+")"); })));
+  const feats=[]; let cut=false;
+  got.forEach(g=>{ cut=cut||g.cut; g.pages.forEach(j=>j.features.forEach(f=>{ const geo=caGeom_((f.geometry||{}).rings,j.transform,bbox); if(!geo) return;
+    feats.push({type:"Feature", clip:bbox.slice(), properties:Object.assign({AUTHORITY:CA_WHO_[g.P.who].name}, g.P.pr?g.P.pr(f.attributes||{}):{}), geometry:geo}); })); });
+  return {type:"FeatureCollection",features:feats,cut,cov}; }
+function caCovAll_(cs){ const o={ok:[],no:[],none:false}; let any=false; cs.filter(Boolean).forEach(c=>{ any=true; ["ok","no"].forEach(k=>(c[k]||[]).forEach(x=>{ if(o[k].indexOf(x)<0) o[k].push(x); })); }); o.none=any&&!o.ok.length&&!o.no.length; return any?o:undefined; }
+/* what the map covers here, in words */
+function caCovTxt_(L_,cov){ if(!cov) return ""; const a=[];
+  if(cov.none) return "No conservation authority covers this place, so there is no map of this here.";
+  if(cov.ok.length) a.push("From "+cov.ok.map(w=>CA_WHO_[w]?CA_WHO_[w].name:w).join(" and ")+".");
+  if(cov.no.length) a.push("⚠ No map of this from "+cov.no.join(" or ")+". Nothing shown there does not mean there is none: ask them.");
+  return a.join(" "); }
+function caToast_(L_,fc,t){ const n=fc.features.length, c=fc.cov||{ok:[],no:[]}; return L_.label+": "+(c.ok.length?(n?n+" area"+(n===1?"":"s")+" around "+t:"none mapped around "+t)+(c.no.length?". No map from "+c.no.join(" or "):""):c.no.length?"no map from "+c.no.join(" or ")+". Ask them":"no conservation authority here"); }
+/* the lines to draw: the shapes' edges, without the cuts at the box and without the seams between two pieces that touch */
+function caEdges_(feats){ const K=(a,b)=>{ const p=a[0]+","+a[1], q=b[0]+","+b[1]; return p<q?p+"|"+q:q+"|"+p; }, cnt=new Map(), segs=[];
+  feats.forEach(f=>{ const b=(f.clip||[]).map(x=>+(+x).toFixed(6)); ((f.geometry||{}).coordinates||[]).forEach(pg=>pg.forEach(r=>{ for(let i=1;i<r.length;i++){ const p=r[i-1], q=r[i];
+    if(b.length&&((p[0]===q[0]&&(p[0]===b[0]||p[0]===b[2]))||(p[1]===q[1]&&(p[1]===b[1]||p[1]===b[3])))){ segs.push(null); continue; }
+    const k=K(p,q); cnt.set(k,(cnt.get(k)||0)+1); segs.push([p,q,k]); } segs.push(null); })); });
+  const out=[]; let cur=null; segs.forEach(s=>{ if(!s||cnt.get(s[2])>1){ cur=null; return; } if(!cur){ cur=[[s[0][1],s[0][0]]]; out.push(cur); } cur.push([s[1][1],s[1][0]]); });
+  return out; }
+function caCredits_(S){ const o=[]; LIO_LAYERS.forEach(L_=>{ const d=S&&S.layers&&S.layers[L_.k]; if(L_.src!=="ca"||!lioVis[L_.k]||!d||!d.cov||!(d.fc&&d.fc.features.length)) return; d.cov.ok.forEach(w=>{ const c=(CA_WHO_[w]||{}).short; if(c&&o.indexOf(c)<0) o.push(c); }); }); return o; }
+let _lioCaOpen=false;
+function caSectionHtml_(row){ const ls=LIO_LAYERS.filter(L_=>L_.src==="ca"), on=ls.some(L_=>lioVis[L_.k]), hd={careg:"Conservation authority", wellhead:"Drinking water"};
+  return `<details id="lioCa" class="lgroup" style="margin:12px 0 4px"${(_lioCaOpen||on)?" open":""} ontoggle="_lioCaOpen=this.open"><summary>➕ Conservation authority maps: regulated areas, floodplains, drinking water</summary><div class="lgroup-body"><div style="font-size:13px;line-height:1.4;color:#f3e2c8;padding:4px 2px">${esc(CA_GUIDE_)}</div>`+
+    ls.map(L_=>(hd[L_.k]?`<div class="lvsec">${esc(hd[L_.k])}</div>`:"")+row(L_)).join("")+
+    `<div class="ls-muted" style="font-size:11px;line-height:1.45;padding:4px 2px">`+Object.keys(CA_WHO_).map(w=>esc(CA_WHO_[w].credit)+` <a href="${esc(CA_WHO_[w].terms)}" target="_blank" rel="noopener" style="color:#9fd0a8">Terms</a>`).join("<br>")+`</div></div></details>`; }
 /* ---- v416: towns & places — Statistics Canada 2021 population centres (PC) and designated places (DPL), the
    polygon centres as points {NAME, KIND:"town"|"place"}. Fetched for a box of at least 0.5° × 0.35° (about 40 × 39 km)
    round the one asked for; direct from the device, else through the Sheet (`towns` GET). Cached with the other
@@ -15838,8 +16012,9 @@ async function lioFetchOne_(L_){ const t=propActiveTract_(); if(!t){ toast("Choo
   lioStatus_(`Fetching ${esc(L_.label)} for <b>${esc(t)}</b>…`);
   try{ const fc=await lioFetchLayer_(L_, lioPad_(ext,LIO_MARGIN_M)); let cache=(lioCache&&propK_(lioCacheTract)===propK_(t))?lioCache:null; if(!cache) try{ cache=await ldbGet(lioKey_(t)); }catch(e){}
     cache=cache||{v:1, tract:t, bbox:lioPad_(ext,LIO_MARGIN_M), at:new Date().toISOString(), layers:{}}; cache.layers=cache.layers||{};
-    cache.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:new Date().toISOString(), cut:!!fc.cut};
+    cache.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:new Date().toISOString(), cut:!!fc.cut, cov:fc.cov};
     try{ Promise.resolve(ldbPut(lioKey_(t),cache)).catch(()=>{}); }catch(e){} if(propK_(propActiveTract_())===propK_(t)){ lioUse_(t,cache); lioRender_(); }
+    if(L_.src==="ca") toast(caToast_(L_,fc,t)); else
     toast(L_.label+": "+fc.features.length+(L_.shared?" feature":" area")+(fc.features.length===1?"":"s")+" around "+t); }
   catch(e){ lioStatus_(""); toast("Couldn't fetch "+L_.label+": "+String(e&&e.message||e).slice(0,80),true); } }
 /* v553 — provincial layers wherever the map is (Chris, 2026-12-10: "The provincial layers only showing for a selected property. How do I
@@ -15858,7 +16033,8 @@ function lioViewMerge_(recs){ const out={v:1, view:true, layers:{}}; recs.forEac
   LIO_LAYERS.forEach(L_=>{ const seen=new Set(), feats=[]; let have=false;
     recs.forEach(r=>{ const d=r&&r.layers&&r.layers[L_.k]; if(!d||!d.fc) return; have=true; d.fc.features.forEach(f=>{ const p=f.properties||{}, id=p.OGF_ID!=null?"o"+p.OGF_ID:p.OBJECTID!=null?"b"+p.OBJECTID:p.FID!=null?"f"+p.FID:JSON.stringify(f.geometry&&f.geometry.coordinates).slice(0,80);
       if(seen.has(id)) return; seen.add(id); feats.push(f); }); });
-    if(have) out.layers[L_.k]={fc:{type:"FeatureCollection",features:feats}, n:feats.length}; });
+    if(have){ out.layers[L_.k]={fc:{type:"FeatureCollection",features:feats}, n:feats.length};
+      if(L_.src==="ca") out.layers[L_.k].cov=caCovAll_(recs.map(r=>r&&r.layers&&r.layers[L_.k]&&r.layers[L_.k].cov)); } });
   return out; }
 async function lioViewRun_(){ if(!lioViewOn||typeof fmap==="undefined"||!fmap) return; if(_lioViewBusy){ _lioViewAgain=true; return; }
   if(fmap.getZoom()<LV_MINZ){ lioStatus_("🌐 Zoom in closer to see the provincial layers here."); return; }
@@ -15872,7 +16048,7 @@ async function lioViewRun_(){ if(!lioViewOn||typeof fmap==="undefined"||!fmap) r
     lioViewData=lioViewMerge_(recs); lioRender_();
     if(!isOffline()) for(let i=0;i<tiles.length;i++){ const T=tiles[i], rec=recs[i]; const miss=want.filter(L_=>!rec.layers[L_.k]); if(!miss.length) continue;
       lioStatus_(`🌐 Fetching the provincial layers here… (${i+1} of ${tiles.length})`);
-      for(const L_ of miss){ try{ const fc=await lioFetchLayer_(L_, T.bbox); rec.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:new Date().toISOString()}; fetched++; }catch(e){ failed++; } }
+      for(const L_ of miss){ try{ const fc=await lioFetchLayer_(L_, T.bbox); rec.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:new Date().toISOString(), cov:fc.cov}; fetched++; }catch(e){ failed++; } }
       try{ Promise.resolve(ldbPut(T.key,rec)).catch(()=>{}); }catch(e){}
       if(!lioViewOn) return; lioViewData=lioViewMerge_(recs); lioRender_(); }
     lioStatus_(failed?`🌐 Some provincial layers didn't come back here (${failed}) — they are asked again next time.`:fetched?"🌐 Provincial layers shown for this area.":"");
@@ -15889,14 +16065,14 @@ function lioTogglesHtml_(){
     /* v565 (Chris, 2026-12-13: "The additional provincial layers should be accessible without needing to go to menu, show more tools"):
        never behind Show all tools now — they sit in "➕ More provincial layers", folded, one tap away */
     const adv="";
-    return (L_.grp||LIO_HD_[L_.k]?`<div class="lvsec">${esc(L_.grp||LIO_HD_[L_.k])}</div>`:"")+`<div class="visrow"${adv}><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)}${n?` <small>(${n})</small>`:got&&on?` <small>(none here)</small>`:""}</span>`+lb+
+    return (L_.grp||LIO_HD_[L_.k]?`<div class="lvsec">${esc(L_.grp||LIO_HD_[L_.k])}</div>`:"")+`<div class="visrow"${adv}><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)}${n?` <small>(${n})</small>`:got&&on&&!(L_.src==="ca"&&!(SRC.layers[L_.k].cov&&SRC.layers[L_.k].cov.ok.length&&!SRC.layers[L_.k].cov.no.length))?` <small>(none${L_.src==="ca"?" mapped":""} here)</small>`:""}${L_.src==="ca"&&on&&got&&SRC.layers[L_.k].cov?`<small class="cacov" style="display:block;white-space:normal;color:${SRC.layers[L_.k].cov.ok.length&&!SRC.layers[L_.k].cov.no.length?"#8fae95":"#ffd24a"}">${esc(caCovTxt_(L_,SRC.layers[L_.k].cov))}</small>`:""}</span>`+lb+
       `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span>`+(L_.shared?`<span class="visdot" role="button" title="Rename or remove" aria-label="Rename or remove ${esc(L_.label)}" onclick="wlEdit_('${L_.shared}')" style="cursor:pointer;background:#16271a;color:#e8f0e6;border-color:#33623a">⋯</span>`:"")+`</div>`+
       /* v545: how many contour heights on the screen (the printed maps have their own choice in the map options) */
       (L_.k==="contour"&&on&&lioLbl.contour!==false?`<div class="visrow" style="padding-left:14px"><span style="flex:1;font-size:12px">Contour height labels</span><select id="lioCtSel" onchange="lioCtSet_(this.value)" style="width:auto;flex:none;font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
         [["fewer","Fewer"],["normal","Normal"],["more","More"]].map(x=>`<option value="${x[0]}"${lioCtLbl===x[0]?" selected":""}>${x[1]}</option>`).join("")+`</select></div>`:""); };
-      const all=LIO_LAYERS.filter(L_=>L_.k!=="towns"&&!L_.shared), base=all.filter(L_=>!L_.lazy), more=all.filter(L_=>L_.lazy), anyOn=more.some(L_=>lioVis[L_.k]);
+      const all=LIO_LAYERS.filter(L_=>L_.k!=="towns"&&!L_.shared), base=all.filter(L_=>!L_.lazy), more=all.filter(L_=>L_.lazy&&L_.src!=="ca"), anyOn=more.some(L_=>lioVis[L_.k]);
       base.sort((a,b)=>LIO_ORD_.indexOf(a.k)-LIO_ORD_.indexOf(b.k));      /* v608: under small headings */
-      return base.map(row).join("")+(more.length?`<details id="lioMore" class="lgroup" style="margin:12px 0 4px"${(_lioMoreOpen||anyOn)?" open":""} ontoggle="_lioMoreOpen=this.open"><summary>➕ More provincial layers — soils, ecology, heritage &amp; planning</summary><div class="lgroup-body"><div class="ls-muted" style="font-size:11px;padding:2px">Each is fetched when you turn it on.</div>`+more.map(row).join("")+`</div></details>`:"")+wlLayersHtml_(row); })()+
+      return base.map(row).join("")+(more.length?`<details id="lioMore" class="lgroup" style="margin:12px 0 4px"${(_lioMoreOpen||anyOn)?" open":""} ontoggle="_lioMoreOpen=this.open"><summary>➕ More provincial layers — soils, ecology, heritage &amp; planning</summary><div class="lgroup-body"><div class="ls-muted" style="font-size:11px;padding:2px">Each is fetched when you turn it on.</div>`+more.map(row).join("")+`</div></details>`:"")+caSectionHtml_(row)+wlLayersHtml_(row); })()+
     `<div class="ls-muted" style="font-size:11px;padding:2px 2px 6px">“Names” shows or hides the names on the map (roads, rivers, lakes, wetlands, lots, contour heights). Tap the map for what's there.</div>`+
     "";
 }
@@ -15923,11 +16099,9 @@ function mapOnlySet_(t){ mapOnly=String(t||""); try{ STORE&&STORE.setItem("fi_ma
 function mapOnlyClear_(){ if(!mapOnly) return; mapOnlySet_(""); toast("Showing every property"); }
 function mapOnlyApply_(){ try{ renderBoundaries(); }catch(e){} try{ renderMapPins(); }catch(e){} try{ if(crewShown&&crewData.length) renderCrewPlots(crewData,true); }catch(e){}
   try{ lioRender_(); }catch(e){} mapOnlyChip_(); try{ const b=$("findShowAll"); if(b) b.style.display=mapOnly?"":"none"; }catch(e){} }
-function mapOnlyChip_(){ let c=$("mapOnlyChip"); const mv=$("mapView"); if(!c&&mv){ c=document.createElement("div"); c.id="mapOnlyChip";
-    c.style.cssText="position:absolute;left:6px;bottom:calc(26px + env(safe-area-inset-bottom));z-index:900;font:12px system-ui;color:#fff;background:rgba(15,30,13,.92);border:1px solid #33623a;padding:5px 8px;border-radius:9px;display:flex;gap:8px;align-items:center;max-width:80%";
-    mv.appendChild(c); }
+function mapOnlyChip_(){ let c=$("mapOnlyChip"); if(!c){ const f=mapFoot_(); if(f){ c=document.createElement("div"); c.id="mapOnlyChip"; f.insertBefore(c,f.firstChild); } }
   if(!c) return; if(!mapOnly){ c.style.display="none"; return; }
-  c.style.display="flex"; c.innerHTML=`<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Only <b>${esc(mapOnly)}</b></span><button type="button" onclick="mapOnlyClear_()" style="flex:none;padding:3px 8px;border-radius:7px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:12px">Show all</button>`; }
+  c.style.display="flex"; c.innerHTML=`<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Only <b>${esc(mapOnly)}</b></span><button type="button" onclick="mapOnlyClear_()" style="flex:none;padding:7px 12px;border-radius:7px;border:1px solid #2f7a44;background:#123a1c;color:#e8f0e6;font:inherit;font-size:13px">Show all</button>`; }
 /* v403: one rail button for the property names and the point symbols — both on, or both off */
 function namesToggle_(){ const on=!(labelVis.ov!==false && labelVis.pts!==false); labelVis.ov=on; labelVis.pts=on; try{ STORE&&STORE.setItem("fi_labelvis",JSON.stringify(labelVis)); }catch(e){}
   try{ ovRender_(); }catch(e){} try{ ftRender_(); }catch(e){} const el=$("ovLblChk"); if(el) el.checked=on; namesBtn_(); toast(on?"Property names and points shown":"Property names and points hidden"); }
@@ -16094,7 +16268,7 @@ function twMapRender_(fromFetch){
 function lioLayerVis_(){ if(!lioLayer||!fmap) return; const d=mapDetail_(); try{ const pane=fmap.getPane("lioPane"); if(pane) pane.style.display=d?"":"none"; }catch(e){} }
 function lioRender_(){
   const box=$("lioToggles"); if(box) box.innerHTML=lioTogglesHtml_();
-  { const sm=$("lvSumLio"); if(sm){ const on=LIO_LAYERS.filter(L_=>L_.k!=="towns"&&lioVis[L_.k]).length; sm.textContent=!propActiveTract_()&&!lioViewOn?"No property chosen":"Lots, roads, water, wetlands, contours · "+(on?on+" on":"all off"); } }
+  { const sm=$("lvSumLio"); if(sm){ const on=LIO_LAYERS.filter(L_=>L_.k!=="towns"&&lioVis[L_.k]).length; sm.textContent=!propActiveTract_()&&!lioViewOn?"No property chosen":"Lots, roads, water, wetlands, contours, regulated areas · "+(on?on+" on":"all off"); } }
   { const st0=$("lioStatus"); if(st0 && (propActiveTract_()||lioViewOn) && /class="lio-none"/.test(st0.innerHTML||"")) st0.innerHTML=""; }      /* the note below goes once a property is chosen */
   if(!propActiveTract_() && !lioViewOn){ const st=$("lioStatus"); if(st) st.innerHTML=`<span class="lio-none" style="font-size:14px;color:#e8d8a8">No property chosen. Choose one in 🏠 Property (on the map) to see its provincial layers, or turn on “Show wherever I look”.</span>`; }      /* v565 */
   { const a=$("lioActive"), t0=propActiveTract_(); if(a) a.innerHTML=t0?`<div style="display:flex;align-items:center;gap:8px;margin:4px 0 6px;padding:7px 9px;border:1px solid #2f7a44;border-radius:9px;background:#10240f"><span style="flex:1;min-width:0;font-size:14px;color:#eafae8">Showing <b>${esc(t0)}</b></span><button type="button" onclick="propUnselect_()" style="flex:none;width:auto;margin:0;padding:8px 12px;border-radius:8px;border:1px solid #7a5a2f;background:#2a1f12;color:#f3e2c8;font:600 14px system-ui">✕ Unselect</button></div>`:""; }      /* v562 */
@@ -16106,18 +16280,17 @@ function lioRender_(){
   lioLayer.clearLayers(); propLineLayer.clearLayers();
   const t=propActiveTract_(), SRC=lioSrc_();      /* v553: the property's copy, or the map view's */
   let any=false;
-  if(SRC) LIO_LAYERS.forEach(L_=>{ const d=SRC.layers[L_.k]; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc||!d.fc.features.length) return; if(!L_.shared) any=true;      /* v442: towns are names on the zoomed-out map now (twMapRender_), gone when zoomed in */
+  if(SRC) LIO_LAYERS.forEach(L_=>{ const d=SRC.layers[L_.k]; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc||!d.fc.features.length) return; if(!L_.shared&&L_.src!=="ca") any=true;      /* v442: towns are names on the zoomed-out map now (twMapRender_), gone when zoomed in */
     const st=Object.assign({pane:"lioPane",renderer:lioRenderer,interactive:false}, LIO_STYLE[L_.k]);
+    if(L_.src==="ca"){      /* v665: filled shapes, then their outer edges only */
+      L.geoJSON(d.fc,{renderer:lioRenderer, style:()=>Object.assign({},st,{stroke:false}), interactive:false, pane:"lioPane"}).addTo(lioLayer);
+      const ed=caEdges_(d.fc.features); if(ed.length) L.polyline(ed,Object.assign({},st,{fill:false})).addTo(lioLayer); return; }
     L.geoJSON(d.fc,{renderer:lioRenderer, filter:L_.k==="building"?lioBldgShown_:undefined, style:f=>{ if(L_.k==="water"&&/intermit/i.test(String(f.properties&&f.properties.PERMANENCY||""))) return Object.assign({},st,{dashArray:"5 4"}); return st; },
       pointToLayer:(f,ll)=>{ if(L_.k==="towns"){ const m=L.circleMarker(ll,Object.assign({radius:6},st)); try{ m.bindTooltip(String((f.properties||{}).NAME||""),{permanent:true,direction:"right",offset:[6,0],className:"town-tip"}); }catch(e){} return m; } return L.circleMarker(ll,L_.shared?Object.assign({},st,{radius:5,fillOpacity:0.9}):Object.assign({radius:3},st)); }, interactive:false, pane:"lioPane"}).addTo(lioLayer); });
   const p=propGet_(t);
   if(p&&Array.isArray(p.boundary)&&p.boundary.length) bndShow_(p.tract||propActiveTract_(),p.boundary).forEach(r=>L.polygon(r,{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,fill:false,interactive:false}).addTo(propLineLayer));
   else if(t) ovAutoOutline_(t).forEach(r=>L.polygon(r,{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,fill:false,interactive:false}).addTo(propLineLayer));      // v432
-  let at=$("lioAttrib");
-  if(!at){ const mv=$("mapView"); if(mv){ at=document.createElement("div"); at.id="lioAttrib";
-    at.style.cssText="position:absolute;left:6px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:900;font:10px system-ui;color:#fff;background:rgba(0,0,0,.45);padding:2px 5px;border-radius:4px;pointer-events:none;max-width:70%";
-    at.textContent=LIO_ATTRIB; mv.appendChild(at); } }
-  if(at) at.style.display=any?"block":"none";
+  const cred=caCredits_(SRC), at=mapCred_("lioAttrib"); if(at){ at.textContent=(cred.length?(any?"Ontario (Open Government Licence), ":"")+cred.join(", ")+" · credits in ◫ Layers.":LIO_ATTRIB)+" "; at.style.display=any||cred.length?"inline":"none"; mapFootPlace_(); }      /* v665: + the authorities' */
   lioLabels_(); lioLayerVis_(); try{ namesBtn_(); }catch(e){} try{ mapOnlyChip_(); }catch(e){}
   try{ ovRender_(); }catch(e){}
   try{ mnRender_(); }catch(e){}
@@ -16197,6 +16370,8 @@ function lioPlainRows_(k, pr){ const v=f=>{ const x=pr[f]; return (x==null||Stri
     case "ppark": add("Name",v("PROTECTED_AREA_NAME_ENG")&&lioTc_(v("PROTECTED_AREA_NAME_ENG")).replace(/\s*\([^)]*\)\s*$/,"")); add("Class",v("PROVINCIAL_PARK_CLASS_ENG")); return rows;
     case "cres": add("Name",v("PROTECTED_AREA_NAME_ENG")&&lioTc_(v("PROTECTED_AREA_NAME_ENG"))); return rows;
     case "ca": add("Name",v("COMMON_NAME")||v("LEGAL_NAME")); return rows;
+    case "deer": { const t=v("WILDLIFE_ACTIVITY_TYPE"); add("Type",/Yard/i.test(t)?"Deer yard (core winter shelter)":/Wintering/i.test(t)?"Deer wintering area":t); add("Mapped",v("LOCATION_ACCURACY")); const d=+v("VERIFICATION_STATUS_DATE"); add("Checked",d>0?new Date(d).getUTCFullYear()+"":""); return rows; }
+    case "careg": case "caflood": case "cawet": case "caslope": case "wellhead": case "hva": case "sgra": add("Authority",v("AUTHORITY")); add("Around",v("AROUND")); add("Zone",v("ZONE")); add("Score (10 = most at risk)",v("SCORE")); add("Because of",v("BECAUSE_OF")); add("Mapping",v("MAPPED")); return rows;
   }
   /* any other layer: its fields in words, without the bookkeeping */
   Object.keys(pr).filter(f=>!/^(OGF_ID|OBJECTID|FID|Shape.*|GlobalID|.*_ID|UNIT|REGIONS_|PHYSIO_POLY_|AREA|PERIMETER|SYSTEM_.*|.*_DATE)$/i.test(f)&&v(f)!=="").forEach(f=>add(LIO_FLD[f]||lioTc_(f.replace(/_/g," ")),v(f)));
@@ -16211,11 +16386,11 @@ function lioHits_(ll){ const out=[]; const SRC=lioSrc_(); if(!SRC||!fmap) return
       lioLines_(f).forEach(l=>{ for(let i=1;i<l.length;i++){ const dd=segD(tp,fmap.latLngToContainerPoint(l[i-1]),fmap.latLngToContainerPoint(l[i])); if(dd<=TOL&&(!best||dd<best.dist)) best={f,dist:dd}; } }); });
     if(best){ const pr=best.f.properties||{}, rows=lioPlainRows_(L_.k, pr);
       if(L_.k==="roads"){ const nm=rnNameAt_(tp,TOL+8); if(nm) rows.unshift(["Name",nm]); else if(nm===null && !isOffline()) rows.unshift(["Name","looking it up — tap again in a moment"]); }      /* v568 */
-      out.push({label:L_.label, rows, shared:!!L_.shared}); } });
+      out.push({label:L_.label, rows, shared:!!L_.shared, ca:L_.src==="ca"?pr.AUTHORITY||"?":""}); } });
   return out; }
 let _lioHere={prov:true, own:false};      /* v602: whose layers the last tap found — the heading and the province's credit follow it */
-function lioHereHtml_(ll, folded){ const hits=lioHits_(ll); if(!hits.length) return ""; _lioHere={prov:hits.some(h=>!h.shared), own:hits.some(h=>h.shared)};
-  const body=hits.map(h=>`<div style="margin-top:6px"><b style="font-size:11px">${esc(h.label)}</b>`+(h.rows.length?`<table style="border-collapse:collapse;font-size:11px;width:100%">`+h.rows.map(([k,v])=>`<tr><td style="color:#5a7a62;padding:0 8px 0 0;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="vertical-align:top">${esc(v)}</td></tr>`).join("")+`</table>`:`<div style="font-size:11px;color:#5a7a62">no details</div>`)+`</div>`).join("");
+function lioHereHtml_(ll, folded){ const hits=lioHits_(ll); if(!hits.length) return ""; _lioHere={prov:hits.some(h=>!h.shared&&!h.ca), own:hits.some(h=>h.shared||h.ca), ca:hits.map(h=>h.ca).filter((x,i,a)=>x&&a.indexOf(x)===i)};
+  const body=hits.map(h=>`<div style="margin-top:6px"><b style="font-size:11px">${esc(h.label)}</b>`+(h.rows.length?`<table style="border-collapse:collapse;font-size:11px;width:100%">`+h.rows.map(([k,v])=>`<tr><td style="color:#5a7a62;padding:0 8px 0 0;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="vertical-align:top">${esc(v)}</td></tr>`).join("")+`</table>`:`<div style="font-size:11px;color:#5a7a62">no details</div>`)+`</div>`).join("")+(_lioHere.ca.length?`<div style="font-size:11px;color:#7a4a00;margin-top:6px">${esc(CA_GUIDE_)}</div><div style="font-size:9px;color:#7a8a7e;margin-top:4px">${Object.values(CA_WHO_).filter(w=>_lioHere.ca.indexOf(w.name)>=0).map(w=>esc(w.credit)).join("<br>")}</div>`:"");
   return folded?`<details style="margin-top:10px;border-top:1px solid #cfe0d2;padding-top:4px"><summary style="cursor:pointer;font-size:11px;color:#5a7a62">${_lioHere.own?"Map layers":"Provincial layers"} here (${hits.length})</summary>${body}</details>`:body; }
 /* a tap that only closes the popup open at the time does not open the provincial one (lots cover all the land) */
 let _lioPopOpenAt=0;
@@ -16235,7 +16410,7 @@ function lblReg_(){ let sig=""; try{ const c=fmap.getCenter(), sz=fmap.getSize()
   if(LBL_REG.sig!==sig){ LBL_REG.sig=sig; LBL_REG.boxes=[]; lblChrome_(); } return LBL_REG; }
 /* the buttons and panels over the map are taken too, so no name sits under the rail, the zoom buttons or the bottom bar */
 function lblChrome_(){ try{ const mc=fmap.getContainer().getBoundingClientRect();
-  document.querySelectorAll("#mapView .map-rail, #mapView .map-drop, #mapView .map-chips > *, #mapView .leaflet-control-container .leaflet-control, #mapView .map-legend, #lioAttrib").forEach(el=>{
+  document.querySelectorAll("#mapView .map-rail, #mapView .map-drop, #mapView .map-chips > *, #mapView .leaflet-control-container .leaflet-control, #mapView .map-legend, #mapFoot > *").forEach(el=>{
     const r=el.getBoundingClientRect(); if(!r.width||!r.height||getComputedStyle(el).display==="none") return;
     LBL_REG.boxes.push({x0:r.left-mc.left, x1:r.right-mc.left, y0:r.top-mc.top, y1:r.bottom-mc.top, cx:0, cy:0, owner:"ui", rank:9, txt:""}); }); }catch(e){} }
 function lblClear_(owner){ const R=lblReg_(); R.boxes=R.boxes.filter(b=>b.owner!==owner); }
@@ -17610,11 +17785,22 @@ function terMoreHtml_(){ const row=(id,t,on,f)=>`<div class="visrow" id="${id}">
     (TERR.con?`<div class="map-field"><label>Height between the lines</label><div id="tconSteps" style="display:flex;gap:6px">${TCON_STEPS.map(s=>`<button type="button" aria-pressed="${s===TERR.conInt}" onclick="tconSet_(${s})" style="flex:1;margin:0;padding:10px 2px;text-align:center;font-size:14px;border-radius:8px;border:1px solid ${s===TERR.conInt?"#8fe6a0;background:#1f6b34;color:#fff;font-weight:700":"#33623a;background:#16271a;color:#e8f0e6"}">${s} m</button>`).join("")}</div>
       <label for="tconOwn">Or type your own, in metres</label><input id="tconOwn" type="text" inputmode="decimal" value="${tconTxt_(TERR.conInt)}" onchange="tconSet_(this.value)" onkeydown="if(event.key==='Enter')this.blur()" style="font-size:16px;padding:8px;border-radius:8px;border:1px solid ${own?"#8fe6a0":"#33623a"};background:#16271a;color:#e8f0e6"></div><div class="ls-muted" style="font-size:11px;line-height:1.45;padding:2px">Every fifth line is heavier and carries its height above sea level. Farther out only the heavier lines show. Lines closer than 1 m can follow small bumps that are not real.</div>`:""); }
 function imgCredit_(src){
-  let el=$("imgCredit");
-  if(!el){ const mv=$("mapView"); if(!mv) return; el=document.createElement("div"); el.id="imgCredit";
-    el.style.cssText="position:absolute;right:66px;bottom:calc(4px + env(safe-area-inset-bottom));z-index:900;font:9px system-ui;color:#fff;background:rgba(0,0,0,.4);padding:1px 4px;border-radius:3px;pointer-events:none"; mv.appendChild(el); }
-  el.textContent="Imagery: "+(src.credit||src.name)+(TERR.on||TERR.tree||TERR.con?" · Ground: Ontario lidar":"");
+  const el=mapCred_("imgCredit"); if(!el) return;
+  el.textContent="Imagery: "+(src.credit||src.name)+(TERR.on||TERR.tree||TERR.con?" · Ground: Ontario lidar":""); mapFootPlace_();
 }
+/* v666 (Chris, 2026-12-29: "I think there might be message beneath the create inventory plot"): it was the map's credit line. The provincial
+   credit, the photo's credit and "Only … · Show all" each had a fixed place at the bottom, under the orange button. They now share one
+   place, #mapFoot, which stands above whatever is in the button's place; the Key and the chips move up by as much as they need. */
+function mapFoot_(){ let f=$("mapFoot"); if(f) return f; const mv=$("mapView"); if(!mv) return null;
+  f=document.createElement("div"); f.id="mapFoot"; mv.appendChild(f);
+  try{ const ro=new ResizeObserver(()=>mapFootPlace_()); ro.observe($("mapDrop")); ro.observe(f); }catch(e){} return f; }
+function mapCred_(id){ let el=$(id); if(el) return el; const f=mapFoot_(); if(!f) return null;
+  let c=$("mapCred"); if(!c){ c=document.createElement("div"); c.id="mapCred"; f.appendChild(c); }
+  el=document.createElement("span"); el.id=id; if(id==="lioAttrib") c.insertBefore(el,c.firstChild); else c.appendChild(el); return el; }
+function mapFootPlace_(){ try{ const f=$("mapFoot"), mv=$("mapView"), d=$("mapDrop"); if(!f||!mv||!mv.offsetHeight) return;
+  const dh=d&&d.offsetHeight?d.offsetHeight+10:0, foot=dh?dh+"px":"env(safe-area-inset-bottom)";
+  if(mv.style.getPropertyValue("--foot")!==foot) mv.style.setProperty("--foot",foot);
+  const lift=dh&&f.offsetHeight?Math.max(0,dh+4+f.offsetHeight+6-74)+"px":"0px"; if(mv.style.getPropertyValue("--lift")!==lift) mv.style.setProperty("--lift",lift); }catch(e){} }
 function imgRender_(){
   try{ ["photo","fill"].forEach(k=>{ const el=$("alpha_"+k), lab=$("alpha_"+k+"_v"); if(el) el.value=MAP_ALPHA[k]; if(lab) lab.textContent=MAP_ALPHA[k]+"%"; }); }catch(e){}
   const nm=$("imgName"); if(nm) nm.textContent=imgSource_().name;
@@ -19498,7 +19684,7 @@ function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{
       else if(g.type==="Polygon") G={t:"MULTIPOLYGON",c:[g.coordinates.map(r=>r.map(ll))]};
       else if(g.type==="MultiPolygon") G={t:"MULTIPOLYGON",c:g.coordinates.map(p=>p.map(r=>r.map(ll)))};
       if(!G) return; if(!gt) gt=G.t; if(G.t!==gt) return;
-      const v=gxScalar_(f.properties||{}); if(k==="roads"&&v.STREET_NAME===undefined) v.STREET_NAME="";      /* v545: always there, for the label */
+      const v=gxScalar_(f.properties||{}); if(k==="roads"&&v.STREET_NAME===undefined) v.STREET_NAME=""; if(def.src==="ca"){ v.NOTE=CA_GUIDE_; v.CREDIT=(Object.values(CA_WHO_).find(w=>w.name===v.AUTHORITY)||{}).credit||""; }      /* v545: always there, for the label */
       Object.keys(v).forEach(c=>{ if(cols.indexOf(c)<0) cols.push(c); }); rows.push({g:G, v}); });
     if(rows.length) L.push({name:"prov_"+k, title:def.label, gtype:gt, cols, rows, desc:def.label+" — "+(def.shared?"map layer added in the app":def.src==="pc"?"Statistics Canada":"Ontario GeoHub (LIO)")}); });
   return L; }
@@ -23038,6 +23224,7 @@ function spSpacing_(){ const mode=_sp.mode||"density", v=parseFloat(_sp.val);
 function spPreview_(){ spTmpClear_(); if(!_sp||!_sp.area) return; const s=spSpacing_();
   try{ _sp.area.polys.forEach(pg=>_spTmp.push(L.polygon(pg,{color:"#ffd24a",weight:3,fill:false,interactive:false}).addTo(fmap))); }catch(e){}
   _sp.grid=[]; if(splOn_()){ splMake_(); splShow_(); } else if(s>=2){ const ox=_sp.ox*s, oy=_sp.oy*s; _sp.grid=spGrid_(_sp.area.polys, s, ox, oy, spEdge_()); }
+  spBufShow_();
   const many=_sp.grid.length>3000;
   if(!many) try{ _sp.grid.forEach((q,i)=>_spTmp.push(L.circleMarker(q,{radius:4,color:"#1c2b1e",weight:1.5,fillColor:"#ffd24a",fillOpacity:1,interactive:false}).addTo(fmap))); }catch(e){}
   spBar_(); }
@@ -23177,6 +23364,14 @@ function splMake_(){ const j=_sp.lid, A=_sp.area, s=spSpacing_(), m2=spHa_(A.pol
 /* the area by SPL_BANDS, on spots of its own that stay put, so the shares and the colours do not change from draw to draw */
 function splParts_(m2){ const j=_sp.lid, e=spEdge_(); if(j.K&&j.K.edge===e) return j.K; let step=Math.max(5,Math.sqrt(m2/1500)), C=[]; for(let t=0;t<5&&C.length<100;t++,step/=2) C=spGrid_(_sp.area.polys,step,step/2,step/2,e); step*=2;
   const F=C.map(q=>splAt_(j.G,q[0],q[1])), share=SPL_BANDS.map((b,k)=>F.filter(f=>f.k===k).length/(C.length||1)); return j.K={edge:e,step,C,F,share}; }
+/* v668 (Chris, 2026-12-29: "Can you add an ability for the user to enter a buffer inside the compartment to avoid placing plots inside it?"): the edge distance of v469,
+   named a buffer, shaded on the map, with how much of the area it leaves out. The measuring is spGrid_'s, as before: from every line of the outline, holes too. */
+function spBufTxt_(){ const E=spEdge_(), A=_sp&&_sp.area; if(!E||!A) return ""; let b=_sp.buf; if(!b||b.A!==A||b.E!==E){ const st=Math.max(2,Math.sqrt(spHa_(A.polys)*1e4/2500)), n=e=>spGrid_(A.polys,st,st/2,st/2,e).length; b=_sp.buf={A,E,out:1-n(E)/(n(0)||1)}; }
+  const p=Math.round(b.out*100); return `<div id="spBufOut" style="font-size:12px;color:${p>=50?"#ffd24a":"#a9c9b0"}"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#ff6b5e;margin-right:6px;vertical-align:-1px"></i>${b.out>=1?"The buffer covers the whole area. Choose a smaller one.":`Leaves out ${p<1?"under 1":p} % of the area. The plots then describe the inside, not the edge.`}</div>`; }
+function spBufShow_(){ const E=spEdge_(), polys=_sp.area.polys; if(!E||!fmap||!window.L) return; try{ let a=90,b=180,c=-90,d=-180; polys.forEach(pg=>pg[0].forEach(q=>{ a=Math.min(a,q[0]); c=Math.max(c,q[0]); b=Math.min(b,q[1]); d=Math.max(d,q[1]); }));
+    const P=cgProj_(a,b), e=P.xy([c,d]), k=Math.min(4,1200/Math.max(e[0],e[1])), cv=document.createElement("canvas"), x=cv.getContext("2d"); cv.width=Math.ceil(e[0]*k); cv.height=Math.ceil(e[1]*k);
+    const draw=()=>{ x.beginPath(); polys.forEach(pg=>pg.forEach(r=>{ r.forEach((q,i)=>{ const z=P.xy(q); x[i?"lineTo":"moveTo"](z[0]*k,(e[1]-z[1])*k); }); x.closePath(); })); }; draw(); x.clip("evenodd"); draw(); x.lineWidth=2*E*k; x.lineJoin="round"; x.strokeStyle="#ff6b5e"; x.stroke();
+    const m=L.imageOverlay(cv.toDataURL(),[[a,b],[c,d]],{interactive:false,opacity:.5}).addTo(fmap); m._buf=true; _spTmp.push(m); }catch(e){} }
 /* the parts of the area in their colours, under the points */
 function splShow_(){ const j=_sp.lid&&_sp.lid.T&&_sp.lid.K, C=j&&j.C, polys=_sp.area.polys; if(!C||!C.length||!fmap||!window.L) return; try{ let a=90,b=180,c=-90,d=-180; polys.forEach(pg=>pg[0].forEach(q=>{ a=Math.min(a,q[0]); c=Math.max(c,q[0]); b=Math.min(b,q[1]); d=Math.max(d,q[1]); }));
     const P=cgProj_(a,b), e=P.xy([c,d]), k=Math.min(4,1200/Math.max(e[0],e[1])), cv=document.createElement("canvas"), x=cv.getContext("2d"), at=q=>{ const z=P.xy(q); return [z[0]*k,(e[1]-z[1])*k]; }, w=j.step*k; cv.width=Math.ceil(e[0]*k); cv.height=Math.ceil(e[1]*k);
@@ -23204,7 +23399,7 @@ function spExport_(gid, fmt, G0){ const G=G0||spGrids_().find(x=>x.gid===gid); i
 function spBarDraw_(){ spBar_(); }
 function spBar_(){ if(!_sp) return;
   let bar=$("spBar")||_spBarEl; if(!bar){ bar=document.createElement("div"); bar.id="spBar"; document.body.appendChild(bar); } _spBarEl=bar; try{ document.body.classList.add("bar-open","pw-open"); }catch(e){}
-  bar.style.cssText="position:fixed;left:8px;right:8px;bottom:10px;z-index:5450;max-height:"+(_sp.step==="set"&&splOn_()?"62vh":"50vh")+";overflow-y:auto;background:rgba(16,36,15,.97);border:1px solid #4caf50;border-radius:12px;padding:10px;color:#eafae8;font:13px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.5)";
+  bar.style.cssText="position:fixed;left:8px;right:8px;bottom:10px;z-index:5450;max-height:"+(_sp.step==="set"?splOn_()?"62vh":"57vh":"50vh")+";overflow-y:auto;background:rgba(16,36,15,.97);border:1px solid #4caf50;border-radius:12px;padding:10px;color:#eafae8;font:13px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.5)";
   const B=(fn,label,main,dis)=>`<button type="button" class="btn ${main?"submit":"ghost"}" ${dis?"disabled":""} style="flex:1;min-width:0;padding:9px 6px;font-size:13px" onclick="${fn}">${label}</button>`;
   const chip=(k,v,label,on)=>`<button type="button" onclick="spSet_('${k}','${v}')" style="padding:6px 9px;margin:0 4px 4px 0;border-radius:14px;border:1px solid ${on?"#ffd24a":"#2f7a44"};background:${on?"#3a3410":"#123a1c"};color:${on?"#ffd24a":"#e8f0e6"};font-size:13px">${label}</button>`;
   const head=t=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1;font-size:15px">${t}</b><button type="button" class="bbar-q" onclick="helpOne_('sample')" title="What does this do?">?</button><button type="button" onclick="spClose_()" title="Close" style="border:0;background:none;color:#a9c9b0;font-size:20px;line-height:1;padding:0 4px">✕</button></div>`;
@@ -23226,7 +23421,7 @@ function spBar_(){ if(!_sp) return;
       `<div style="display:flex;gap:4px;margin-bottom:6px">${(ld?[["num","How many"]]:[]).concat([["density","Points per ha"],["spacing","Spacing"],["pct","% of area"]]).map(([k,l])=>`<button type="button" onclick="spSet_('mode','${k}')" style="flex:1;padding:7px 4px;border-radius:8px;border:1px solid ${m===k?"#4caf50":"#2a4030"};background:${m===k?"#1f5a2c":"#14201a"};color:#e8f0e6;font-size:12px">${l}</button>`).join("")}</div>`+
       `<div>${opts.map(([v,l])=>chip("val",v,l,String(_sp.val)===v)).join("")}<input type="number" inputmode="decimal" min="0" step="any" placeholder="${m==="num"?"other":m==="spacing"?"other m":m==="density"?"other /ha":"other %"}" value="${opts.some(o=>o[0]===String(_sp.val))?"":esc(_sp.val||"")}" onchange="spSet_('val',this.value)" style="width:90px;font-size:15px;padding:5px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div>`+
       (m==="pct"?`<div style="font-size:12px;color:#cfe3d2;margin:2px 0 4px">Plot size: ${[["10","10 m² (regen)"],["100","100 m²"],["400","400 m²"]].map(([v,l])=>chip("plot",v,l,String(_sp.plot||"10")===v)).join("")}</div>`:"")+
-      `<div style="font-size:12px;color:#cfe3d2;margin:4px 0 2px">Keep from the edge: ${[["0","None"],["10","10 m"],["20","20 m"],["30","30 m"]].map(([v,l])=>chip("edge",v,l,String(_sp.edge||"0")===v)).join("")}<input id="spEdgeOther" type="number" inputmode="decimal" min="0" step="any" placeholder="other m" value="${["0","10","20","30"].includes(String(_sp.edge||"0"))?"":esc(_sp.edge)}" onchange="spSet_('edge',this.value)" style="width:80px;font-size:15px;padding:5px;border-radius:8px;border:1px solid #33623a;background:#16271a;color:#e8f0e6"></div>`+
+      `<div id="spBuf" style="font-size:13px;color:#cfe3d2;margin:6px 0 2px;line-height:1.5"><b>Buffer inside the edge</b> (no points in this strip)<br>${[["0","None"],["10","10 m"],["20","20 m"],["30","30 m"]].map(([v,l])=>chip("edge",v,l,String(_sp.edge||"0")===v)).join("")}<span style="white-space:nowrap"><input id="spEdgeOther" type="number" inputmode="decimal" min="0" step="any" aria-label="Your own buffer in metres" placeholder="your own" value="${["0","10","20","30"].includes(String(_sp.edge||"0"))?"":esc(_sp.edge)}" onchange="spSet_('edge',this.value)" style="width:92px;font-size:15px;padding:5px;border-radius:8px;border:1px solid ${["0","10","20","30"].includes(String(_sp.edge||"0"))?"#33623a":"#ffd24a"};background:#16271a;color:#e8f0e6"> m</span>${spBufTxt_()}</div>`+
       `<div style="margin:6px 0;padding:8px;border-radius:8px;background:#0f2412;border:1px solid #2a4030;font-size:13px${ld&&n&&m==="num"?";display:none":""}">${ld?(n?`<b style="font-size:16px;color:#ffd24a">${n.toLocaleString()}</b> point${n===1?"":"s"} · ${(n/ha).toFixed(n/ha<10?1:0)}/ha${spEdge_()?` · ${spEdge_()} m in from the edge`:""}`:lj&&lj.many?"That is too many points to spread by lidar. Choose fewer, or use the even grid":lj&&lj.none?"No room inside"+(spEdge_()?" "+spEdge_()+" m from the edge. Choose less edge distance":""):s>0?"Waiting for the lidar":"Choose how many points"):s>0?`<b style="font-size:16px;color:#ffd24a">${n.toLocaleString()}</b> point${n===1?"":"s"} · <b>${s.toFixed(1)} m</b> apart · ${per.toFixed(per<10?1:0)}/ha${spEdge_()?` · ${spEdge_()} m in from the edge`:""}${n>3000?" · too many to preview":""}`:"Choose a density, a spacing or a %"}${!ld&&s>0&&!n?`<div style="color:#ffd24a;margin-top:3px">No grid point falls inside${spEdge_()?" "+spEdge_()+" m from the edge — less edge distance,":" —"} closer spacing, or 🎲</div>`:""}</div>`+
       `<div style="display:flex;gap:6px">`+B("spMake_()","✓ Make points",true,!n)+B("spReroll_()",ld?"🎲 New draw":"🎲 New start",false,ld?!n:!(s>0))+B("_sp.step='pick';_sp.area=null;spTmpClear_();spBar_()","◂ Back")+`</div>`+(ld?splHtml_():"")+
       `<div style="color:#8fae95;font-size:11px;margin-top:6px;line-height:1.4">${ld?"🎲 draws the spots again by chance. Numbers follow a short walk from the north-west.":"🎲 shifts the grid to a new random start. Rows run west–east; numbers follow the walking order (snaking down the rows from the north-west)."} Every crew device gets them; tap a point → Place plot here. Your choices are kept for next time. Layers → 📍 Plots and compartments → ⊞ Sample points switches them on/off or removes them.</div>`; }
