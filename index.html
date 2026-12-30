@@ -906,6 +906,7 @@ try{ (function(){
       <div><label>Stand age — from compartment <span class="code">AGE</span></label><input id="AGE" type="number" inputmode="numeric" min="0" max="400" step="1" placeholder="auto from boundary"></div>
       <div><label>CAI <span class="code">CAI</span></label><select id="CAI"></select></div>
       <div class="full"><label>Crown closure — % of sky obscured by vegetation measured at eye level <span class="code">CC</span></label><select id="CC"></select></div>
+      <div class="full" id="cclBox" style="grid-column:1/-1"></div>
     </div></div>
   </details>
 
@@ -1688,7 +1689,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-29 · v669";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-30 · v670";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -3118,6 +3119,7 @@ function collect(){
   d.HTSPP=spv(d.HTSPP);
   d.GRNDSPEC = getGround().join("; ");
   d.INANALYSIS = plotInAnalysis||"Y"; const hl_=htlSend_(d.HT); if(hl_) d._htl=hl_;      // v663
+  { const cl_=cclSend_(d.CC); if(cl_) d._ccl=cl_; }      // v670
   [...treeRows.children].forEach((r,k)=>{ const i=k+1;
     d[`T${i}SP`]=spv(r.querySelector(".t_sp").value); d[`T${i}S`]=r.querySelector(".t_s").value;
     d[`T${i}Q`]=r.querySelector(".t_q").value; d[`T${i}QL`]=r.querySelector(".t_ql").value;
@@ -3178,7 +3180,7 @@ function loadPlot(d){
   const map={adrgn:"ADRGN",eargn:"EARGN",shrub:"SHRUB"};
   for(const kind in map){ const pre=map[kind]; $(PAIR[kind].el).innerHTML="";
     for(let i=1;i<=5;i++){ const sp=d[pre+"SP"+i],n=d[pre+"N"+i]; if(sp||n) addPair(kind,{sp:(kind==="shrub"?sp:codeFor(sp)),n}); } }
-  setSel($("HTSPP"), codeFor(d.HTSPP||"")); htlSet_(d._htl&&d._htl.no?d._htl:htlOf_(d));
+  setSel($("HTSPP"), codeFor(d.HTSPP||"")); htlSet_(d._htl&&d._htl.no?d._htl:htlOf_(d)); cclSet_(d._ccl&&d._ccl.no?d._ccl:cclOf_(d));
   updateTally();
 }
 
@@ -3897,6 +3899,7 @@ function grabPlot(i,mode){
       else setField($(f), d[f]!==undefined?d[f]:"");
     });
   }
+  if(cclOf_(d)) setField($("CC"),""); cclSet_(null);      // v670: the same for canopy closure
   if(htlOf_(d)) setField($("HT"),""); htlSet_(null);      // v663: a height the lidar gave for another spot is not this plot's
   standChanged_();   // keeps the automatic plot number AND redraws the stand-dependent ground marks
   updateTally(); autoGPS();                                   // recapture GPS at the new spot
@@ -4582,7 +4585,7 @@ function nextPlot(){
   standSelect(); setSel($("STANDID"), carryStand);                 // carry the prior plot's stand forward
   tractSelect(); setSel($("TRACT"), tract===ADD_TRACT?"":tract);   // carry the prior plot's tract forward
   { const ht=$("HTSPP"); if(ht) sppSelect(ht); }                   // rebuild so most-used species stay at the top
-  htSelect_($("HT")); htlSet_(null);                               // refresh height order from latest usage
+  htSelect_($("HT")); htlSet_(null); cclSet_(null);                               // refresh height order from latest usage
   defaultNoneFields_();   // pest / disease / SAR / invasive fields default to None
   plotInAnalysis="Y";   // a fresh plot starts included
   setField($("PLOTNUM"), nextPlotFor(carryStand)); try{ delete $("PLOTNUM").dataset.touched; }catch(e){} renderGround([]); currentPhotoNames=[]; clearPhotos(); setNow(); updateTally(); autoGPS(); updateHdrAt_(); updateMoveBtn_();
@@ -11042,6 +11045,7 @@ function plotCardHtml_(p, an){
   // Sample tree
   let sample=""; Object.keys(PLOTCARD_SAMPLE_).forEach(k=>{ if(pcHas_(p[k])) sample+=pcRow_(PLOTCARD_SAMPLE_[k], pcVal_(p[k])); });
   { const x=htlOf_(p); if(x) sample+=`<div style="padding:4px 0;color:#f0d48a;font-size:13px">${htlFrom_(x,p.HT)}</div>`; }      // v663
+  { const x=cclOf_(p); if(x) sample+=`<div style="padding:4px 0;color:#f0d48a;font-size:13px">Crown closure: ${cclFrom_(x,p.CC)}</div>`; }      // v670
   // SAR & invasives (only observed)
   let sar=""; Object.keys(PLOTCARD_SAR_).forEach(k=>{ if(pcHas_(p[k])) sar+=pcRow_(PLOTCARD_SAR_[k], pcVal_(p[k])); });
   if(Array.isArray(p._filled)&&p._filled.length) sar+=`<div style="padding:4px 0;color:#f0d48a;font-size:13px">Filled in from the tally: ${esc(p._filled.map(gapSetTxt_).join(" · "))}</div>`;
@@ -12773,7 +12777,7 @@ const HELP_ROWS=[
   ["count","#️⃣","Count","How many plots and reference points there are: everything on the map, just what's on the screen, inside a compartment you tap, or inside an area you draw — with the area and plots per hectare."],
   ["flow","💧","Water flow downhill (◫ Layers → ⛰ Shape of the ground)","Tap a spot on the map and a blue line shows the way water would run downhill from there. Choose how far to follow it: 100 m, 250 m, 500 m, 1 km, or type your own, up to 2 km. Where the ground makes a real hollow the line stops, because water would gather there; you can carry on past it. A dashed orange piece crosses raised ground such as a road or trail: the lidar cannot see culverts, so look for one there. It follows the shape of the ground only, not soil, rain or underground drains. For looking only: nothing is saved and no plot or report changes. It needs signal."],
   ["lidarmap","🌲","Tree height colours and contour lines (◫ Layers → ⛰ Shape of the ground)","Two layers from the province's lidar. The colours show how tall the trees are, from pale yellow (short) to dark purple (tall); ground under 2 m is left clear. The contour lines join places of the same height above sea level: choose 0.5, 1, 2 or 5 m between them, or type your own. Every fifth line is heavier and carries its height. For looking only: nothing is saved and no plot or report changes. They need signal the first time you look at a place."],
-  ["lidar","🌲","Tree height, tree cover and ground elevation (◫ Layers → ⛰ Shape of the ground)","How tall the trees are, how much of the ground is under trees, or how high the ground is above sea level, by the province's lidar, measured by laser from an aircraft. Choose one, then tap a spot, a plot or a compartment, or ✏ Draw an area and tap its corners. An area over about 150 ha is read along evenly spaced lines instead of every part, which gives its tree cover to within a few points (it says how close) but not its openings. In an area you draw, buildings and wires count as trees do. For the ground, a compartment shows its lowest and highest points, marked on the map, and its slope. For the trees, the main height is the general level of the treetops; the tallest is the top of the tallest trees. A recorded height more than 5 m above the tallest or below the main height is marked for a look. Estimated today adds growth for each year since the lidar was flown: 15 cm a year to start, and − and + change it on this device. Young trees can grow much faster. Tree cover shows how much of a compartment is under trees taller than 5 m, colours the openings of 100 m² or larger orange on the map, and estimates the basal area, volume and stems from the property's plots in other compartments, beside the plots in this one. It is only for checking: nothing is saved, and no plot or report changes. It needs signal."],
+  ["lidar","🌲","Tree height, tree cover and ground elevation (◫ Layers → ⛰ Shape of the ground)","How tall the trees are, how much of the ground is under trees, or how high the ground is above sea level, by the province's lidar, measured by laser from an aircraft. Choose one, then tap a spot, a plot or a compartment, or ✏ Draw an area and tap its corners. An area over about 150 ha is read along evenly spaced lines instead of every part, which gives its tree cover to within a few points (it says how close) but not its openings. In an area you draw, buildings and wires count as trees do. For the ground, a compartment shows its lowest and highest points, marked on the map, and its slope. For the trees, the main height is the general level of the treetops; the tallest is the top of the tallest trees. A recorded height more than 5 m above the tallest or below the main height is marked for a look. Estimated today adds growth for each year since the lidar was flown: 15 cm a year to start, and − and + change it on this device. Young trees can grow much faster. Tree cover gives three figures: the share of the ground under trees 5 m and taller, the share under growth from 1 m to 5 m, and the two together. Grass and low plants under 1 m are left out, and low growth under taller trees cannot be seen. It also colours the openings of 100 m² or larger orange on the map, and estimates the basal area, volume and stems from the property's plots in other compartments, beside the plots in this one. It is only for checking: nothing is saved, and no plot or report changes. It needs signal."],
   ["lidartools","🌲","Lidar tools","Shows on the right side of the map while Shaded ground, Tree height colours or Contour lines is on (◫ Layers → ⛰ Shape of the ground). Tap it and choose Tree height, Ground elevation, Tree cover or Water flow, then tap the map. Tap the same one again to close it. For looking only: nothing is saved."],
   ["select","☒","Select","Tap corners around plots or ⊞ sample points to pick them out, then delete, export or email just those (sample points: shapefile, GPX or CSV, or delete them — the others keep their numbers)."],
   ["pdf","🗺","PDF","Appears once a georeferenced PDF is loaded. Shows or hides it; the slider sets how see-through it is."],
@@ -17340,13 +17344,13 @@ a few tenths of a metre. A small one is read at full detail. Slope is over 10 m 
    basal area, 21 % for volume and 29 % for stems, against 28, 27 and 46 % for the plain average of the same plots; within a quarter in 78, 79 and
    60 %. Without the property's plots (an equation from the other properties) 29 to 39 %: not good enough to show. Stems are not shown in
    hardwoods (their crowns merge: r2 0.25 against 0.78 in conifers). Cover and treetop height together did no better than cover alone. */
-const LID_BASE="https://ws.geoservices.lrc.gov.on.ca/arcgis5/rest/services/Elevation/", LID_PX=0.5, LID_BLOCK=800, LID_MAX=12e6, LID_R=11.3, LID_OFF=5, LID_KM=6378137, LID_GMAX=4e5, LID_SLOPE=5, LID_TREE=5, LID_NEAR=40, LID_MINP=10, LID_FAR=.4, LID_CELL=3, LID_GAPR=3, LID_GAP=100, LID_LSOFT=2.2e6, LID_LMAX=6e6;
+const LID_BASE="https://ws.geoservices.lrc.gov.on.ca/arcgis5/rest/services/Elevation/", LID_PX=0.5, LID_BLOCK=800, LID_MAX=12e6, LID_R=11.3, LID_OFF=5, LID_KM=6378137, LID_GMAX=4e5, LID_SLOPE=5, LID_TREE=5, LID_LOW=1, LID_NEAR=40, LID_MINP=10, LID_FAR=.4, LID_CELL=3, LID_GAPR=3, LID_GAP=100, LID_LSOFT=2.2e6, LID_LMAX=6e6;
 function lidGpx_(dx,dy){ return [.5,1,2].find(p=>dx*dy/p/p<=LID_GMAX)||4; }
 const LID_RULE=encodeURIComponent(JSON.stringify({rasterFunction:"Arithmetic",rasterFunctionArguments:{Raster:"$$",Raster2:10,Operation:3},outputPixelType:"S16"}));
 var _lid=null, _lidTmp=[], _lidWait=20000, _lidKind="tree", _lidKeep=null, _lidPl={};
 function lidXY_(lat,lon){ return [lon*Math.PI/180*LID_KM, Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))*LID_KM]; }
 async function lidAsk_(url,kind,job){ let err=null;
-  for(let k=0;k<3;k++){ if(job&&(job.ht?job!==_htJob:job.sp?!(_sp&&_sp.lid===job):job!==_lid)) throw new Error("closed"); const c=new AbortController(), t=setTimeout(()=>c.abort(),_lidWait);
+  for(let k=0;k<3;k++){ if(job&&(job.ht?job!==_htJob:job.cc?job!==_ccJob:job.sp?!(_sp&&_sp.lid===job):job!==_lid)) throw new Error("closed"); const c=new AbortController(), t=setTimeout(()=>c.abort(),_lidWait);
     try{ const r=await fetch(url,{signal:c.signal}); if(!r.ok) throw new Error("status "+r.status); const v=kind==="json"?await r.json():await r.arrayBuffer(); if(kind==="json"&&v&&v.error) throw new Error("fault"); if(kind!=="json"&&v.byteLength<kind) throw new Error("fault"); return v; }
     catch(e){ err=e; } finally{ clearTimeout(t); } if(k<2) await new Promise(z=>setTimeout(z,600*(k+1))); }
   throw err; }
@@ -17396,15 +17400,22 @@ function lidLL_(G,x,y){ const X=G.x0+x*G.px, Y=G.y0-y*G.px; return [(2*Math.atan
 /* the openings coloured on the map while the panel is open, the largest one named */
 function lidGapsShow_(G,g){ if(!fmap||!window.L||!g.gaps.length) return; try{ const c=document.createElement("canvas"); c.width=g.w; c.height=g.h; const x=c.getContext("2d"), im=x.createImageData(g.w,g.h); for(let i=0;i<g.cells.length;i++) if(g.cells[i]) im.data.set([255,138,40,150],i*4); x.putImageData(im,0,0);
     _lidTmp.push(L.imageOverlay(c.toDataURL(),[lidLL_(G,0,g.h*g.k),lidLL_(G,g.w*g.k,0)],{interactive:false}).addTo(fmap),L.circleMarker(g.gaps[0].at,{radius:5,color:"#1c2b1e",weight:2,fillColor:"#ff8a28",fillOpacity:1,interactive:false}).addTo(fmap).bindTooltip("Largest opening",{permanent:true,direction:"top",offset:[0,-6]})); }catch(e){} }
-/* v658: treetops told apart, and the share taller than LID_TREE: {n, tops, over}. want(x, y) says which cells count. A treetop is a cell taller than 5 m
+/* v670 (Chris, 2026-12-30: "can we have two measures, one is vegetation 5m and taller and two less than 5 m and then total combined"): the share of
+   cells LID_TREE and taller (cov), and from LID_LOW to under LID_TREE (low). Below LID_LOW is grass, low plants and the survey's own roughness: with no
+   lower limit the total would be 100 % everywhere. Each cell has one height, its top, so growth under taller trees is not seen, and the two add up. */
+function lidCov_(v){ let a=0,b=0; v.forEach(z=>{ if(z>=LID_TREE) a++; else if(z>=LID_LOW) b++; }); return {cov:a/v.length,low:b/v.length}; }
+/* the three as whole per cents that add up: [5 m and taller, under 5 m, total] */
+function lidCov3_(j){ const a=Math.round(j.cov*100), t=Math.max(a,Math.min(100,Math.round((j.cov+j.low)*100))); return [a,t-a,t]; }
+function lidCovHtml_(j,big,title,near){ const c=lidCov3_(j); return `<div id="lidCov3" style="border:1px solid #3d6b4a;border-radius:10px;padding:8px 10px;margin:6px 0"><b>${title}</b>${big(`${LID_TREE} m and taller`,c[0]+" %",near||"")}${big(`Under ${LID_TREE} m`,c[1]+" %",`from ${LID_LOW} m up. Grass and low plants are left out`)}<div style="border-top:1px solid #3d6b4a">${big("Total",c[2]+" %",`everything ${LID_LOW} m and taller`)}</div><div style="color:#cfe3d2;font-size:13px;line-height:1.45">The lidar sees only the top layer. Low growth under taller trees is not counted.</div></div>`; }
+/* v658: treetops told apart, and the share LID_TREE and taller, and under it (low, v670): {n, tops, over, low}. want(x, y) says which cells count. A treetop is a cell taller than 5 m
    on the lightly smoothed surface (1-2-1 each way) with nothing taller within 0.6 m + 6 % of its height (at least 1 m). MUST stay the way it was tested */
-function lidTops_(G,cos,want){ const w=G.w, h=G.h, A=new Float32Array(w*h), S=new Float32Array(w*h), H=G.H, v=i=>{ const z=H[i]; return z===z?z:0; }, px=G.px*cos; let n=0, tops=0, over=0;
+function lidTops_(G,cos,want){ const w=G.w, h=G.h, A=new Float32Array(w*h), S=new Float32Array(w*h), H=G.H, v=i=>{ const z=H[i]; return z===z?z:0; }, px=G.px*cos; let n=0, tops=0, over=0, low=0;
   for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x; A[i]=(2*v(i)+(y?v(i-w):0)+(y<h-1?v(i+w):0))/4; }
   for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x; S[i]=(2*A[i]+(x?A[i-1]:0)+(x<w-1?A[i+1]:0))/4; }
   const off=[]; for(let y=-12;y<=12;y++) for(let x=-12;x<=12;x++) if(x||y) off.push([x,y,Math.hypot(x,y)*px]); off.sort((a,b)=>a[2]-b[2]);
-  want((x,y)=>{ const i=y*w+x, q=H[i]; if(q!==q) return; n++; if(q>LID_TREE) over++; const z=S[i]; if(!(z>5)) return; const R=Math.max(1,.6+.06*z);
+  want((x,y)=>{ const i=y*w+x, q=H[i]; if(q!==q) return; n++; if(q>=LID_TREE) over++; else if(q>=LID_LOW) low++; const z=S[i]; if(!(z>5)) return; const R=Math.max(1,.6+.06*z);
     for(const o of off){ if(o[2]>R) break; const X=x+o[0], Y=y+o[1]; if(X>=0&&Y>=0&&X<w&&Y<h&&S[Y*w+X]>z) return; } tops++; });
-  return {n,over,tops}; }
+  return {n,over,low,tops}; }
 /* the same around one plot, kept until the panel closes: {cov, tops (per ha)} */
 async function lidPlotF_(p,job){ const k=p.id||p.lat+","+p.lon, K=_lidPl; if(K[k]) return K[k]; const c=lidXY_(p.lat,p.lon), cos=Math.cos(p.lat*Math.PI/180), R=(LID_R+3)/cos, G=await lidGrid_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,job), cx=(c[0]-G.x0)/G.px-.5, cy=(G.y0-c[1])/G.px-.5, r=LID_R/cos/G.px;
   const t=lidTops_(G,cos,add=>{ for(let y=0;y<G.h;y++) for(let x=0;x<G.w;x++) if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=r*r) add(x,y); }), a=Math.PI*r*r; return K[k]=t.n<a*.9?{bad:true}:{cov:t.over/t.n,tops:t.tops/(t.n*Math.pow(G.px*cos,2)/1e4)}; }
@@ -17447,7 +17458,7 @@ async function lidPoint_(lat,lon){ if(_lidKind==="flow") return flowPoint_(lat,l
   try{ if(isOffline()) throw new Error("offline"); const c=lidXY_(lat,lon), R=(LID_R+2)/Math.cos(lat*Math.PI/180), yr=lidYear_(lat,lon,job,gr), G=await lidGrid_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,job,null,gr?LID_PX:0); if(job!==_lid) return;
     if(gr){ const x=Math.floor((c[0]-G.x0)/G.px), y=Math.floor((G.y0-c[1])/G.px), v=lidRound_(G,lat,lon,1); if(!v.length) throw new Error("none"); const g=lidSlope_(G,x,y,Math.cos(lat*Math.PI/180)); job.s={elev:v.reduce((a,b)=>a+b,0)/v.length, slope:g===g?g:null}; lidBar_(); lidSeen_(); job.year=await yr; if(job===_lid) lidBar_(); return; }
     const here=lidRound_(G,lat,lon,1), s=lidStats_(lidRound_(G,lat,lon,LID_R)); if(!here.length||!s) throw new Error("none");
-    job.here=here.reduce((a,b)=>Math.max(a,b),0); job.s=s; const cv=lidRound_(G,lat,lon,LID_R); job.cov=cv.filter(z=>z>LID_TREE).length/cv.length; lidBar_(); lidSeen_(); job.year=await yr; if(job===_lid) lidBar_(); }
+    job.here=here.reduce((a,b)=>Math.max(a,b),0); job.s=s; Object.assign(job,lidCov_(lidRound_(G,lat,lon,LID_R))); lidBar_(); lidSeen_(); job.year=await yr; if(job===_lid) lidBar_(); }
   catch(e){ if(job!==_lid) return; job.err=lidWhy_(e); lidBar_(); } }
 /* ---- v662: an area the user draws, and very large areas ----
    Chris, 2026-12-29: "it would be handy when we're doing a tree cover analysis if the user can actually draw a polygon ... then they could select a very
@@ -17461,15 +17472,15 @@ function lidPolyXY_(polys){ return polys.map(pg=>pg.map(r=>r.map(q=>lidXY_(q[0],
 function lidPlan_(polys,gr){ let a=1/0,b=1/0,x=-1/0,y=-1/0,A=0; const cos=Math.cos(polys[0][0][0][0]*Math.PI/180), m=(LID_R+1)/cos; lidPolyXY_(polys).forEach(pg=>pg.forEach((r,k)=>{ let t=0; r.forEach((p,i)=>{ const q=r[(i+1)%r.length]; t+=(p[0]-r[0][0])*(q[1]-r[0][1])-(q[0]-r[0][0])*(p[1]-r[0][1]); a=Math.min(a,p[0]); b=Math.min(b,p[1]); x=Math.max(x,p[0]); y=Math.max(y,p[1]); }); A+=(k?-1:1)*Math.abs(t/2); }));
   const w=x-a+2*m, h=y-b+2*m, box=Math.max(8,Math.ceil(w/LID_PX/8)*8)*Math.max(8,Math.ceil(h/LID_PX/8)*8); if(gr){ const px=lidGpx_(w,h), c=(w/px+8)*(h/px+8); return c>LID_MAX?{how:"big"}:{how:"grid",mb:c*4.1/1e6}; }
   if(box<=LID_MAX) return {how:"grid",mb:box*4.25/1e6}; const wide=A/(y-b), n=Math.max(1,Math.min(Math.floor((y-b)/2),Math.max(24,Math.min(60,Math.floor(LID_LSOFT/(8*wide)))))), c=n*8*wide; return c>LID_LMAX?{how:"big"}:{how:"lines",n,mb:c*4.25/1e6}; }
-/* the lines: {T: how many cells at each tenth of a metre, n, cov (share taller than LID_TREE), se (standard error of cov), got (share with lidar), lines} */
+/* the lines: {T: how many cells at each tenth of a metre, n, cov (share LID_TREE and taller), low (share under it, from LID_LOW), se (standard error of cov), got (share with lidar), lines} */
 async function lidLines_(polys,n,job,say){ const P=lidPolyXY_(polys); let y0=1/0,y1=-1/0; P.forEach(pg=>pg[0].forEach(q=>{ y0=Math.min(y0,q[1]); y1=Math.max(y1,q[1]); }));
-  const todo=[], N=new Float64Array(n), O=new Float64Array(n), T=new Float64Array(1001), W=4000*LID_PX; let want=0, done=0, bad=0;
+  const todo=[], N=new Float64Array(n), O=new Float64Array(n), T=new Float64Array(1001), W=4000*LID_PX; let want=0, done=0, bad=0, lo=0;
   for(let i=0;i<n;i++){ const y=y1-(i+.5)*(y1-y0)/n; P.forEach(pg=>{ const X=[]; pg.forEach(r=>{ for(let k=0,j=r.length-1;k<r.length;j=k++) if((r[k][1]>y)!==(r[j][1]>y)) X.push((r[j][0]-r[k][0])*(y-r[k][1])/(r[j][1]-r[k][1])+r[k][0]); }); X.sort((p,q)=>p-q);
       for(let k=0;k+1<X.length;k+=2) { const len=X[k+1]-X[k], m=Math.ceil(len/W); for(let q=0;q<m;q++) todo.push([i,y,X[k]+q*len/m,len/m]); } }); }
   const all=todo.length, run=async()=>{ while(todo.length){ const [i,y,x,len]=todo.shift(), c=Math.round(len/LID_PX), w=Math.ceil(c/8)*8; if(c){ want+=4*c; let H=null; try{ H=await lidBlock_(x,y+2*LID_PX,w,4,job); }catch(e){ if(job!==_lid) throw e; if(++bad>Math.max(1,all*.03)) throw e; want-=4*c; }
-      if(H) for(let q=0;q<4;q++) for(let k=0;k<c;k++){ const z=H[q*w+k]; if(z===z){ N[i]++; if(z>LID_TREE) O[i]++; T[Math.min(1000,Math.round(z*10))]++; } } } done++; if(say) say(done,all); } };
+      if(H) for(let q=0;q<4;q++) for(let k=0;k<c;k++){ const z=H[q*w+k]; if(z===z){ N[i]++; if(z>=LID_TREE) O[i]++; else if(z>=LID_LOW) lo++; T[Math.min(1000,Math.round(z*10))]++; } } } done++; if(say) say(done,all); } };
   await Promise.all([run(),run(),run(),run()]); const sum=v=>v.reduce((p,q)=>p+q,0), t=sum(N); if(!t) throw new Error("none"); const cov=sum(O)/t; let d=0; for(let i=1;i<n;i++) d+=Math.pow((O[i]-cov*N[i])-(O[i-1]-cov*N[i-1]),2);
-  return {T,n:t,cov,se:n>1?Math.sqrt(n*d/(2*(n-1)))/t:null,got:want?t/want:0,lines:n}; }
+  return {T,n:t,cov,low:lo/t,se:n>1?Math.sqrt(n*d/(2*(n-1)))/t:null,got:want?t/want:0,lines:n}; }
 /* lidStats_ of the lines */
 function lidLineStats_(R){ let t=0; for(let k=21;k<=1000;k++) t+=R.T[k]; const at=f=>{ let c=0; for(let k=21;k<=1000;k++){ c+=R.T[k]; if(c>f*t) return k/10; } return 100; }, c=t/R.n; return {n:R.n, cover:c, main:c<.05?null:at(.75), top:t?at(.99):null}; }
 /* spots spread through an area, [lat, lon], up to about 100 */
@@ -17503,16 +17514,16 @@ async function lidComp_(){ const c=_lid&&_lid.comp; if(!c||!c.polys||!c.polys.le
     const inP=p=>c.polys.some(pg=>pointInRing_(p.lat,p.lon,pg[0])&&!pg.slice(1).some(h=>pointInRing_(p.lat,p.lon,h))), P=lidPlots_().filter(inP), m=(LID_R+1)/Math.cos(la/n*Math.PI/180), at=P[0]||{lat:c.polys[0][0][0][0],lon:c.polys[0][0][0][1]};
     const plan=lidPlan_(c.polys,gr), prog=(d,t)=>{ if(job===_lid){ job.done=d; job.all=t; const e=$("lidProg"); if(e) e.textContent=t>1?" "+d+" of "+t+" parts":""; } }; if(plan.how==="big") throw new Error("big");
     const keep=!gr&&_lidKeep&&_lidKeep.c===c&&_lidKeep, spots=plan.how==="lines"||c.drawn?c.spots||(c.spots=lidSpots_(c.polys)):null, yr=keep?keep.yr:spots?lidYears_(spots,job,gr):lidYear_(at.lat,at.lon,job,gr);
-    if(plan.how==="lines"){ const R=keep&&keep.R||await lidLines_(c.polys,plan.n,job,prog); if(job!==_lid) return; _lidKeep={c,R,yr}; job.lines=R; job.s=lidLineStats_(R); job.cov=R.cov; if(_lidKind==="cover") return await lidCoverJob_(job,yr,null,inP); lidBar_(); lidFit_(job); job.year=await yr; if(job===_lid) lidBar_(); return; }
+    if(plan.how==="lines"){ const R=keep&&keep.R||await lidLines_(c.polys,plan.n,job,prog); if(job!==_lid) return; _lidKeep={c,R,yr}; job.lines=R; job.s=lidLineStats_(R); job.cov=R.cov; job.low=R.low; if(_lidKind==="cover") return await lidCoverJob_(job,yr,null,inP); lidBar_(); lidFit_(job); job.year=await yr; if(job===_lid) lidBar_(); return; }
     const G=keep?keep.G:await lidGrid_(a-m,b-m,x+m,y+m,job,prog,gr?lidGpx_(x-a+2*m,y-b+2*m):0); if(job!==_lid) return;
     if(gr){ job.s=lidLand_(G,c.polys,Math.cos(la/n*Math.PI/180)); if(!job.s) throw new Error("none"); lidEnds_(job.s); lidBar_(); lidFit_(job); job.year=await yr; if(job===_lid) lidBar_(); return; }
     const cells=lidInside_(G,c.polys); job.s=lidStats_(cells); if(!job.s) throw new Error("none"); if(c.drawn) job.got=Math.min(1,cells.length*Math.pow(G.px*Math.cos(la/n*Math.PI/180),2)/1e4/c.ha); _lidKeep={c,G,yr};      /* v658: height and cover are read from the same cells */
-    if(_lidKind==="cover"){ const cos=Math.cos(la/n*Math.PI/180), t=lidTops_(G,cos,add=>lidInside_(G,c.polys,(X,Y)=>add(X,Y))); job.g=lidGaps_(G,c.polys,cos); job.cov=t.over/t.n; lidGapsShow_(G,job.g); return await lidCoverJob_(job,yr,t.tops/(t.n*Math.pow(G.px*cos,2)/1e4),inP); }
+    if(_lidKind==="cover"){ const cos=Math.cos(la/n*Math.PI/180), t=lidTops_(G,cos,add=>lidInside_(G,c.polys,(X,Y)=>add(X,Y))); job.g=lidGaps_(G,c.polys,cos); job.cov=t.over/t.n; job.low=t.low/t.n; lidGapsShow_(G,job.g); return await lidCoverJob_(job,yr,t.tops/(t.n*Math.pow(G.px*cos,2)/1e4),inP); }
     job.P=P.map(p=>({p,s:lidStats_(lidRound_(G,p.lat,p.lon,LID_R))})).sort((q,r)=>q.p.plot.localeCompare(r.p.plot,undefined,{numeric:true})); lidBar_(); job.year=await yr; if(job===_lid) lidBar_(); }
   catch(e){ if(job!==_lid) return; job.err=lidWhy_(e); lidBar_(); } }
 /* the rest of the tree cover: the plots inside, then the estimates. tops: treetops per ha, null when read along lines */
-async function lidCoverJob_(job,yr,tops,inP){ const c=job.comp, Q=lidPlotsFor_(c,inP), av=(k,f)=>{ const v=Q.own.map(p=>p[k]).filter(z=>z!==""&&z!=null&&isFinite(z)&&(!f||+z>0)).map(Number); return v.length?v.reduce((i,j)=>i+j,0)/v.length:null; };
-  job.own={n:Q.own.length,ba:av("ba"),vol:av("vol"),stems:av("stems"),cc:av("cc",true)}; job.near=Q.near.length; job.any=!!(crewData||[]).length; const ft=(Q.own.length?Q.own:Q.near.slice(0,5)).map(p=>String(p.ft||"")).filter(Boolean); job.hard=ft.length>0&&ft.filter(z=>/hardwood/i.test(z)).length*2>=ft.length;
+async function lidCoverJob_(job,yr,tops,inP){ const c=job.comp, Q=lidPlotsFor_(c,inP), av=(k,f)=>{ const v=Q.own.filter(p=>k!=="cc"||!p.cl).map(p=>p[k]).filter(z=>z!==""&&z!=null&&isFinite(z)&&(!f||+z>0)).map(Number); return v.length?v.reduce((i,j)=>i+j,0)/v.length:null; };
+  job.own={n:Q.own.length,ba:av("ba"),vol:av("vol"),stems:av("stems"),cc:av("cc",true),nc:Q.own.filter(p=>!p.cl&&+p.cc>0).length};      /* v670: a canopy closure taken from the lidar is no check on it */ job.near=Q.near.length; job.any=!!(crewData||[]).length; const ft=(Q.own.length?Q.own:Q.near.slice(0,5)).map(p=>String(p.ft||"")).filter(Boolean); job.hard=ft.length>0&&ft.filter(z=>/hardwood/i.test(z)).length*2>=ft.length;
   job.wait=Q.near.length>=LID_MINP; lidBar_(); lidFit_(job); yr.then(z=>{ if(job===_lid){ job.year=z; lidBar_(); } }); const E=await lidEst_(job,Q.near,tops,job.cov); if(job!==_lid) return; job.est=E; job.wait=false; lidBar_(); }
 /* from a compartment's own popup */
 function lidFromPopup_(){ const ll=_bpLatLng; if(!ll) return; let c=null; try{ c=spPickAt_({lat:ll.lat,lng:ll.lng}); }catch(e){} if(!c){ toast("Could not find that compartment's outline",true); return; } if(_lid) lidClose_(); lidOpen_(); if(_lid){ _lid.comp=c; lidComp_(); } }
@@ -17529,8 +17540,9 @@ function lidSeen_(){ try{ const b=$("lidBar"); if(!b||!_lid||_lid.step!=="point"
 function lidHead_(j,nm){ return `<div style="font-weight:700;margin-bottom:2px">${j.comp.drawn?"The area you drew · "+lidHa_(j.comp.ha):nm(j.comp)+(j.comp.tract?" · "+esc(j.comp.tract):"")}</div>`; }
 /* v658: the tree cover of a compartment: cover, openings, and the estimates beside its own plots */
 function lidCover_(j,when,big,amber,nm){ const g=j.g, L=j.lines, D=j.comp.drawn, o=j.own, E=j.est, ha=z=>(z<.1?z.toFixed(2):z.toFixed(1))+" ha", N=g?g.gaps.length:0, plots=n=>n+" plot"+(n===1?"":"s"), th='style="text-align:right;padding:3px 4px"', td='style="padding:6px 4px;border-top:1px solid #2a4030;text-align:right"';
-  let h=lidHead_(j,nm)+when+big("Tree cover",Math.round(j.cov*100)+" %",`under trees taller than ${LID_TREE} m`+(L&&L.se!=null?`, likely within about ${Math.max(1,Math.ceil(L.se*200))} point${Math.ceil(L.se*200)>1?"s":""}`:"")+(o.cc!=null?`. ${D?"At the "+plots(o.n)+" inside, the":"The"} crews recorded ${Math.round(o.cc)}&nbsp;% canopy closure on average`:""));
-  if(D) h+=big("Under trees",lidHa_(j.comp.ha*j.cov*lidGot_(j)),`of the ${lidHa_(j.comp.ha)} you drew`);
+  let h=lidHead_(j,nm)+when+lidCovHtml_(j,big,"Tree cover",L&&L.se!=null?`likely within about ${Math.max(1,Math.ceil(L.se*200))} point${Math.ceil(L.se*200)>1?"s":""}`:"");
+  if(o.cc!=null) h+=big("Canopy closure the crews recorded",Math.round(o.cc)+" %",`the average of ${plots(o.nc)} ${D?"inside":"here"}`);
+  if(D) h+=big(`Under trees ${LID_TREE} m and taller`,lidHa_(j.comp.ha*j.cov*lidGot_(j)),`of the ${lidHa_(j.comp.ha)} you drew`);
   h+=L?`<div class="hint">Openings are not shown for an area this large. Draw a smaller part of it, up to about 150 ha, to see them.</div>`:N?big("Openings in the canopy",String(N),`orange on the map, each ${LID_GAP} m² or larger. ${ha(g.ha)} in all${N>1?`, the largest ${ha(g.gaps[0].ha)}`:""}`):big("Openings in the canopy","none",`${LID_GAP} m² or larger`);
   h+=lidDrawnNote_(j)+`<div style="margin-top:8px"><b>Estimates from the lidar</b></div>`;
   if(D&&!j.comp.tract) return h+`<div class="hint">Basal area and volume are estimated only where the area drawn lies inside the compartments of one property.</div>`;
@@ -17599,6 +17611,39 @@ function htlBy_(d){ const j=_htJob; if(!j||!j.s) return; j.v=Math.max(1,Math.min
 function htlUse_(){ const j=_htJob; if(!j||!j.s) return; setField($("HT"),String(j.v)); htlSet_({y:j.y,m:Math.round(j.s.main*10)/10,t:Math.round(j.s.top*10)/10,e:j.e,n:j.n,r:j.r}); scheduleDraftSave(); toast(`Height ${j.v} m, marked as from the lidar`); }
 function htlMeasured_(){ htlSet_({no:1}); scheduleDraftSave(); toast("Kept as a measured height"); }
 try{ $("HT").addEventListener("change",()=>{ if(!$("HT").value&&_htl) _htl={no:1}; htlDraw_(); }); htlDraw_(); }catch(e){}
+/* ---- v670: the canopy closure for the plot being entered, from the lidar (Chris, 2026-12-30: "can we have a button beside the canopy closure entry in
+   the plot to get canopy closure at the plot location from lidar? The user could modify it as necessary") ----
+   By the rule of v663: only on a tap, seen first, marked as not judged by eye until the person says so. It starts from CCL_FROM ("a" = 5 m and taller,
+   "t" = the total), to the nearest 10 as the list has it. At 377 plots (2023 lidar) 5 m and taller read 7 points above the crews on average, the total 11.
+   _ccl goes with the plot: {y survey year, a % 5 m and taller, b % under it, e what the form offered}, or {no: 1}. No growth is added: how fast cover changes is not known. */
+const CCL_FROM="a"; var _ccl=null, _ccJob=null, _cclIx=null;
+function cclHas_(v){ return isFinite(parseFloat(v)); }
+function cclOf_(p){ if(!p||!cclHas_(p.CC)) return null; if(p._ccl) return p._ccl.no?null:p._ccl; const id=String(p._id||p.PlotID||""); if(!id) return null;
+  try{ if(!_cclIx||_cclIx.d!==crewData){ const m={}; (crewData||[]).forEach(r=>{ if(r.cl&&r.id) m[r.id]=r; }); _cclIx={d:crewData,m}; } const r=_cclIx.m[id]; return r&&parseFloat(r.cc)===parseFloat(p.CC)?r.cl:null; }catch(e){ return null; } }
+function cclSend_(v){ return _ccl&&(_ccl.no||_ccl.y)&&cclHas_(v)?Object.assign({},_ccl):null; }
+function cclSet_(x){ _ccJob=null; _ccl=x?Object.assign({},x):null; cclDraw_(); }
+function cclFrom_(x,cc){ const v=parseFloat(cc); return `From the lidar${x.y?` flown in ${esc(String(x.y))} (${LID_TREE} m and taller ${x.a}&nbsp;%, under ${LID_TREE} m ${x.b}&nbsp;%, total ${x.a+x.b}&nbsp;%)`:""}${x.y&&v!==x.e?`, changed to ${esc(String(v))}&nbsp;% by the crew`:""}. Not judged by eye.`; }
+function cclDraw_(){ const b=$("cclBox"); if(!b) return; const j=_ccJob, v=$("CC").value, btn=(f,t,c)=>`<button type="button" class="btn ${c||"ghost"}" style="white-space:normal;min-height:46px;line-height:1.25" onclick="${f}">${t}</button>`;
+  if(j&&j.err){ b.innerHTML=`<div style="color:#f0d48a;line-height:1.45;font-size:14px;margin-bottom:6px">${esc(j.err)}</div><div class="bbar-row">${btn("cclGet_()","↻ Try again")}${btn("cclSet_(_ccl)","Close")}</div>`; return; }
+  if(j&&!j.c){ b.innerHTML=waitBox_("Reading the lidar at this plot…"); return; }
+  if(j){ const st=(d,t,l)=>`<button type="button" class="btn ghost" style="min-width:56px;min-height:48px;font-size:24px" aria-label="${l}" onclick="cclBy_(${d})">${t}</button>`, row=(t,z,n)=>`<div style="display:flex;gap:8px;padding:2px 0"><span style="flex:1">${t}${n?` <small style="color:#a9c9b0">${n}</small>`:""}</span><b>${z} %</b></div>`;
+    b.innerHTML=`<div id="cclCard" style="border:1px solid #3d6b4a;border-radius:10px;padding:10px;font-size:15px;line-height:1.45"><b>Lidar flown in ${esc(String(j.y))}, within 11 m of the plot</b>`+row(`${LID_TREE} m and taller`,j.c[0])+row(`Under ${LID_TREE} m`,j.c[1],`from ${LID_LOW} m up`)+row("Total",j.c[2])+
+      `<div style="display:flex;align-items:center;gap:8px;margin:8px 0"><span style="flex:1"><b>Crown closure to use</b></span>${st(-10,"−","Lower")}<b style="font-size:22px;min-width:62px;text-align:center" id="cclV">${j.v} %</b>${st(10,"+","Higher")}</div>`+
+      `<div class="hint" style="font-size:13.5px">It starts from ${CCL_FROM==="a"?`${LID_TREE} m and taller`:"the total"}, to the nearest 10. Look up: is more or less of the sky hidden than this? Change it with − and +. ${j.y===2023?"Lidar flown in 2023 usually reads 5 to 10 points above what crews record. ":""}${j.n>j.y?`Cutting, fallen trees and growth since ${j.y} do not show.`:""}</div>`+(cclHas_(v)&&+v!==j.v?`<div style="color:#f0d48a;margin-top:6px">This replaces the ${esc(v)} % entered now.</div>`:"")+
+      `<div class="bbar-row" style="margin-top:8px"><button type="button" class="btn submit" id="cclUse" onclick="cclUse_()">✓ Use ${j.v} %</button>${btn("cclSet_(_ccl)","Cancel")}</div></div>`; return; }
+  if(_ccl&&!_ccl.no&&cclHas_(v)){ b.innerHTML=`<div id="cclSrc" style="color:#f0d48a;font-size:14px;line-height:1.45;margin-bottom:6px">🌲 ${cclFrom_(_ccl,v)}</div><div class="bbar-row">${btn("cclGet_()","Get it again")}${btn("cclSeen_()","I judged it by eye")}</div>`; return; }
+  b.innerHTML=`<button type="button" class="addbtn" id="cclGet" onclick="cclGet_()">🌲 Get the crown closure from the lidar</button>`; }
+async function cclGet_(){ const lat=parseFloat($("Y").value), lon=parseFloat($("X").value), job=_ccJob={cc:true}; const bad=t=>{ if(job===_ccJob){ job.err=t; cclDraw_(); } };
+  if(!isFinite(lat)||!isFinite(lon)) return bad("The plot has no GPS position yet. Tap Capture GPS near the top of the form, then try again.");
+  const off="This needs signal. Choose the crown closure yourself, or leave it empty: with signal later, tap Edit on this plot in the saved plots and get it then."; if(isOffline()) return bad(off); cclDraw_();
+  try{ const c=lidXY_(lat,lon), R=(LID_R+2)/Math.cos(lat*Math.PI/180), yr=lidYear_(lat,lon,job), G=await lidGrid_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,job), v=lidRound_(G,lat,lon,LID_R), a=lidAge_(await yr); if(job!==_ccJob) return;
+    if(v.length<Math.PI*Math.pow(LID_R/Math.cos(lat*Math.PI/180)/G.px,2)*.9) return bad("The province has no lidar here. Choose the crown closure yourself."); if(!a) return bad("The province's map service did not say which year the lidar was flown. Try again in a moment.");
+    const z=lidCov3_(lidCov_(v)); Object.assign(job,{y:a.y,n:a.now}); job.e=job.v=Math.round((CCL_FROM==="a"?z[0]:z[2])/10)*10; job.c=z; cclDraw_(); }
+  catch(e){ bad(isOffline()?off:"The province's map service is not answering. Try again in a moment, or choose the crown closure yourself."); } }
+function cclBy_(d){ const j=_ccJob; if(!j||!j.c) return; j.v=Math.max(0,Math.min(100,j.v+d)); cclDraw_(); }
+function cclUse_(){ const j=_ccJob; if(!j||!j.c) return; setField($("CC"),String(j.v)); cclSet_({y:j.y,a:j.c[0],b:j.c[1],e:j.e}); scheduleDraftSave(); toast(`Crown closure ${j.v} %, marked as from the lidar`); }
+function cclSeen_(){ cclSet_({no:1}); scheduleDraftSave(); toast("Kept as judged by eye"); }
+try{ $("CC").addEventListener("change",()=>{ if(!$("CC").value&&_ccl) _ccl={no:1}; cclDraw_(); }); cclDraw_(); }catch(e){}
 function lidDiffTxt_(r){ const w=z=>{ const k=Math.round(Math.abs(z)); return k?k+" m "+(z<0?"lower":"higher"):"the same"; }; return w(r[0])+" to "+w(r[1]); }
 function lidDiffHtml_(g,year,comp){ const t=g.type?esc(g.type):"", one=g.n===1?"plot":"plots", kind=t?`${t} ${one}`:one+" of all forest types", box=x=>`<div id="lidDiff" style="color:#cfe3d2;font-size:13px;line-height:1.45;margin-top:6px">${x}</div>`;
   if(g.few) return box(`<b>Usual difference from crews' heights:</b> too few similar plots to tell (${g.n} ${kind} on lidar flown in ${esc(year)}).`);
@@ -17619,7 +17664,7 @@ function lidBar_(){ lidRail_(); if(!_lid) return; const j=_lid, m=z=>Math.round(
   else if(j.kind==="ground"){ const s=j.s, gf=`<div style="color:#cfe3d2;font-size:13px;line-height:1.45;margin-top:6px">${j.year?`Flown in ${esc(j.year)}. `:""}A slope of 10 % rises 10 m in 100 m. <b>For looking only:</b> nothing is saved, and no plot or report changes.</div>`+lidAccHtml_(j);
     h+=j.step==="point"?when:""; if(j.step==="point") h+=big("Ground at this spot",mm(s.elev),"above sea level")+(s.slope==null?"":big("Slope here",pc(s.slope),"over 10 m"))+gf+(whole?`<div class="bbar-row" style="margin-top:8px">${whole}</div>`:"");
     else h+=lidHead_(j,nm)+when+big("Lowest point",mm(s.low),"above sea level")+big("Highest point",mm(s.high),"above sea level")+big("From lowest to highest",mm(s.high-s.low))+(s.slope==null?"":big("Average slope",pc(s.slope))+big("Steepest parts",pc(s.steep)+" or more","the steepest twentieth of the ground"))+gf; }
-  else if(j.kind==="cover"&&j.step==="point"){ h+=when+big("Tree cover within 11 m",Math.round(j.cov*100)+" %",`under trees taller than ${LID_TREE} m`); if(j.plot){ const p=(crewData||[]).find(z=>z.lat===j.plot.lat&&z.lon===j.plot.lon); if(p&&+p.cc>0) h+=big(`Canopy closure recorded at ${esc(j.plot.stand)} plot ${esc(j.plot.plot)}`,Math.round(p.cc)+" %"); }
+  else if(j.kind==="cover"&&j.step==="point"){ h+=when+lidCovHtml_(j,big,"Tree cover within 11 m"); if(j.plot){ const p=(crewData||[]).find(z=>z.lat===j.plot.lat&&z.lon===j.plot.lon); if(p&&+p.cc>0) h+=big(`Canopy closure recorded at ${esc(j.plot.stand)} plot ${esc(j.plot.plot)}`,Math.round(p.cc)+" %",p.cl?"taken from the lidar, not judged by eye":""); }
     h+=foot()+(whole?`<div class="bbar-row" style="margin-top:8px">${whole}</div>`:""); }
   else if(j.kind==="cover") h+=lidCover_(j,when,big,amber,nm)+foot();
   else if(j.step==="point"){ const s=j.s, g=j.year&&s.main!=null?lidDiff_(j.year,lidType_(j)):null, gd=k=>g&&!g.few?"crews usually record "+lidDiffTxt_(g[k]):"";
