@@ -1689,7 +1689,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-30 · v670";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-30 · v672";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -12777,7 +12777,7 @@ const HELP_ROWS=[
   ["count","#️⃣","Count","How many plots and reference points there are: everything on the map, just what's on the screen, inside a compartment you tap, or inside an area you draw — with the area and plots per hectare."],
   ["flow","💧","Water flow downhill (◫ Layers → ⛰ Shape of the ground)","Tap a spot on the map and a blue line shows the way water would run downhill from there. Choose how far to follow it: 100 m, 250 m, 500 m, 1 km, or type your own, up to 2 km. Where the ground makes a real hollow the line stops, because water would gather there; you can carry on past it. A dashed orange piece crosses raised ground such as a road or trail: the lidar cannot see culverts, so look for one there. It follows the shape of the ground only, not soil, rain or underground drains. For looking only: nothing is saved and no plot or report changes. It needs signal."],
   ["lidarmap","🌲","Tree height colours and contour lines (◫ Layers → ⛰ Shape of the ground)","Two layers from the province's lidar. The colours show how tall the trees are, from pale yellow (short) to dark purple (tall); ground under 2 m is left clear. The contour lines join places of the same height above sea level: choose 0.5, 1, 2 or 5 m between them, or type your own. Every fifth line is heavier and carries its height. For looking only: nothing is saved and no plot or report changes. They need signal the first time you look at a place."],
-  ["lidar","🌲","Tree height, tree cover and ground elevation (◫ Layers → ⛰ Shape of the ground)","How tall the trees are, how much of the ground is under trees, or how high the ground is above sea level, by the province's lidar, measured by laser from an aircraft. Choose one, then tap a spot, a plot or a compartment, or ✏ Draw an area and tap its corners. An area over about 150 ha is read along evenly spaced lines instead of every part, which gives its tree cover to within a few points (it says how close) but not its openings. In an area you draw, buildings and wires count as trees do. For the ground, a compartment shows its lowest and highest points, marked on the map, and its slope. For the trees, the main height is the general level of the treetops; the tallest is the top of the tallest trees. A recorded height more than 5 m above the tallest or below the main height is marked for a look. Estimated today adds growth for each year since the lidar was flown: 15 cm a year to start, and − and + change it on this device. Young trees can grow much faster. Tree cover gives three figures: the share of the ground under trees 5 m and taller, the share under growth from 1 m to 5 m, and the two together. Grass and low plants under 1 m are left out, and low growth under taller trees cannot be seen. It also colours the openings of 100 m² or larger orange on the map, and estimates the basal area, volume and stems from the property's plots in other compartments, beside the plots in this one. It is only for checking: nothing is saved, and no plot or report changes. It needs signal."],
+  ["lidar","🌲","Tree height, tree cover and ground elevation (◫ Layers → ⛰ Shape of the ground)","How tall the trees are, how much of the ground is under trees, or how high the ground is above sea level, by the province's lidar, measured by laser from an aircraft. Choose one, then tap a spot, a plot or a compartment, or ✏ Draw an area and tap its corners. An area over about 150 ha is read along evenly spaced lines instead of every part, which gives its tree cover to within a few points (it says how close) but not its openings. Buildings and hydro lines are left out, and tree cover marks them blue on the map. The lidar tells buildings by their smooth roofs and lines by their straight, narrow rows. Most are found, but small sheds, parts of some roofs, and lines beside trees can still count as trees. In an area over about 150 ha, lines still count. For the ground, a compartment shows its lowest and highest points, marked on the map, and its slope. For the trees, the main height is the general level of the treetops; the tallest is the top of the tallest trees. A recorded height more than 5 m above the tallest or below the main height is marked for a look. Estimated today adds growth for each year since the lidar was flown: 15 cm a year to start, and − and + change it on this device. Young trees can grow much faster. Tree cover gives three figures: the share of the ground under trees 5 m and taller, the share under growth from 1 m to 5 m, and the two together. Grass and low plants under 1 m are left out, and low growth under taller trees cannot be seen. It also colours the openings of 100 m² or larger orange on the map, and estimates the basal area, volume and stems from the property's plots in other compartments, beside the plots in this one. It is only for checking: nothing is saved, and no plot or report changes. It needs signal."],
   ["lidartools","🌲","Lidar tools","Shows on the right side of the map while Shaded ground, Tree height colours or Contour lines is on (◫ Layers → ⛰ Shape of the ground). Tap it and choose Tree height, Ground elevation, Tree cover or Water flow, then tap the map. Tap the same one again to close it. For looking only: nothing is saved."],
   ["select","☒","Select","Tap corners around plots or ⊞ sample points to pick them out, then delete, export or email just those (sample points: shapefile, GPX or CSV, or delete them — the others keep their numbers)."],
   ["pdf","🗺","PDF","Appears once a georeferenced PDF is loaded. Shows or hides it; the slider sets how see-through it is."],
@@ -16943,6 +16943,12 @@ const IMAGERY=[
    url:"https://maps.simcoe.ca/arcgis/rest/services/Public/Ortho_2026_Cache/MapServer/tile/{z}/{y}/{x}", note:"Simcoe's newest public photography.", cors:false},
   {id:"durham", name:"Durham Region", zOff:0, maxNative:19, credit:"Regional Municipality of Durham", cover:[43.78,-79.34,44.53,-78.41],
    url:"https://maps.durham.ca/arcgis/rest/services/Cached_Basemaps/DurhamImage_WebMercator/MapServer/tile/{z}/{y}/{x}", note:"Durham Region's aerial photo (Pickering to Brock). Year not published.", cors:true},
+  /* v671 (Chris, 2026-12-30: "add that to the app in the aerial photo selection list"): the province's own photo, all of Ontario on the standard
+     grid. Checked 2026-12-30: readable copies allowed; real tiles to level 19 in the south and in parts of the north, 18 elsewhere (stepUp: the
+     coarser tile is enlarged there). Years from its footprint service (…_Source/MapServer): 2023 south central, 2025 southwest, 2024 east,
+     2021 and 2022 north. */
+  {id:"ontario", name:"Province of Ontario", zOff:0, maxNative:19, stepUp:2, credit:"Ontario Ministry of Natural Resources, © King's Printer for Ontario", cover:[41.67,-95.25,56.95,-74.26], coverSays:"only Ontario",
+   url:"https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_Imagery/Ontario_Imagery_Web_Map_Service/MapServer/tile/{z}/{y}/{x}", note:"The province's own photo, for all of Ontario. Flown in 2023 around York, Durham, Simcoe and Mississauga, and in other years elsewhere.", cors:true},
   {id:"custom", name:"Another service…", zOff:0, maxNative:21, credit:"", url:"", note:"Paste the address of an ArcGIS MapServer or ImageServer — the same one ArcGIS Pro uses. It is then listed for everyone."}      /* v602: only the button that adds one; those added are entries of their own (wlApply_) */
 ];
 let imageryId="esri", imgBase=null, imgUnder=null, _imgFails=0, _imgFellBack=false, _imgNotLoading="";
@@ -16959,7 +16965,7 @@ function imgEsriFill_(on){ if(!fmap||!window.L) return; const esri=IMAGERY[0];
 function imgCoverMove_(){ if(!imgCover_||!fmap) return; const src=imgSource_(); let vb; try{ vb=fmap.getBounds(); }catch(e){ return; }
   const inside=imgCover_.contains(vb), touches=imgCover_.intersects(vb);
   imgEsriFill_(!inside || ((!!src.cached || src.type==="grid") && _imgEdgeSeen===src.id) || (src.type==="grid" && fmap.getZoom()< -imgGridZOff_(src)));
-  if(!touches && _imgCoverSaid!==src.id){ _imgCoverSaid=src.id; toast(src.name+" covers only its own county — showing Esri here. Your choice is kept for when you are back there."); imgCredit_(IMAGERY[0]); }
+  if(!touches && _imgCoverSaid!==src.id){ _imgCoverSaid=src.id; toast(src.name+" covers "+(src.coverSays||"only its own county")+" — showing Esri here. Your choice is kept for when you are back there."); imgCredit_(IMAGERY[0]); }
   else if(touches){ if(_imgCoverSaid===src.id) _imgCoverSaid=""; imgCredit_(src); } }
 /* v401: how see-through the live map's layers are — the aerial photo, the compartment fills — set under Layers, remembered */
 let MAP_ALPHA={photo:100, fill:10};
@@ -17181,6 +17187,16 @@ function imgGridClass_(){ if(!ImgGridLayer_) ImgGridLayer_=L.GridLayer.extend({
   initialize:function(src,o){ this._src=src; L.GridLayer.prototype.initialize.call(this,o); },
   createTile:function(c,done){ const t=document.createElement("canvas"); t.width=t.height=256;
     imgGridTile_(this._src,c.x,c.y,c.z).then(cv=>{ if(cv){ t.getContext("2d").drawImage(cv,0,0); t._friPart=cv._friPart; } else t._friMiss=true; done(null,t); }); return t; } }); return ImgGridLayer_; }
+/* v671: a photo whose finest level is not everywhere (stepUp = levels to go up). A tile that does not come is cut from the coarser one above it
+   and enlarged: a soft picture, not a hole in the map. Only when none of those come either does it count as not loading. */
+let ImgStepLayer_=null;
+function imgStepClass_(){ if(!ImgStepLayer_) ImgStepLayer_=L.TileLayer.extend({
+  initialize:function(src,o){ this._src=src; L.TileLayer.prototype.initialize.call(this,src.url,o); },
+  createTile:function(c,done){ const src=this._src;
+    return L.TileLayer.prototype.createTile.call(this,c,(err,t)=>{ if(!err||t._friUp){ done(err,t); return; } t._friUp=true;
+      (async()=>{ for(let d=1;d<=src.stepUp&&c.z-d>=1;d++){ const f=Math.pow(2,d), im=await imgLoadImg_(imgTileUrl_(src,Math.floor(c.x/f),Math.floor(c.y/f),c.z-d),!!src.cors); if(!im) continue;
+          try{ const cv=document.createElement("canvas"), w=256/f; cv.width=cv.height=256; cv.getContext("2d").drawImage(im,(c.x%f)*w,(c.y%f)*w,w,w,0,0,256,256); t.src=cv.toDataURL("image/png"); return; }catch(e){} }
+        done(err,t); })(); }); } }); return ImgStepLayer_; }
 function setImagery_(id, first){
   if(id==="custom"){ imgCustom_(); return; }
   imageryId=IMAGERY.some(s=>s.id===id)?id:"esri"; if(!first) imgLsSet_("fi_imagery",imageryId);
@@ -17214,7 +17230,7 @@ function imgDraw_(srcOverride){
   } else {
     /* A cache whose first level is standard zoom 10 has nothing below it: Esri fills in there. */
     const minZ=Math.max(0,-(src.zOff||0));
-    seamFixInit_(); imgBase=L.tileLayer(src.url,Object.assign({seamFix:true,updateWhenIdle:false,keepBuffer:4,maxZoom:22,maxNativeZoom:src.maxNative||19,minZoom:minZ,zoomOffset:src.zOff||0,crossOrigin:!!src.cors,attribution:src.credit},cov?{bounds:cov}:{}));
+    seamFixInit_(); imgBase=(src.stepUp?(u,o)=>new (imgStepClass_())(src,o):L.tileLayer)(src.url,Object.assign({seamFix:true,updateWhenIdle:false,keepBuffer:4,maxZoom:22,maxNativeZoom:src.maxNative||19,minZoom:minZ,zoomOffset:src.zOff||0,crossOrigin:!!src.cors,attribution:src.credit},cov?{bounds:cov}:{}));
     if(minZ>0 && !cov) imgUnder=L.tileLayer(esri.url,{seamFix:true,updateWhenIdle:false,keepBuffer:4,maxZoom:minZ-1,maxNativeZoom:19,crossOrigin:true}).addTo(fmap);
   }
   imgBase.addTo(fmap); try{ imgBase.setZIndex(0); if(imgUnder) imgUnder.setZIndex(0); }catch(e){}
@@ -17371,6 +17387,46 @@ async function lidGrid_(x0,y0,x1,y1,job,say,gpx){
   const all=todo.length; let done=0;
   const run=async()=>{ while(todo.length){ const [x,y,bw,bh]=todo.shift(), b=await (gpx?lidGround_(x0+x*px,y1-y*px,bw,bh,job,px):lidBlock_(x0+x*px,y1-y*px,bw,bh,job)); for(let r=0;r<bh;r++) H.set(b.subarray(r*bw,(r+1)*bw),(y+r)*w+x); done++; if(say) say(done,all); } };
   await Promise.all([run(),run(),run()]); return {x0,y0:y1,px,w,h,H}; }
+/* v672 (Chris, 2026-12-30: "The canopy cover in residential areas likely includes buildings", then "Leave buildings out"): roofs are told from trees by their
+   SHAPE, because the province's building outlines hold hardly any houses (0 to 18 in nine town squares of 400 m with 4 to 304 buildings). A roof
+   is flat or evenly sloped, a crown is rough: a cell over ROOF_MIN m is roof where a plane through the 5 x 5 cells round it fits within ROOF_RMS m
+   (more, by ROOF_LOOSE, over a slope of 0.5: a steep roof measures rougher) and is not steeper than ROOF_STEEP; patches under ROOF_AREA m2 are dropped, the rest grow 3 cells, to the eaves. Tested 30 Dec 2026 against known outlines
+   in 19 town squares: 77 to 93 % of the roof area found, about 87 % on roofs up to 35 degrees, 72 % from 35 to 45, 39 % when steeper, and tree cover (1 m and taller) then within 4 points of the outlines' own, but where the outlines
+   themselves missed large buildings. Missed most: small sheds, roofs under trees. MUST stay the way it was tested.
+   G.B marks them 1; lidClean_ then makes them 0 m (no tree there, still part of the area). line: a thin line of 8 rows, with its own area. Returns how many */
+const ROOF_MIN=2, ROOF_RMS=.18, ROOF_STEEP=1.6, ROOF_LOOSE=.15, ROOF_AREA=20, ROOF_LINE=3, ROOF_EDGE=9;
+function lidRoof_(G,cos,line){ const w=G.w, h=G.h, H=G.H, B=G.B=new Uint8Array(w*h), S0=new Float64Array(w), S1=new Float64Array(w), S2=new Float64Array(w), c2=Math.pow(G.px*cos,2), cell=G.px*cos, st=Math.pow(ROOF_STEEP*G.px*cos,2), from=line?2:0, to=line?h-2:h, X=x=>x<0?0:x>=w?w-1:x; let all=0, any=false;
+  for(let y=from;y<to;y++){ S0.fill(0); S1.fill(0); S2.fill(0); for(let k=-2;k<=2;k++){ const r=Math.max(0,Math.min(h-1,y+k))*w; for(let x=0;x<w;x++){ const z=H[r+x]; if(z===z){ S0[x]+=z; S1[x]+=k*z; S2[x]+=z*z; } } }
+    for(let x=0;x<w;x++){ if(!(H[y*w+x]>ROOF_MIN)) continue; const a=X(x-2), b=X(x-1), d=X(x+1), e=X(x+2), s=S0[a]+S0[b]+S0[x]+S0[d]+S0[e], gx=(2*(S0[e]-S0[a])+S0[d]-S0[b])/50, gy=(S1[a]+S1[b]+S1[x]+S1[d]+S1[e])/50;
+      const gg=gx*gx+gy*gy; if(gg>=st) continue; const t=ROOF_RMS+ROOF_LOOSE*Math.max(0,Math.sqrt(gg)/cell-.5); if(S2[a]+S2[b]+S2[x]+S2[d]+S2[e]-s*s/25-50*gg<25*t*t){ B[y*w+x]=1; any=true; } } }
+  if(!any) return 0; const need=(line?ROOF_LINE:ROOF_AREA)/c2, Q=[];
+  for(let i=0;i<B.length;i++) if(B[i]===1){ Q.length=0; Q.push(i); B[i]=2; for(let q=0;q<Q.length;q++){ const c=Q[q], x=c%w; if(x&&B[c-1]===1){ B[c-1]=2; Q.push(c-1); } if(x<w-1&&B[c+1]===1){ B[c+1]=2; Q.push(c+1); } if(c>=w&&B[c-w]===1){ B[c-w]=2; Q.push(c-w); } if(c+w<B.length&&B[c+w]===1){ B[c+w]=2; Q.push(c+w); } } if(Q.length>=need) for(const c of Q) B[c]=3; }
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x; if(B[i]!==3||((!x||B[i-1]===3)&&(x===w-1||B[i+1]===3)&&(!y||B[i-w]===3)&&(y===h-1||B[i+w]===3))) continue; for(let b=-3;b<=3;b++){ const r=y+b, m=3-Math.abs(b); if(r<0||r>=h) continue; for(let a=Math.max(0,x-m);a<=Math.min(w-1,x+m);a++) if(B[r*w+a]!==3&&H[r*w+a]>1) B[r*w+a]=4; } }
+  for(let i=0;i<B.length;i++) if(B[i]>2){ B[i]=1; all++; } else B[i]=0; return all; }
+/* overhead lines (Chris, 2026-12-30: "if hydro lines, can we show as blue and exclude from the analysis?"): cells over WIRE_MIN m in a straight row with open air
+   (under WIRE_LOW m) 1.6 and 2.4 m to both sides, for at least so much of 15 m, or a smaller part of 30 m (lines often read dotted), most of them within
+   WIRE_TOL m of a straight slope. A crown is never that narrow and straight. Only the row is taken, not shrubs under it. Lines beside or over trees are not found, nor in
+   the thin lines of a very large area (no room to see the open air). MUST stay the way it was tested: 19 town squares and 414 plots, 30 Dec 2026. Marks G.B 2 */
+const WIRE_MIN=4, WIRE_LOW=3, WIRE_TOL=1.2, WIRE_PASS=[[15,.5],[30,.35]], WIRE_DIR=36;
+async function lidWires_(G,cos){ const w=G.w, h=G.h, H=G.H, B=G.B, c=G.px*cos, F=x=>Math.floor(x+.5), m=Math.round(.9/c), far=Math.max(...WIRE_PASS.map(p=>Math.round(p[0]/2/c)))+Math.ceil(2.4/c)+2, W=w+2*far, K=new Uint8Array(W*(h+2*far)).fill(4); let all=0, any=false;
+  /* K: 1 low, 2 tall, 4 roof or outside, with a margin so that no reading falls off the edge. All places are fixed steps from the cell, worked out once */
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x, z=H[i], q=(y+far)*W+x+far; K[q]=(z>=WIRE_LOW?0:1)|(z>=WIRE_MIN?2:0)|(B[i]===1?4:0); if(z>=WIRE_MIN) any=true; } if(!any) return 0;
+  const ring=[], P=WIRE_PASS.map(([L,s])=>{ const half=Math.round(L/2/c), n=2*half+1; return {half,n,need:s*n,ok:new Uint8Array(n),zz:new Float64Array(n),T:[]}; }), D=[]; for(let k=0;k<16;k++) ring.push(F(2.4/c*Math.sin(k*Math.PI/8))*W+F(2.4/c*Math.cos(k*Math.PI/8)));
+  for(let k=0;k<WIRE_DIR;k++){ const dx=Math.cos(k*Math.PI/WIRE_DIR), dy=Math.sin(k*Math.PI/WIRE_DIR); D.push([dx,dy]); P.forEach(p=>{ const t=new Int32Array(p.n*7); for(let s=0;s<p.n;s++){ const u=s-p.half; [0,1,-1,1.6/c,-1.6/c,2.4/c,-2.4/c].forEach((o,e)=>{ t[s*7+e]=F(dy*u+o*dx)*W+F(dx*u-o*dy); }); } p.T.push(t); }); }
+  let t0=Date.now(); for(let y=0;y<h;y++){ if(Date.now()-t0>80){ await new Promise(z=>setTimeout(z,0)); t0=Date.now(); }      /* the screen stays alive: a large town area takes some seconds */
+   for(let x=0;x<w;x++){ const i=(y+far)*W+x+far; if((K[i]&6)!==2) continue; let q=0; for(let k=0;k<16;k++) q+=K[i+ring[k]]&1; if(q<9.6) continue;
+    for(const p of P) for(let k=0;k<WIRE_DIR;k++){ const {half,n,need,ok,zz}=p, t=p.T[k], e=half*7; if(!(K[i+t[e+3]]&K[i+t[e+4]]&K[i+t[e+5]]&K[i+t[e+6]]&1)) continue; let good=0;
+      for(let s=0,j=0;s<n;s++,j+=7){ const a=K[i+t[j]]; if(!(a&4)&&((a|K[i+t[j+1]]|K[i+t[j+2]])&2)&&(K[i+t[j+3]]&K[i+t[j+4]]&K[i+t[j+5]]&K[i+t[j+6]]&1)){ ok[s]=1; good++; } else{ ok[s]=0; if(good+n-1-s<need) break; } }
+      if(good<need) continue; let a=0,b=0,d=0,f=0; for(let s=0;s<n;s++) if(ok[s]){ let z=0; for(let g=0;g<3;g++){ const v=i+t[s*7+g], Y=Math.floor(v/W)-far, X=v%W-far; if(X>=0&&Y>=0&&X<w&&Y<h&&H[Y*w+X]>z) z=H[Y*w+X]; } zz[s]=z; a+=s; b+=z; d+=s*s; f+=s*z; }
+      const b1=(good*f-a*b)/(good*d-a*a), b0=(b-b1*a)/good; let g=0; for(let s=0;s<n;s++) if(ok[s]&&Math.abs(zz[s]-b0-b1*s)<=WIRE_TOL) g++; if(g<.7*good||g<.85*need) continue; const [dx,dy]=D[k];
+      for(let s=0;s<n;s++) if(ok[s]) for(let u=-m;u<=m;u++){ const X=x+F(dx*(s-half)-u*dy), Y=y+F(dy*(s-half)+u*dx); if(X>=0&&Y>=0&&X<w&&Y<h){ const j=Y*w+X; if(H[j]>=WIRE_LOW&&!B[j]){ B[j]=2; all++; } } } } } }
+  return all; }
+/* roofs and lines found and set to 0 m */
+async function lidClean_(G,cos,line){ const n=lidRoof_(G,cos,line)+(line?0:await lidWires_(G,cos)); if(n) for(let i=0;i<G.B.length;i++) if(G.B[i]) G.H[i]=0; return n; }
+/* a grid of heights with the roofs and lines taken out: every reading of trees goes through here */
+async function lidTrees_(x0,y0,x1,y1,cos,job,say){ const G=await lidGrid_(x0,y0,x1,y1,job,say); await lidClean_(G,cos); return G; }
+/* the share of a circle that is roof or line; only roof with k = 1 */
+function lidRoofAt_(G,lat,lon,r,k){ const H=G.H; G.H=Float32Array.from(G.B,(b,i)=>H[i]===H[i]?(k?b===k:b>0)?1:0:NaN); try{ const v=lidRound_(G,lat,lon,r); return v.length?v.reduce((a,b)=>a+b,0)/v.length:0; } finally{ G.H=H; } }
 /* the heights inside a circle of r metres on the ground */
 function lidRound_(G,lat,lon,r){ const c=lidXY_(lat,lon), R=r/Math.cos(lat*Math.PI/180), v=[], cx=(c[0]-G.x0)/G.px-.5, cy=(G.y0-c[1])/G.px-.5, k=R/G.px;
   for(let y=Math.max(0,Math.ceil(cy-k));y<=Math.min(G.h-1,cy+k);y++) for(let x=Math.max(0,Math.ceil(cx-k));x<=Math.min(G.w-1,cx+k);x++) if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=k*k){ const z=G.H[y*G.w+x]; if(z===z) v.push(z); }
@@ -17386,27 +17442,27 @@ function lidStats_(v){ if(!v.length) return null; const t=Float32Array.from(v.fi
 /* v658: the openings in the canopy of a compartment: {gaps:[{ha, at}] largest first, ha (all of them), area (of the compartment, ha), cells, w, h, k}.
    Squares of LID_CELL cells (about 1 m) are open where less than half is taller than LID_TREE. Openings too narrow to hold a circle of about
    LID_GAPR squares each way are dropped (the spaces between crowns, leafless twigs), then those under LID_GAP square metres. */
-function lidGaps_(G,polys,cos){ const k=LID_CELL, w=Math.ceil(G.w/k), h=Math.ceil(G.h/k), N=new Uint8Array(w*h), T=new Uint8Array(w*h), O=new Uint8Array(w*h), E=new Uint8Array(w*h), D=new Uint8Array(w*h), disc=[], a1=Math.pow(G.px*cos,2); let all=0;
-  lidInside_(G,polys,(x,y,z)=>{ const i=Math.floor(y/k)*w+Math.floor(x/k); N[i]++; all++; if(z>LID_TREE) T[i]++; });
+function lidGaps_(G,polys,cos){ const k=LID_CELL, w=Math.ceil(G.w/k), h=Math.ceil(G.h/k), N=new Uint8Array(w*h), T=new Uint8Array(w*h), O=new Uint8Array(w*h), E=new Uint8Array(w*h), D=new Uint8Array(w*h), disc=[], a1=Math.pow(G.px*cos,2), U=new Uint8Array(w*h); let all=0, roof=0;
+  lidInside_(G,polys,(x,y,z)=>{ const i=Math.floor(y/k)*w+Math.floor(x/k); N[i]++; all++; if(z>LID_TREE) T[i]++; else if(G.B&&G.B[y*G.w+x]){ roof++; if(G.B[y*G.w+x]===1){ T[i]++; U[i]++; } else U[i]+=3; } });
   for(let i=0;i<O.length;i++) O[i]=N[i]&&T[i]*2<N[i]?1:0;
   for(let y=-LID_GAPR;y<=LID_GAPR;y++) for(let x=-LID_GAPR;x<=LID_GAPR;x++) if(x*x+y*y<=LID_GAPR*LID_GAPR+1) disc.push([x,y]);
   const R=LID_GAPR; for(let y=R;y<h-R;y++) for(let x=R;x<w-R;x++) if(O[y*w+x]&&disc.every(d=>O[(y+d[1])*w+x+d[0]])) E[y*w+x]=1;
   for(let y=R;y<h-R;y++) for(let x=R;x<w-R;x++) if(E[y*w+x]) disc.forEach(d=>{ D[(y+d[1])*w+x+d[0]]=1; });
   const gaps=[], cells=new Uint8Array(w*h); for(let i=0;i<D.length;i++) if(D[i]===1){ const Q=[i]; D[i]=2; let n=0, sx=0, sy=0; for(let q=0;q<Q.length;q++){ const c=Q[q], x=c%w, y=(c-x)/w; n+=N[c]; sx+=x; sy+=y; [x>0?c-1:-1,x<w-1?c+1:-1,y>0?c-w:-1,y<h-1?c+w:-1].forEach(o=>{ if(o>=0&&D[o]===1){ D[o]=2; Q.push(o); } }); }
     if(n*a1<LID_GAP) continue; Q.forEach(c=>{ cells[c]=1; }); const mx=sx/Q.length, my=sy/Q.length; let b=Q[0], bd=1/0; Q.forEach(c=>{ const x=c%w, d=Math.pow(x-mx,2)+Math.pow((c-x)/w-my,2); if(d<bd){ bd=d; b=c; } }); gaps.push({ha:n*a1/1e4,at:lidLL_(G,(b%w+.5)*k,(Math.floor(b/w)+.5)*k)}); }
-  gaps.sort((p,q)=>q.ha-p.ha); return {gaps,ha:gaps.reduce((t,g)=>t+g.ha,0),area:all*a1/1e4,cells,w,h,k}; }
+  gaps.sort((p,q)=>q.ha-p.ha); return {gaps,ha:gaps.reduce((t,g)=>t+g.ha,0),area:all*a1/1e4,cells,w,h,k,roof:all?roof/all:0,roofs:U.map((u,i)=>u*2>N[i]?1:0)}; }
 /* [lat, lon] of a place in the grid, in cells from its top left corner */
 function lidLL_(G,x,y){ const X=G.x0+x*G.px, Y=G.y0-y*G.px; return [(2*Math.atan(Math.exp(Y/LID_KM))-Math.PI/2)*180/Math.PI, X/LID_KM*180/Math.PI]; }
 /* the openings coloured on the map while the panel is open, the largest one named */
-function lidGapsShow_(G,g){ if(!fmap||!window.L||!g.gaps.length) return; try{ const c=document.createElement("canvas"); c.width=g.w; c.height=g.h; const x=c.getContext("2d"), im=x.createImageData(g.w,g.h); for(let i=0;i<g.cells.length;i++) if(g.cells[i]) im.data.set([255,138,40,150],i*4); x.putImageData(im,0,0);
-    _lidTmp.push(L.imageOverlay(c.toDataURL(),[lidLL_(G,0,g.h*g.k),lidLL_(G,g.w*g.k,0)],{interactive:false}).addTo(fmap),L.circleMarker(g.gaps[0].at,{radius:5,color:"#1c2b1e",weight:2,fillColor:"#ff8a28",fillOpacity:1,interactive:false}).addTo(fmap).bindTooltip("Largest opening",{permanent:true,direction:"top",offset:[0,-6]})); }catch(e){} }
+function lidGapsShow_(G,g){ if(!fmap||!window.L||!(g.gaps.length||g.roof)) return; try{ const c=document.createElement("canvas"); c.width=g.w; c.height=g.h; const x=c.getContext("2d"), im=x.createImageData(g.w,g.h); for(let i=0;i<g.cells.length;i++) if(g.roofs[i]) im.data.set([90,170,255,200],i*4); else if(g.cells[i]) im.data.set([255,138,40,150],i*4); x.putImageData(im,0,0);
+    _lidTmp.push(L.imageOverlay(c.toDataURL(),[lidLL_(G,0,g.h*g.k),lidLL_(G,g.w*g.k,0)],{interactive:false}).addTo(fmap)); if(g.gaps.length) _lidTmp.push(L.circleMarker(g.gaps[0].at,{radius:5,color:"#1c2b1e",weight:2,fillColor:"#ff8a28",fillOpacity:1,interactive:false}).addTo(fmap).bindTooltip("Largest opening",{permanent:true,direction:"top",offset:[0,-6]})); }catch(e){} }
 /* v670 (Chris, 2026-12-30: "can we have two measures, one is vegetation 5m and taller and two less than 5 m and then total combined"): the share of
    cells LID_TREE and taller (cov), and from LID_LOW to under LID_TREE (low). Below LID_LOW is grass, low plants and the survey's own roughness: with no
    lower limit the total would be 100 % everywhere. Each cell has one height, its top, so growth under taller trees is not seen, and the two add up. */
 function lidCov_(v){ let a=0,b=0; v.forEach(z=>{ if(z>=LID_TREE) a++; else if(z>=LID_LOW) b++; }); return {cov:a/v.length,low:b/v.length}; }
 /* the three as whole per cents that add up: [5 m and taller, under 5 m, total] */
 function lidCov3_(j){ const a=Math.round(j.cov*100), t=Math.max(a,Math.min(100,Math.round((j.cov+j.low)*100))); return [a,t-a,t]; }
-function lidCovHtml_(j,big,title,near){ const c=lidCov3_(j); return `<div id="lidCov3" style="border:1px solid #3d6b4a;border-radius:10px;padding:8px 10px;margin:6px 0"><b>${title}</b>${big(`${LID_TREE} m and taller`,c[0]+" %",near||"")}${big(`Under ${LID_TREE} m`,c[1]+" %",`from ${LID_LOW} m up. Grass and low plants are left out`)}<div style="border-top:1px solid #3d6b4a">${big("Total",c[2]+" %",`everything ${LID_LOW} m and taller`)}</div><div style="color:#cfe3d2;font-size:13px;line-height:1.45">The lidar sees only the top layer. Low growth under taller trees is not counted.</div></div>`; }
+function lidCovHtml_(j,big,title,near){ const c=lidCov3_(j); return `<div id="lidCov3" style="border:1px solid #3d6b4a;border-radius:10px;padding:8px 10px;margin:6px 0"><b>${title}</b>${big(`${LID_TREE} m and taller`,c[0]+" %",near||"")}${big(`Under ${LID_TREE} m`,c[1]+" %",`from ${LID_LOW} m up. Grass and low plants are left out`)}<div style="border-top:1px solid #3d6b4a">${big("Total",c[2]+" %",`everything ${LID_LOW} m and taller`)}</div>${j.roof>.0005?big("Buildings and hydro lines, not counted",(j.roof<.005?"under 1":Math.round(j.roof*100))+" %",j.g?"blue on the map":""):""}<div style="color:#cfe3d2;font-size:13px;line-height:1.45">The lidar sees only the top layer. Low growth under taller trees is not counted.${j.roof>.0005||j.comp&&j.comp.drawn?" Buildings are known by their smooth roofs"+(j.lines?". Small sheds, parts of some roofs, and hydro lines can still count as trees.":", and hydro lines by their straight, narrow rows. Small sheds, parts of some roofs, and lines beside trees can still count as trees."):""}</div></div>`; }
 /* v658: treetops told apart, and the share LID_TREE and taller, and under it (low, v670): {n, tops, over, low}. want(x, y) says which cells count. A treetop is a cell taller than 5 m
    on the lightly smoothed surface (1-2-1 each way) with nothing taller within 0.6 m + 6 % of its height (at least 1 m). MUST stay the way it was tested */
 function lidTops_(G,cos,want){ const w=G.w, h=G.h, A=new Float32Array(w*h), S=new Float32Array(w*h), H=G.H, v=i=>{ const z=H[i]; return z===z?z:0; }, px=G.px*cos; let n=0, tops=0, over=0, low=0;
@@ -17417,7 +17473,7 @@ function lidTops_(G,cos,want){ const w=G.w, h=G.h, A=new Float32Array(w*h), S=ne
     for(const o of off){ if(o[2]>R) break; const X=x+o[0], Y=y+o[1]; if(X>=0&&Y>=0&&X<w&&Y<h&&S[Y*w+X]>z) return; } tops++; });
   return {n,over,low,tops}; }
 /* the same around one plot, kept until the panel closes: {cov, tops (per ha)} */
-async function lidPlotF_(p,job){ const k=p.id||p.lat+","+p.lon, K=_lidPl; if(K[k]) return K[k]; const c=lidXY_(p.lat,p.lon), cos=Math.cos(p.lat*Math.PI/180), R=(LID_R+3)/cos, G=await lidGrid_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,job), cx=(c[0]-G.x0)/G.px-.5, cy=(G.y0-c[1])/G.px-.5, r=LID_R/cos/G.px;
+async function lidPlotF_(p,job){ const k=p.id||p.lat+","+p.lon, K=_lidPl; if(K[k]) return K[k]; const c=lidXY_(p.lat,p.lon), cos=Math.cos(p.lat*Math.PI/180), R=(LID_R+3)/cos, G=await lidTrees_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,cos,job), cx=(c[0]-G.x0)/G.px-.5, cy=(G.y0-c[1])/G.px-.5, r=LID_R/cos/G.px;
   const t=lidTops_(G,cos,add=>{ for(let y=0;y<G.h;y++) for(let x=0;x<G.w;x++) if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=r*r) add(x,y); }), a=Math.PI*r*r; return K[k]=t.n<a*.9?{bad:true}:{cov:t.over/t.n,tops:t.tops/(t.n*Math.pow(G.px*cos,2)/1e4)}; }
 /* the plots as analysed on the Sheet (crewData), those in this compartment and the nearest of the same property outside it */
 function lidPlotsFor_(c,inP){ const P=(crewData||[]).filter(p=>isFinite(p.lat)&&isFinite(p.lon)&&p.ba!==""&&p.ba!=null&&isFinite(p.ba)), own=P.filter(inP), k=propK_(c.tract||""), q=c.polys[0][0], la=q.reduce((t,z)=>t+z[0],0)/q.length, lo=q.reduce((t,z)=>t+z[1],0)/q.length, cos=Math.cos(la*Math.PI/180), d=p=>Math.hypot(p.lat-la,(p.lon-lo)*cos);
@@ -17455,15 +17511,15 @@ function lidWhy_(e){ const m=String(e&&e.message||e); return isOffline()?"This n
 async function lidPoint_(lat,lon){ if(_lidKind==="flow") return flowPoint_(lat,lon,0); let near=null; if(_lidKind!=="ground") try{ const t=fmap.latLngToContainerPoint([lat,lon]); lidPlots_().forEach(p=>{ const q=fmap.latLngToContainerPoint([p.lat,p.lon]), d=Math.hypot(q.x-t.x,q.y-t.y); if(d<=22&&(!near||d<near.d)) near={d,p}; }); }catch(e){}
   if(near){ lat=near.p.lat; lon=near.p.lon; } let comp=null; try{ comp=spPickAt_({lat,lng:lon}); }catch(e){}
   const gr=_lidKind==="ground", job=lidNew_({step:"point",kind:_lidKind,lat,lon,plot:near&&near.p,comp}); lidMark_(); lidBar_(); lidSeen_();
-  try{ if(isOffline()) throw new Error("offline"); const c=lidXY_(lat,lon), R=(LID_R+2)/Math.cos(lat*Math.PI/180), yr=lidYear_(lat,lon,job,gr), G=await lidGrid_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,job,null,gr?LID_PX:0); if(job!==_lid) return;
+  try{ if(isOffline()) throw new Error("offline"); const c=lidXY_(lat,lon), R=(LID_R+(gr?2:ROOF_EDGE))/Math.cos(lat*Math.PI/180), yr=lidYear_(lat,lon,job,gr), G=await lidGrid_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,job,null,gr?LID_PX:0); if(job!==_lid) return;
     if(gr){ const x=Math.floor((c[0]-G.x0)/G.px), y=Math.floor((G.y0-c[1])/G.px), v=lidRound_(G,lat,lon,1); if(!v.length) throw new Error("none"); const g=lidSlope_(G,x,y,Math.cos(lat*Math.PI/180)); job.s={elev:v.reduce((a,b)=>a+b,0)/v.length, slope:g===g?g:null}; lidBar_(); lidSeen_(); job.year=await yr; if(job===_lid) lidBar_(); return; }
-    const here=lidRound_(G,lat,lon,1), s=lidStats_(lidRound_(G,lat,lon,LID_R)); if(!here.length||!s) throw new Error("none");
+    const here=lidRound_(G,lat,lon,1); await lidClean_(G,Math.cos(lat*Math.PI/180)); if(job!==_lid) return; job.roof=lidRoofAt_(G,lat,lon,LID_R); job.onRoof=lidRoofAt_(G,lat,lon,1,1)>.5; const s=lidStats_(lidRound_(G,lat,lon,LID_R)); if(!here.length||!s) throw new Error("none");
     job.here=here.reduce((a,b)=>Math.max(a,b),0); job.s=s; Object.assign(job,lidCov_(lidRound_(G,lat,lon,LID_R))); lidBar_(); lidSeen_(); job.year=await yr; if(job===_lid) lidBar_(); }
   catch(e){ if(job!==_lid) return; job.err=lidWhy_(e); lidBar_(); } }
 /* ---- v662: an area the user draws, and very large areas ----
    Chris, 2026-12-29: "it would be handy when we're doing a tree cover analysis if the user can actually draw a polygon ... then they could select a very
    large area to do an analysis of canopy cover". A drawn area is read like a compartment, cell by cell, up to LID_MAX cells (a square of about 156 ha).
-   A larger one, or a larger compartment, is read along 24 to 60 evenly spaced east-west lines, 4 cells (about 1.5 m) wide, at FULL detail. Not coarser
+   A larger one, or a larger compartment, is read along 24 to 60 evenly spaced east-west lines, 4 cells (about 1.5 m) wide, at FULL detail (v672: 8 are read, to tell roofs, and the middle 4 counted; it takes no longer). Not coarser
    cells: the service's coarser copies read tree cover up to 8 points wrong (nine places, 29 Dec 2026). Lines against every cell in three areas of 135 ha: 60 lines were within 0.5
    points, 40 within 0.9, 24 within 1.8. The service takes about 0.25 s for each 3,200 cells of line,
    so a wider area gets fewer lines (LID_LSOFT cells, about 40 s). How far off is worked out from how much neighbouring lines differ. The lines cannot show openings or treetops. */
@@ -17471,16 +17527,16 @@ function lidPolyXY_(polys){ return polys.map(pg=>pg.map(r=>r.map(q=>lidXY_(q[0],
 /* how an area will be read: {how: "grid"|"lines"|"big", n (lines), mb} */
 function lidPlan_(polys,gr){ let a=1/0,b=1/0,x=-1/0,y=-1/0,A=0; const cos=Math.cos(polys[0][0][0][0]*Math.PI/180), m=(LID_R+1)/cos; lidPolyXY_(polys).forEach(pg=>pg.forEach((r,k)=>{ let t=0; r.forEach((p,i)=>{ const q=r[(i+1)%r.length]; t+=(p[0]-r[0][0])*(q[1]-r[0][1])-(q[0]-r[0][0])*(p[1]-r[0][1]); a=Math.min(a,p[0]); b=Math.min(b,p[1]); x=Math.max(x,p[0]); y=Math.max(y,p[1]); }); A+=(k?-1:1)*Math.abs(t/2); }));
   const w=x-a+2*m, h=y-b+2*m, box=Math.max(8,Math.ceil(w/LID_PX/8)*8)*Math.max(8,Math.ceil(h/LID_PX/8)*8); if(gr){ const px=lidGpx_(w,h), c=(w/px+8)*(h/px+8); return c>LID_MAX?{how:"big"}:{how:"grid",mb:c*4.1/1e6}; }
-  if(box<=LID_MAX) return {how:"grid",mb:box*4.25/1e6}; const wide=A/(y-b), n=Math.max(1,Math.min(Math.floor((y-b)/2),Math.max(24,Math.min(60,Math.floor(LID_LSOFT/(8*wide)))))), c=n*8*wide; return c>LID_LMAX?{how:"big"}:{how:"lines",n,mb:c*4.25/1e6}; }
+  if(box<=LID_MAX) return {how:"grid",mb:box*4.25/1e6}; const wide=A/(y-b), n=Math.max(1,Math.min(Math.floor((y-b)/2),Math.max(24,Math.min(60,Math.floor(LID_LSOFT/(8*wide)))))), c=n*8*wide; return c>LID_LMAX?{how:"big"}:{how:"lines",n,mb:c*8.5/1e6}; }
 /* the lines: {T: how many cells at each tenth of a metre, n, cov (share LID_TREE and taller), low (share under it, from LID_LOW), se (standard error of cov), got (share with lidar), lines} */
 async function lidLines_(polys,n,job,say){ const P=lidPolyXY_(polys); let y0=1/0,y1=-1/0; P.forEach(pg=>pg[0].forEach(q=>{ y0=Math.min(y0,q[1]); y1=Math.max(y1,q[1]); }));
-  const todo=[], N=new Float64Array(n), O=new Float64Array(n), T=new Float64Array(1001), W=4000*LID_PX; let want=0, done=0, bad=0, lo=0;
+  const todo=[], N=new Float64Array(n), O=new Float64Array(n), T=new Float64Array(1001), W=4000*LID_PX; cos=Math.cos(polys[0][0][0][0]*Math.PI/180); let want=0, done=0, bad=0, lo=0, rf=0;
   for(let i=0;i<n;i++){ const y=y1-(i+.5)*(y1-y0)/n; P.forEach(pg=>{ const X=[]; pg.forEach(r=>{ for(let k=0,j=r.length-1;k<r.length;j=k++) if((r[k][1]>y)!==(r[j][1]>y)) X.push((r[j][0]-r[k][0])*(y-r[k][1])/(r[j][1]-r[k][1])+r[k][0]); }); X.sort((p,q)=>p-q);
       for(let k=0;k+1<X.length;k+=2) { const len=X[k+1]-X[k], m=Math.ceil(len/W); for(let q=0;q<m;q++) todo.push([i,y,X[k]+q*len/m,len/m]); } }); }
-  const all=todo.length, run=async()=>{ while(todo.length){ const [i,y,x,len]=todo.shift(), c=Math.round(len/LID_PX), w=Math.ceil(c/8)*8; if(c){ want+=4*c; let H=null; try{ H=await lidBlock_(x,y+2*LID_PX,w,4,job); }catch(e){ if(job!==_lid) throw e; if(++bad>Math.max(1,all*.03)) throw e; want-=4*c; }
+  const all=todo.length, run=async()=>{ while(todo.length){ const [i,y,x,len]=todo.shift(), c=Math.round(len/LID_PX), w=Math.ceil(c/8)*8; if(c){ want+=4*c; let H=null; try{ const g={px:LID_PX,w,h:8,H:await lidBlock_(x,y+4*LID_PX,w,8,job)}; await lidClean_(g,cos,true); H=g.H.subarray(2*w,6*w); for(let q=2;q<6;q++) for(let k=0;k<c;k++) rf+=g.B[q*w+k]; }catch(e){ if(job!==_lid) throw e; if(++bad>Math.max(1,all*.03)) throw e; want-=4*c; }
       if(H) for(let q=0;q<4;q++) for(let k=0;k<c;k++){ const z=H[q*w+k]; if(z===z){ N[i]++; if(z>=LID_TREE) O[i]++; else if(z>=LID_LOW) lo++; T[Math.min(1000,Math.round(z*10))]++; } } } done++; if(say) say(done,all); } };
   await Promise.all([run(),run(),run(),run()]); const sum=v=>v.reduce((p,q)=>p+q,0), t=sum(N); if(!t) throw new Error("none"); const cov=sum(O)/t; let d=0; for(let i=1;i<n;i++) d+=Math.pow((O[i]-cov*N[i])-(O[i-1]-cov*N[i-1]),2);
-  return {T,n:t,cov,low:lo/t,se:n>1?Math.sqrt(n*d/(2*(n-1)))/t:null,got:want?t/want:0,lines:n}; }
+  return {T,n:t,cov,low:lo/t,roof:rf/t,se:n>1?Math.sqrt(n*d/(2*(n-1)))/t:null,got:want?t/want:0,lines:n}; }
 /* lidStats_ of the lines */
 function lidLineStats_(R){ let t=0; for(let k=21;k<=1000;k++) t+=R.T[k]; const at=f=>{ let c=0; for(let k=21;k<=1000;k++){ c+=R.T[k]; if(c>f*t) return k/10; } return 100; }, c=t/R.n; return {n:R.n, cover:c, main:c<.05?null:at(.75), top:t?at(.99):null}; }
 /* spots spread through an area, [lat, lon], up to about 100 */
@@ -17508,17 +17564,17 @@ function lidDrawRow_(j){ return `<div class="bbar-row" style="margin-top:8px">${
 /* the share of the area that has lidar: 1 when all but a sliver has */
 function lidGot_(j){ const g=j.lines?j.lines.got:j.got; return g!=null&&g<.97?g:1; }
 /* what only a drawn area needs said */
-function lidDrawnNote_(j){ const c=j.comp; if(!c) return ""; const t=[]; if(j.lines) t.push(`Read along ${j.lines.lines} evenly spaced lines at full detail, not every part.`); if(c.drawn&&j.kind!=="ground") t.push("Buildings and wires count too: the lidar sees only what is tall."); const g=lidGot_(j); if((c.drawn||j.lines)&&g<1) t.push(`About ${Math.max(1,Math.round((1-g)*100))} % of the area has no lidar and is left out of the figures.`); return t.length?`<div id="lidDrawn" style="color:#cfe3d2;font-size:13px;line-height:1.45;margin-top:6px">${t.join(" ")}</div>`:""; }
+function lidDrawnNote_(j){ const c=j.comp; if(!c) return ""; const t=[]; if(j.lines) t.push(`Read along ${j.lines.lines} evenly spaced lines at full detail, not every part.`); if(c.drawn&&j.kind==="tree") t.push("Buildings are left out where the lidar shows a smooth roof"+(j.lines?". Small sheds, parts of some roofs, and hydro lines can still count as trees.":", and hydro lines where they hang clear of trees. Small sheds and parts of some roofs can still count as trees.")); const g=lidGot_(j); if((c.drawn||j.lines)&&g<1) t.push(`About ${Math.max(1,Math.round((1-g)*100))} % of the area has no lidar and is left out of the figures.`); return t.length?`<div id="lidDrawn" style="color:#cfe3d2;font-size:13px;line-height:1.45;margin-top:6px">${t.join(" ")}</div>`:""; }
 async function lidComp_(){ const c=_lid&&_lid.comp; if(!c||!c.polys||!c.polys.length) return; const gr=_lidKind==="ground", job=lidNew_({step:"comp",kind:_lidKind,comp:c,done:0,all:0}); lidMark_(); lidBar_();
   try{ if(isOffline()) throw new Error("offline"); let a=1/0,b=1/0,x=-1/0,y=-1/0,la=0,lo=0,n=0; c.polys.forEach(pg=>pg[0].forEach(q=>{ const p=lidXY_(q[0],q[1]); a=Math.min(a,p[0]); b=Math.min(b,p[1]); x=Math.max(x,p[0]); y=Math.max(y,p[1]); la+=q[0]; lo+=q[1]; n++; }));
     const inP=p=>c.polys.some(pg=>pointInRing_(p.lat,p.lon,pg[0])&&!pg.slice(1).some(h=>pointInRing_(p.lat,p.lon,h))), P=lidPlots_().filter(inP), m=(LID_R+1)/Math.cos(la/n*Math.PI/180), at=P[0]||{lat:c.polys[0][0][0][0],lon:c.polys[0][0][0][1]};
     const plan=lidPlan_(c.polys,gr), prog=(d,t)=>{ if(job===_lid){ job.done=d; job.all=t; const e=$("lidProg"); if(e) e.textContent=t>1?" "+d+" of "+t+" parts":""; } }; if(plan.how==="big") throw new Error("big");
     const keep=!gr&&_lidKeep&&_lidKeep.c===c&&_lidKeep, spots=plan.how==="lines"||c.drawn?c.spots||(c.spots=lidSpots_(c.polys)):null, yr=keep?keep.yr:spots?lidYears_(spots,job,gr):lidYear_(at.lat,at.lon,job,gr);
-    if(plan.how==="lines"){ const R=keep&&keep.R||await lidLines_(c.polys,plan.n,job,prog); if(job!==_lid) return; _lidKeep={c,R,yr}; job.lines=R; job.s=lidLineStats_(R); job.cov=R.cov; job.low=R.low; if(_lidKind==="cover") return await lidCoverJob_(job,yr,null,inP); lidBar_(); lidFit_(job); job.year=await yr; if(job===_lid) lidBar_(); return; }
+    if(plan.how==="lines"){ const R=keep&&keep.R||await lidLines_(c.polys,plan.n,job,prog); if(job!==_lid) return; _lidKeep={c,R,yr}; job.lines=R; job.s=lidLineStats_(R); job.cov=R.cov; job.low=R.low; job.roof=R.roof; if(_lidKind==="cover") return await lidCoverJob_(job,yr,null,inP); lidBar_(); lidFit_(job); job.year=await yr; if(job===_lid) lidBar_(); return; }
     const G=keep?keep.G:await lidGrid_(a-m,b-m,x+m,y+m,job,prog,gr?lidGpx_(x-a+2*m,y-b+2*m):0); if(job!==_lid) return;
     if(gr){ job.s=lidLand_(G,c.polys,Math.cos(la/n*Math.PI/180)); if(!job.s) throw new Error("none"); lidEnds_(job.s); lidBar_(); lidFit_(job); job.year=await yr; if(job===_lid) lidBar_(); return; }
-    const cells=lidInside_(G,c.polys); job.s=lidStats_(cells); if(!job.s) throw new Error("none"); if(c.drawn) job.got=Math.min(1,cells.length*Math.pow(G.px*Math.cos(la/n*Math.PI/180),2)/1e4/c.ha); _lidKeep={c,G,yr};      /* v658: height and cover are read from the same cells */
-    if(_lidKind==="cover"){ const cos=Math.cos(la/n*Math.PI/180), t=lidTops_(G,cos,add=>lidInside_(G,c.polys,(X,Y)=>add(X,Y))); job.g=lidGaps_(G,c.polys,cos); job.cov=t.over/t.n; job.low=t.low/t.n; lidGapsShow_(G,job.g); return await lidCoverJob_(job,yr,t.tops/(t.n*Math.pow(G.px*cos,2)/1e4),inP); }
+    if(!keep){ await lidClean_(G,Math.cos(la/n*Math.PI/180)); if(job!==_lid) return; } const cells=lidInside_(G,c.polys); job.s=lidStats_(cells); if(!job.s) throw new Error("none"); if(c.drawn) job.got=Math.min(1,cells.length*Math.pow(G.px*Math.cos(la/n*Math.PI/180),2)/1e4/c.ha); _lidKeep={c,G,yr};      /* v658: height and cover are read from the same cells */
+    if(_lidKind==="cover"){ const cos=Math.cos(la/n*Math.PI/180), t=lidTops_(G,cos,add=>lidInside_(G,c.polys,(X,Y)=>add(X,Y))); job.g=lidGaps_(G,c.polys,cos); job.cov=t.over/t.n; job.low=t.low/t.n; job.roof=job.g.roof; lidGapsShow_(G,job.g); return await lidCoverJob_(job,yr,t.tops/(t.n*Math.pow(G.px*cos,2)/1e4),inP); }
     job.P=P.map(p=>({p,s:lidStats_(lidRound_(G,p.lat,p.lon,LID_R))})).sort((q,r)=>q.p.plot.localeCompare(r.p.plot,undefined,{numeric:true})); lidBar_(); job.year=await yr; if(job===_lid) lidBar_(); }
   catch(e){ if(job!==_lid) return; job.err=lidWhy_(e); lidBar_(); } }
 /* the rest of the tree cover: the plots inside, then the estimates. tops: treetops per ha, null when read along lines */
@@ -17603,7 +17659,7 @@ function htlDraw_(){ const b=$("htlBox"); if(!b) return; const j=_htJob, v=$("HT
 async function htlGet_(){ const lat=parseFloat($("Y").value), lon=parseFloat($("X").value), job=_htJob={ht:true}; const bad=t=>{ if(job===_htJob){ job.err=t; htlDraw_(); } };
   if(!isFinite(lat)||!isFinite(lon)) return bad("The plot has no GPS position yet. Tap Capture GPS near the top of the form, then try again.");
   const off="This needs signal. Type the height yourself, or leave it empty: with signal later, tap Edit on this plot in the saved plots and get it then."; if(isOffline()) return bad(off); htlDraw_();
-  try{ const c=lidXY_(lat,lon), R=(LID_R+2)/Math.cos(lat*Math.PI/180), yr=lidYear_(lat,lon,job), G=await lidGrid_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,job), s=lidStats_(lidRound_(G,lat,lon,LID_R)), a=lidAge_(await yr); if(job!==_htJob) return;
+  try{ const c=lidXY_(lat,lon), R=(LID_R+ROOF_EDGE)/Math.cos(lat*Math.PI/180), yr=lidYear_(lat,lon,job), G=await lidTrees_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,Math.cos(lat*Math.PI/180),job), s=lidStats_(lidRound_(G,lat,lon,LID_R)), a=lidAge_(await yr); if(job!==_htJob) return;
     if(!s) return bad("The province has no lidar here. Type the height yourself."); if(s.main==null) return bad("The lidar shows hardly any trees within 11 m of this plot, so there is no height to use."); if(!a) return bad("The province's map service did not say which year the lidar was flown. Try again in a moment.");
     Object.assign(job,{y:a.y,n:a.now,r:lidRate_()}); job.e=job.v=Math.max(1,Math.min(50,Math.round(lidGrown_(s.main,a.n,job.r)))); job.s=s; htlDraw_(); }
   catch(e){ bad(isOffline()?off:String(e&&e.message)==="none"?"The province has no lidar here. Type the height yourself.":"The province's map service is not answering. Try again in a moment, or type the height yourself."); } }
@@ -17636,7 +17692,7 @@ function cclDraw_(){ const b=$("cclBox"); if(!b) return; const j=_ccJob, v=$("CC
 async function cclGet_(){ const lat=parseFloat($("Y").value), lon=parseFloat($("X").value), job=_ccJob={cc:true}; const bad=t=>{ if(job===_ccJob){ job.err=t; cclDraw_(); } };
   if(!isFinite(lat)||!isFinite(lon)) return bad("The plot has no GPS position yet. Tap Capture GPS near the top of the form, then try again.");
   const off="This needs signal. Choose the crown closure yourself, or leave it empty: with signal later, tap Edit on this plot in the saved plots and get it then."; if(isOffline()) return bad(off); cclDraw_();
-  try{ const c=lidXY_(lat,lon), R=(LID_R+2)/Math.cos(lat*Math.PI/180), yr=lidYear_(lat,lon,job), G=await lidGrid_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,job), v=lidRound_(G,lat,lon,LID_R), a=lidAge_(await yr); if(job!==_ccJob) return;
+  try{ const c=lidXY_(lat,lon), R=(LID_R+ROOF_EDGE)/Math.cos(lat*Math.PI/180), yr=lidYear_(lat,lon,job), G=await lidTrees_(c[0]-R,c[1]-R,c[0]+R,c[1]+R,Math.cos(lat*Math.PI/180),job), v=lidRound_(G,lat,lon,LID_R), a=lidAge_(await yr); if(job!==_ccJob) return;
     if(v.length<Math.PI*Math.pow(LID_R/Math.cos(lat*Math.PI/180)/G.px,2)*.9) return bad("The province has no lidar here. Choose the crown closure yourself."); if(!a) return bad("The province's map service did not say which year the lidar was flown. Try again in a moment.");
     const z=lidCov3_(lidCov_(v)); Object.assign(job,{y:a.y,n:a.now}); job.e=job.v=Math.round((CCL_FROM==="a"?z[0]:z[2])/10)*10; job.c=z; cclDraw_(); }
   catch(e){ bad(isOffline()?off:"The province's map service is not answering. Try again in a moment, or choose the crown closure yourself."); } }
@@ -17668,8 +17724,8 @@ function lidBar_(){ lidRail_(); if(!_lid) return; const j=_lid, m=z=>Math.round(
     h+=foot()+(whole?`<div class="bbar-row" style="margin-top:8px">${whole}</div>`:""); }
   else if(j.kind==="cover") h+=lidCover_(j,when,big,amber,nm)+foot();
   else if(j.step==="point"){ const s=j.s, g=j.year&&s.main!=null?lidDiff_(j.year,lidType_(j)):null, gd=k=>g&&!g.few?"crews usually record "+lidDiffTxt_(g[k]):"";
-    h+=when+big(j.here<2?"At this spot: open ground or low plants":"At this spot",j.here<2?"under 2 m":m(j.here));
-    h+=s.main==null?`<div>Hardly any trees within 11 m.</div>`:big("Main treetop height within 11 m","about "+m(s.main),gd("main"))+big("Tallest within 11 m",m(s.top),gd("top"))+lidNowHtml_(j.year,[["At this spot",j.here>=2?j.here:null],["Main treetop height",s.main],["Tallest",s.top]],!!g);
+    h+=when+big(j.onRoof?"At this spot: a building":j.here<2?"At this spot: open ground or low plants":"At this spot",j.here<2?"under 2 m":m(j.here));
+    h+=s.main==null?`<div>Hardly any trees within 11 m.</div>`:big("Main treetop height within 11 m","about "+m(s.main),gd("main"))+big("Tallest within 11 m",m(s.top),gd("top"))+lidNowHtml_(j.year,[["At this spot",j.here>=2&&!j.onRoof?j.here:null],["Main treetop height",s.main],["Tallest",s.top]],!!g);
     if(j.plot){ const p=j.plot, o=p.lid?0:lidOdd_(p.ht,s); h+=big(`Recorded at ${esc(p.stand)} plot ${esc(p.plot)}`,esc(String(p.ht))+" m",[p.year,p.lid?"taken from the lidar, not measured":"",p.out?"left out of the reports":""].filter(Boolean).join(", "))+(o?amber(o>0?"The recorded height is well above the lidar's tallest. It may be worth a look.":"The recorded height is well below the lidar's main height. It may be worth a look."):""); }
     if(g) h+=lidDiffHtml_(g,j.year);
     h+=foot()+(whole?`<div class="bbar-row" style="margin-top:8px">${whole}</div>`:""); }
@@ -17894,7 +17950,7 @@ function imgRender_(){
   try{ ["photo","fill"].forEach(k=>{ const el=$("alpha_"+k), lab=$("alpha_"+k+"_v"); if(el) el.value=MAP_ALPHA[k]; if(lab) lab.textContent=MAP_ALPHA[k]+"%"; }); }catch(e){}
   const nm=$("imgName"); if(nm) nm.textContent=imgSource_().name;
   const box=$("imgList"); if(!box) return;
-  const ORD=["esri","york2026","york2025","york2022","durham","simcoe2026","simcoe2022","simcoe2018"], ord=s=>{ const i=ORD.indexOf(s.id); return s.id==="custom"?99:i<0?50:i; };      /* v566: newest first within each region */
+  const ORD=["esri","ontario","york2026","york2025","york2022","durham","simcoe2026","simcoe2022","simcoe2018"], ord=s=>{ const i=ORD.indexOf(s.id); return s.id==="custom"?99:i<0?50:i; };      /* v566: newest first within each region */
   let hd=false;      /* v602: the ones people added, under their own heading, each with ⋯ to rename or remove it */
   box.innerHTML=IMAGERY.slice().sort((a,b)=>ord(a)-ord(b)).map(s=>{ const h=s.shared&&!hd?`<div class="lvsec">Photos added by your crew</div>`:""; if(s.shared) hd=true;
     const b=`<button type="button"${s.id==="custom"?' data-adv="1"':""} onclick="setImagery_('${s.id}')">${s.id===imageryId?"✓ ":""}${esc(s.name)}<div style="color:#8fae95;font-size:11px;margin-top:2px">${esc(s.note)}</div></button>`;
@@ -23420,7 +23476,7 @@ function spHow_(k){ if(!_sp||(_sp.how||"grid")===k) return; if(k==="lidar"){ _sp
 /* the lidar of the area, read once and kept while its panel is open */
 async function splRead_(){ const A=_sp&&_sp.area; if(!A||(_sp.lid&&_sp.lid.A===A&&!_sp.lid.err)) return; const job=_sp.lid={sp:1,A}, live=()=>!!(_sp&&_sp.lid===job); spBar_();
   try{ if(isOffline()) throw new Error("offline"); let a=1/0,b=1/0,x=-1/0,y=-1/0,la=0,lo=0,n=0; A.polys.forEach(pg=>pg[0].forEach(q=>{ const p=lidXY_(q[0],q[1]); a=Math.min(a,p[0]); b=Math.min(b,p[1]); x=Math.max(x,p[0]); y=Math.max(y,p[1]); la+=q[0]; lo+=q[1]; n++; }));
-    const m=(LID_R+1)/Math.cos(la/n*Math.PI/180), yr=lidYear_(la/n,lo/n,job); job.mb=(x-a+2*m)*(y-b+2*m)/LID_PX/LID_PX*4.25/1e6; spBar_(); const G=await lidGrid_(a-m,b-m,x+m,y+m,job,(d,t)=>{ if(!live()) return; const e=$("splProg"); if(e) e.textContent=t>1?" "+d+" of "+t+" parts":""; });
+    const m=(LID_R+1)/Math.cos(la/n*Math.PI/180), yr=lidYear_(la/n,lo/n,job); job.mb=(x-a+2*m)*(y-b+2*m)/LID_PX/LID_PX*4.25/1e6; spBar_(); const G=await lidTrees_(a-m,b-m,x+m,y+m,Math.cos(la/n*Math.PI/180),job,(d,t)=>{ if(!live()) return; const e=$("splProg"); if(e) e.textContent=t>1?" "+d+" of "+t+" parts":""; });
     if(!live()) return; if(!G.H.some(z=>z===z)) throw new Error("none"); job.year=await yr; if(!live()) return; job.G=G; if(splOn_()){ spPreview_(); spFit_(); } }
   catch(e){ if(!live()) return; const w=String(e&&e.message||e); job.no=w==="big"||w==="none"; job.err=w==="big"?"This area is too large to read at once. Use the even grid, or draw a smaller area.":w==="none"&&!isOffline()?"The province has no lidar treetops here. Use the even grid.":lidWhy_(e); spBar_(); } }
 /* {h, c, k}: main height, cover and which of SPL_BANDS, round one spot */
