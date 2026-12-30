@@ -2,7 +2,7 @@
    © 2026 Silv-Econ Ltd. All rights reserved. Proprietary — no license granted.
    Caches the app shell + map libraries so the form (and map shell) open with no signal
    after the first online visit. Bump CACHE when you change index.html so devices update. */
-const CACHE = "fi-plotcard-v670";
+const CACHE = "fi-plotcard-v671";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 // v571: the written protocols (☰ Menu → Settings & help → Protocols), kept so they open with no signal. Fetched one by one so a
 // missing file can never stop the app itself from installing.
@@ -13,6 +13,8 @@ const PROTOCOLS = ["all-protocols.pdf", "01-plot-measurement.pdf", "02-regenerat
 // change, so tiles are served cache-first and only fetched when they're missing.
 const TILE_CACHE = "fi-plotcard-tiles";
 const TILE_HOSTS = ["server.arcgisonline.com", "services.arcgisonline.com", "ww2.yorkmaps.ca", "ww3.yorkmaps.ca", "ags2.yorkmaps.ca", "maps.simcoe.ca", "maps.durham.ca", "ws.geoservices.lrc.gov.on.ca"];   // v382: York Region and Simcoe County photography too
+// v671: the province's aerial photo. Its server also answers for the provincial map layers, which must stay fresh, so only the photo's own address is kept.
+const isPhoto_ = url => TILE_HOSTS.indexOf(url.hostname) >= 0 || (url.hostname === "ws.lioservices.lrc.gov.on.ca" && url.pathname.indexOf("/LIO_Imagery/") >= 0);
 const TILE_MAX = 9000;   // roughly 200 MB of imagery; oldest tiles drop off beyond this (v371: room for a downloaded area of up to 6000)
 // v557 (Chris, 2026-12-11: Esri photos "take a little bit to load"): the trim used to list the whole tile cache — up to 9000
 // entries — after EVERY tile it stored, so with a full cache each new tile cost a scan of thousands and the tiles queued
@@ -57,11 +59,11 @@ self.addEventListener("fetch", e => {
   const url = new URL(req.url);
 
   // Aerial imagery: serve the stored tile if we have it, otherwise fetch and keep a copy.
-  if (TILE_HOSTS.indexOf(url.hostname) >= 0) {
+  if (isPhoto_(url)) {
     e.respondWith(
       caches.open(TILE_CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(res => {
         // v655: the province's lidar service reports a fault as a page with status 200; only a picture is kept
-        if (res && (res.ok || res.type === "opaque") && !(url.hostname === "ws.geoservices.lrc.gov.on.ca" && !/^image\//.test(res.headers.get("content-type") || ""))) { c.put(req, res.clone()).then(trimSoon_).catch(() => {}); }
+        if (res && (res.ok || res.type === "opaque") && !(/^ws\.(geo|lio)services\.lrc\.gov\.on\.ca$/.test(url.hostname) && !/^image\//.test(res.headers.get("content-type") || ""))) { c.put(req, res.clone()).then(trimSoon_).catch(() => {}); }
         return res;
       })))
     );

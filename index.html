@@ -1689,7 +1689,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-30 · v670";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-30 · v671";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -16943,6 +16943,12 @@ const IMAGERY=[
    url:"https://maps.simcoe.ca/arcgis/rest/services/Public/Ortho_2026_Cache/MapServer/tile/{z}/{y}/{x}", note:"Simcoe's newest public photography.", cors:false},
   {id:"durham", name:"Durham Region", zOff:0, maxNative:19, credit:"Regional Municipality of Durham", cover:[43.78,-79.34,44.53,-78.41],
    url:"https://maps.durham.ca/arcgis/rest/services/Cached_Basemaps/DurhamImage_WebMercator/MapServer/tile/{z}/{y}/{x}", note:"Durham Region's aerial photo (Pickering to Brock). Year not published.", cors:true},
+  /* v671 (Chris, 2026-12-30: "add that to the app in the aerial photo selection list"): the province's own photo, all of Ontario on the standard
+     grid. Checked 2026-12-30: readable copies allowed; real tiles to level 19 in the south and in parts of the north, 18 elsewhere (stepUp: the
+     coarser tile is enlarged there). Years from its footprint service (…_Source/MapServer): 2023 south central, 2025 southwest, 2024 east,
+     2021 and 2022 north. */
+  {id:"ontario", name:"Province of Ontario", zOff:0, maxNative:19, stepUp:2, credit:"Ontario Ministry of Natural Resources, © King's Printer for Ontario", cover:[41.67,-95.25,56.95,-74.26], coverSays:"only Ontario",
+   url:"https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_Imagery/Ontario_Imagery_Web_Map_Service/MapServer/tile/{z}/{y}/{x}", note:"The province's own photo, for all of Ontario. Flown in 2023 around York, Durham, Simcoe and Mississauga, and in other years elsewhere.", cors:true},
   {id:"custom", name:"Another service…", zOff:0, maxNative:21, credit:"", url:"", note:"Paste the address of an ArcGIS MapServer or ImageServer — the same one ArcGIS Pro uses. It is then listed for everyone."}      /* v602: only the button that adds one; those added are entries of their own (wlApply_) */
 ];
 let imageryId="esri", imgBase=null, imgUnder=null, _imgFails=0, _imgFellBack=false, _imgNotLoading="";
@@ -16959,7 +16965,7 @@ function imgEsriFill_(on){ if(!fmap||!window.L) return; const esri=IMAGERY[0];
 function imgCoverMove_(){ if(!imgCover_||!fmap) return; const src=imgSource_(); let vb; try{ vb=fmap.getBounds(); }catch(e){ return; }
   const inside=imgCover_.contains(vb), touches=imgCover_.intersects(vb);
   imgEsriFill_(!inside || ((!!src.cached || src.type==="grid") && _imgEdgeSeen===src.id) || (src.type==="grid" && fmap.getZoom()< -imgGridZOff_(src)));
-  if(!touches && _imgCoverSaid!==src.id){ _imgCoverSaid=src.id; toast(src.name+" covers only its own county — showing Esri here. Your choice is kept for when you are back there."); imgCredit_(IMAGERY[0]); }
+  if(!touches && _imgCoverSaid!==src.id){ _imgCoverSaid=src.id; toast(src.name+" covers "+(src.coverSays||"only its own county")+" — showing Esri here. Your choice is kept for when you are back there."); imgCredit_(IMAGERY[0]); }
   else if(touches){ if(_imgCoverSaid===src.id) _imgCoverSaid=""; imgCredit_(src); } }
 /* v401: how see-through the live map's layers are — the aerial photo, the compartment fills — set under Layers, remembered */
 let MAP_ALPHA={photo:100, fill:10};
@@ -17181,6 +17187,16 @@ function imgGridClass_(){ if(!ImgGridLayer_) ImgGridLayer_=L.GridLayer.extend({
   initialize:function(src,o){ this._src=src; L.GridLayer.prototype.initialize.call(this,o); },
   createTile:function(c,done){ const t=document.createElement("canvas"); t.width=t.height=256;
     imgGridTile_(this._src,c.x,c.y,c.z).then(cv=>{ if(cv){ t.getContext("2d").drawImage(cv,0,0); t._friPart=cv._friPart; } else t._friMiss=true; done(null,t); }); return t; } }); return ImgGridLayer_; }
+/* v671: a photo whose finest level is not everywhere (stepUp = levels to go up). A tile that does not come is cut from the coarser one above it
+   and enlarged: a soft picture, not a hole in the map. Only when none of those come either does it count as not loading. */
+let ImgStepLayer_=null;
+function imgStepClass_(){ if(!ImgStepLayer_) ImgStepLayer_=L.TileLayer.extend({
+  initialize:function(src,o){ this._src=src; L.TileLayer.prototype.initialize.call(this,src.url,o); },
+  createTile:function(c,done){ const src=this._src;
+    return L.TileLayer.prototype.createTile.call(this,c,(err,t)=>{ if(!err||t._friUp){ done(err,t); return; } t._friUp=true;
+      (async()=>{ for(let d=1;d<=src.stepUp&&c.z-d>=1;d++){ const f=Math.pow(2,d), im=await imgLoadImg_(imgTileUrl_(src,Math.floor(c.x/f),Math.floor(c.y/f),c.z-d),!!src.cors); if(!im) continue;
+          try{ const cv=document.createElement("canvas"), w=256/f; cv.width=cv.height=256; cv.getContext("2d").drawImage(im,(c.x%f)*w,(c.y%f)*w,w,w,0,0,256,256); t.src=cv.toDataURL("image/png"); return; }catch(e){} }
+        done(err,t); })(); }); } }); return ImgStepLayer_; }
 function setImagery_(id, first){
   if(id==="custom"){ imgCustom_(); return; }
   imageryId=IMAGERY.some(s=>s.id===id)?id:"esri"; if(!first) imgLsSet_("fi_imagery",imageryId);
@@ -17214,7 +17230,7 @@ function imgDraw_(srcOverride){
   } else {
     /* A cache whose first level is standard zoom 10 has nothing below it: Esri fills in there. */
     const minZ=Math.max(0,-(src.zOff||0));
-    seamFixInit_(); imgBase=L.tileLayer(src.url,Object.assign({seamFix:true,updateWhenIdle:false,keepBuffer:4,maxZoom:22,maxNativeZoom:src.maxNative||19,minZoom:minZ,zoomOffset:src.zOff||0,crossOrigin:!!src.cors,attribution:src.credit},cov?{bounds:cov}:{}));
+    seamFixInit_(); imgBase=(src.stepUp?(u,o)=>new (imgStepClass_())(src,o):L.tileLayer)(src.url,Object.assign({seamFix:true,updateWhenIdle:false,keepBuffer:4,maxZoom:22,maxNativeZoom:src.maxNative||19,minZoom:minZ,zoomOffset:src.zOff||0,crossOrigin:!!src.cors,attribution:src.credit},cov?{bounds:cov}:{}));
     if(minZ>0 && !cov) imgUnder=L.tileLayer(esri.url,{seamFix:true,updateWhenIdle:false,keepBuffer:4,maxZoom:minZ-1,maxNativeZoom:19,crossOrigin:true}).addTo(fmap);
   }
   imgBase.addTo(fmap); try{ imgBase.setZIndex(0); if(imgUnder) imgUnder.setZIndex(0); }catch(e){}
@@ -17894,7 +17910,7 @@ function imgRender_(){
   try{ ["photo","fill"].forEach(k=>{ const el=$("alpha_"+k), lab=$("alpha_"+k+"_v"); if(el) el.value=MAP_ALPHA[k]; if(lab) lab.textContent=MAP_ALPHA[k]+"%"; }); }catch(e){}
   const nm=$("imgName"); if(nm) nm.textContent=imgSource_().name;
   const box=$("imgList"); if(!box) return;
-  const ORD=["esri","york2026","york2025","york2022","durham","simcoe2026","simcoe2022","simcoe2018"], ord=s=>{ const i=ORD.indexOf(s.id); return s.id==="custom"?99:i<0?50:i; };      /* v566: newest first within each region */
+  const ORD=["esri","ontario","york2026","york2025","york2022","durham","simcoe2026","simcoe2022","simcoe2018"], ord=s=>{ const i=ORD.indexOf(s.id); return s.id==="custom"?99:i<0?50:i; };      /* v566: newest first within each region */
   let hd=false;      /* v602: the ones people added, under their own heading, each with ⋯ to rename or remove it */
   box.innerHTML=IMAGERY.slice().sort((a,b)=>ord(a)-ord(b)).map(s=>{ const h=s.shared&&!hd?`<div class="lvsec">Photos added by your crew</div>`:""; if(s.shared) hd=true;
     const b=`<button type="button"${s.id==="custom"?' data-adv="1"':""} onclick="setImagery_('${s.id}')">${s.id===imageryId?"✓ ":""}${esc(s.name)}<div style="color:#8fae95;font-size:11px;margin-top:2px">${esc(s.note)}</div></button>`;
