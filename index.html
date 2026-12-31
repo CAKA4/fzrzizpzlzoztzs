@@ -1689,7 +1689,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-30 · v678";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-30 · v679";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -16010,41 +16010,68 @@ function caEdges_(feats){ const K=(a,b)=>{ const p=a[0]+","+a[1], q=b[0]+","+b[1
     const k=K(p,q); cnt.set(k,(cnt.get(k)||0)+1); segs.push([p,q,k]); } segs.push(null); })); });
   const out=[]; let cur=null; segs.forEach(s=>{ if(!s||cnt.get(s[2])>1){ cur=null; return; } if(!cur){ cur=[[s[0][1],s[0][0]]]; out.push(cur); } cur.push([s[1][1],s[1][0]]); });
   return out; }
-function caCredits_(S){ const o=[]; LIO_LAYERS.forEach(L_=>{ const d=S&&S.layers&&S.layers[L_.k]; if(!pblCovSrc_(L_)||!lioVis[L_.k]||!d||!d.cov||!(d.fc&&d.fc.features.length)||(L_.src==="pf"&&!pblShown_())) return; d.cov.ok.forEach(w=>{ const c=L_.src==="pf"?(PBL_WHO_[w]||{}).name:(CA_WHO_[w]||{}).short; if(c&&o.indexOf(c)<0) o.push(c); }); }); return o; }
+function caCredits_(S){ const o=[]; LIO_LAYERS.forEach(L_=>{ const d=S&&S.layers&&S.layers[L_.k]; if(!pblCovSrc_(L_)||!lioVis[L_.k]||!d||!d.cov||!(d.fc&&(d.fc.features.length||(L_.src==="pf"&&d.cov.ok.some(w=>(PBL_WHO_[w]||{}).pic))))||(L_.src==="pf"&&!pblShown_())) return; d.cov.ok.forEach(w=>{ const c=L_.src==="pf"?(PBL_WHO_[w]||{}).name:(CA_WHO_[w]||{}).short; if(c&&o.indexOf(c)<0) o.push(c); }); }); return o; }
 /* ============ v678 — property boundaries, from the municipalities' own open maps ============
    Chris, 2026-12-30. The municipalities touching the box are looked up in the province's list and only theirs are asked. Used only where the
    terms allow it and the service answers the app (both checked 2026-12-30). NOT used: the province's Ontario Parcel (restricted licence);
    Clarington (personal use only); Peterborough city (terms to be agreed by every person it is passed to); Simcoe County, Dufferin, Georgina,
    Belleville and others with no terms stated (Oro-Medonte's also gives owners' names); Bruce County (its licence could not be found to read);
-   Oshawa, Windsor and Greater Sudbury (open, but their servers refuse the app). No open map found for Durham, Peel outside Mississauga, or Halton.
+   Windsor (open, but its map was empty on 2026-12-30); Greater Sudbury (open, but its map does not answer the app); Muskoka and Huntsville
+   (sign-in needed, no reuse allowed); Ottawa (lots only for the City's own contractors; its addresses are open); Renfrew County (no copying);
+   Kitchener, Waterloo, Leeds and Grenville (internal use); Hastings County, Mississippi Mills, Carleton Place, Perth County, Haldimand, Port Hope,
+   Wilmot and Parry Sound (no terms allowing reuse). Durham Region shows lots on its own yourDurham map, but they are locked to
+   that site and are not in its open data (looked again 2026-12-30). No open map found for Peel outside Mississauga, or Halton.
+   v679 addresses: the lot's own field, or the municipality's open address points (pts) falling in the lot. Prince Edward County's have no terms stated.
    Never "none here" where there is no map; one municipality not answering fails the layer. No roll numbers are asked for. */
 const PBL_WHO_={
   york:{up:/^REGIONAL MUNICIPALITY OF YORK$/i, name:"York Region", url:"https://ww8.yorkmaps.ca/arcgis/rest/services/OpenData/Planning/FeatureServer/0", where:"LIFESTATUS IS NULL OR LIFESTATUS<>'Retired'", fields:"LOCATION", addr:p=>p.LOCATION,
     credit:"Contains public sector information made available under The Regional Municipality of York's Open Data Licence", terms:"https://www.arcgis.com/sharing/rest/content/items/78cc02388af248c0b7a30eda6adfade0/data"},
   mississauga:{lo:/^CITY OF MISSISSAUGA$/i, name:"Mississauga", url:"https://services6.arcgis.com/hM5ymMLbxIyWTjn2/arcgis/rest/services/Parcel/FeatureServer/0", oid:"FID",
+    pts:{url:"https://services6.arcgis.com/hM5ymMLbxIyWTjn2/arcgis/rest/services/Address/FeatureServer/0", oid:"FID", fields:"FULLNAME", txt:p=>String(p.FULLNAME||"").replace(/\s+UNIT\s.*$/i,"")},
     credit:"Tax parcel outlines: City of Mississauga open data, used under the City's Terms of Use", terms:"https://mississauga.ca/file/COM/CityOfMississaugaTermsOfUse.pdf"},
   toronto:{lo:/^CITY OF TORONTO$/i, name:"Toronto", url:"https://services3.arcgis.com/b9WvedVPoizGfvfD/arcgis/rest/services/COTGEO_MUN_PARCEL/FeatureServer/0",
+    pts:{url:"https://services3.arcgis.com/b9WvedVPoizGfvfD/arcgis/rest/services/COTGEO_ADDRESS_POINT/FeatureServer/0", fields:"ADDRESS_FULL", txt:p=>p.ADDRESS_FULL},
     credit:"Contains information licensed under the Open Government Licence – Toronto", terms:"https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/"},
   barrie:{lo:/^CITY OF BARRIE$/i, name:"Barrie", url:"https://gispublic.barrie.ca/arcgis/rest/services/Open_Data/ParcelPublishing/MapServer/2",
+    pts:{url:"https://gispublic.barrie.ca/arcgis/rest/services/Open_Data/AddressVW/MapServer/0", where:"STATUS='Current'", fields:"FULLADDR", txt:p=>p.FULLADDR},
     credit:"Contains information licensed under the Open Government Licence – Barrie", terms:"https://www.barrie.ca/Online%20Services/PublishingImages/OpenData_Images/COB_DataLicense.pdf"},
   brant:{lo:/^COUNTY OF BRANT$/i, name:"County of Brant", url:"https://services1.arcgis.com/ZG34JIhRAfwP1ItJ/arcgis/rest/services/Brant_County_Parcels_view/FeatureServer/0",
+    pts:{url:"https://services1.arcgis.com/ZG34JIhRAfwP1ItJ/arcgis/rest/services/Civic_Addressing_Open_Data_view/FeatureServer/0", fields:"FULL_ADDRESS", txt:p=>p.FULL_ADDRESS},
     credit:"Property boundaries: County of Brant (public domain, CC0)", terms:"https://creativecommons.org/publicdomain/zero/1.0/"},
   brantford:{lo:/^CITY OF BRANTFORD$/i, name:"Brantford", url:"https://services.arcgis.com/aji2lCmjXt0KpGzI/arcgis/rest/services/OP_Property_Parcel2/FeatureServer/0", fields:"SITEADDRESSNUMBER,SITEADDRESSROAD", addr:p=>[p.SITEADDRESSNUMBER,p.SITEADDRESSROAD].filter(Boolean).join(" "),
     credit:"Contains information licensed under the Open Government Licence – Brantford", terms:"https://www.brantford.ca/your-government/open-data/open-data-licence/"},
   norfolk:{lo:/^NORFOLK COUNTY$/i, name:"Norfolk County", url:"https://services1.arcgis.com/mSGV2hCLXHNsfQqK/arcgis/rest/services/Parcels/FeatureServer/0", oid:"FID",
+    pts:{url:"https://services1.arcgis.com/mSGV2hCLXHNsfQqK/arcgis/rest/services/Civic_Addresses/FeatureServer/0", oid:"FID", fields:"CIVIC_ADD", txt:p=>p.CIVIC_ADD},
     credit:"Contains public sector Information made available under Norfolk County's Open Data Licence", terms:"https://www.arcgis.com/home/item.html?id=0ff0488cbfd84c7abad0bbe69b1a79e6"},
   pec:{lo:/^COUNTY OF PRINCE EDWARD$/i, name:"Prince Edward County", url:"https://services1.arcgis.com/4HnHVMMKSNypEIkS/arcgis/rest/services/Parcel/FeatureServer/2",
     credit:"Contains information licensed under the Open Government Licence – the Corporation of the County of Prince Edward", terms:"https://www.arcgis.com/home/item.html?id=1e623a6606464c609053b25994dbc67e"},
   niagarafalls:{lo:/^CITY OF NIAGARA FALLS$/i, name:"Niagara Falls", url:"https://services9.arcgis.com/oMFQlUUrLd1Uh1bd/arcgis/rest/services/Niagara_Falls_Property_Parcels/FeatureServer/0", fields:"ADDRESS", addr:p=>p.ADDRESS,
     credit:"Contains information licensed under the Open Government Licence – Niagara Falls", terms:"https://niagaraopendata.ca/pages/open-government-license-2-0-niagara-falls"},
-  stcath:{lo:/^CITY OF ST\.? CATHARINES$/i, name:"St. Catharines", url:"https://services6.arcgis.com/Yx1h0qHJ9wIpQWuU/arcgis/rest/services/Parcel_Fabric_Public/FeatureServer/0",
+  stcath:{lo:/^CITY OF ST\.? CATHARINES$/i, name:"St. Catharines", url:"https://services6.arcgis.com/Yx1h0qHJ9wIpQWuU/arcgis/rest/services/Parcel_Fabric_Public/FeatureServer/0", fields:"PROPERTYNAME", addr:p=>p.PROPERTYNAME,
     credit:"Contains information licensed under the Open Government Licence – The Corporation of the City of St. Catharines", terms:"https://www.arcgis.com/home/item.html?id=3ad4b809f2a64d4eada53b63e3ac2901"},
   oxford:{up:/^COUNTY OF OXFORD$/i, name:"Oxford County", url:"https://public.oxfordcounty.ca/gis/rest/services/OpenData/OXFORD_OpenData/MapServer/10", where:"PropertyClass IS NULL OR PropertyClass NOT IN ('UNIT','SUBSURFACE')",
-    credit:"Contains information licensed under the Open Government Licence – County of Oxford", terms:"https://webresources.oxfordcounty.ca/documents/mapping/OpenGovernmentLicence-OxfordCounty.pdf"}
+    pts:{url:"https://public.oxfordcounty.ca/gis/rest/services/OpenData/OXFORD_OpenData/MapServer/0", where:"END_DATE IS NULL", fields:"ADDRESS_NUMBER,ADDRESS_QUALIFIER,ROADNAME", txt:p=>p.ADDRESS_NUMBER?p.ADDRESS_NUMBER+(p.ADDRESS_QUALIFIER?" "+p.ADDRESS_QUALIFIER:"")+" "+(p.ROADNAME||""):""},
+    credit:"Contains information licensed under the Open Government Licence – County of Oxford", terms:"https://webresources.oxfordcounty.ca/documents/mapping/OpenGovernmentLicence-OxfordCounty.pdf"},
+  /* v679 */
+  guelph:{lo:/^CITY OF GUELPH$/i, name:"Guelph", url:"https://gismaps.guelph.ca/hosting/rest/services/OpenData/OpenData1/FeatureServer/16", where:"PARCELTYPE IS NULL OR PARCELTYPE<>'ROAD PARCEL'",
+    pts:{url:"https://gismaps.guelph.ca/hosting/rest/services/OpenData/OpenData1/FeatureServer/0", where:"STATUS='Active'", fields:"STREETNO,QUALIFIER,FULLNAME", txt:p=>p.STREETNO?String(p.STREETNO).trim()+String(p.QUALIFIER||"").trim()+" "+(p.FULLNAME||""):""},
+    credit:"Contains information licensed under the Open Government Licence – City of Guelph", terms:"https://gismaps.guelph.ca/Images/OpenDataLicenceVersion2.pdf"},
+  cornwall:{lo:/^CITY OF CORNWALL$/i, name:"Cornwall", url:"https://services2.arcgis.com/tPtW2sjE3XOR63A7/arcgis/rest/services/Properties_Parcels/FeatureServer/25", oid:"ESRI_OID",
+    pts:{url:"https://services2.arcgis.com/tPtW2sjE3XOR63A7/arcgis/rest/services/AddressPoints/FeatureServer/34", fields:"ADDRESS", txt:p=>String(p.ADDRESS||"").replace(/^\S+\s+-\s+(?=\d)/,"")},      /* "1008 - 24 AUGUSTUS ST" is unit 1008 */
+    credit:"Contains information licensed under the Open Government Licence – City of Cornwall", terms:"https://www.cornwall.ca/media/5i0aznnd/city-of-cornwall-open-government-licence.pdf"},
+  thunderbay:{lo:/^CITY OF THUNDER BAY$/i, name:"Thunder Bay", url:"https://services5.arcgis.com/h9xShea49ZANgOtx/arcgis/rest/services/Property_Parcel_Feature_Layer/FeatureServer/0", where:"CTB_TYPE IS NULL OR CTB_TYPE<>'STREET'",
+    pts:{url:"https://services5.arcgis.com/h9xShea49ZANgOtx/arcgis/rest/services/Municipal_Address_Feature_Layer/FeatureServer/0", fields:"COMPLETE", txt:p=>p.COMPLETE},
+    credit:"Contains information licensed under the Open Data Licence – The Corporation of the City of Thunder Bay", terms:"https://www.thunderbay.ca/en/city-services/resources/City-of-Thunder-Bay-Open-Data-Licence.pdf"},
+  /* v679: these servers do not let the app read the lots, only show a picture of them: lines, no tap */
+  london:{lo:/^CITY OF LONDON$/i, name:"London", pic:"https://maps.london.ca/server/rest/services/OpenData/OpenData_BaseMaps/MapServer/export", lyr:53, box:[-81.40,42.81,-81.09,43.08],
+    credit:"Property lines: City of London open data, used under the City's Terms of Use", terms:"https://london.ca/government/council-civic-administration/open-data"},
+  oshawa:{lo:/^CITY OF OSHAWA$/i, name:"Oshawa", pic:"https://map.oshawa.ca/arcgis/rest/services/Operational/OpenData/MapServer/export", lyr:1, box:[-78.98,43.83,-78.77,44.06],
+    credit:"Contains information licensed under the Open Government Licence – The Corporation of the City of Oshawa", terms:"https://map.oshawa.ca/OpenData/Open%20Government%20Licence%20version%202.0%20-%20Oshawa.pdf"}
 };
 const PBL_GUIDE_="A guide only, not a survey: the lines can be off, and they do not show who owns the land. For ownership, ask the Land Registry Office.";
 const PBL_PAGE=1000, PBL_Z=14, PBL_VIEWZ=16;      /* drawn from zoom 14; "Show wherever I look" fetches from 16, as a town square holds thousands */
-let _pblWas=null; const _pblWho={};
+let _pblWas=null; const _pblWho={}, PBL_V=2;      /* v679: a copy saved before the addresses (no v) is fetched again */
+function pblOld_(L_,d){ return L_.src==="pf"&&!!(d&&d.fc)&&(d.cov||{}).v!==PBL_V; }
 function pblCovSrc_(L_){ return L_.src==="ca"||L_.src==="pf"; }      /* layers that say where they have a map */
 function pblShown_(){ try{ return !fmap||fmap.getZoom()>=(lioViewOn?PBL_VIEWZ:PBL_Z); }catch(e){ return true; } }
 /* the municipalities touching the box: [{lo, up}], from the province's list */
@@ -16054,7 +16081,22 @@ function pblWho_(bbox){ const key=bbox.map(x=>(+x).toFixed(4)).join(","); if(_pb
     .then(j=>{ if(!j||!Array.isArray(j.features)) throw new Error("could not look up the municipality"); const out=[]; j.features.forEach(f=>{ const a=f.attributes||{}, lo=String(a.MUNICIPAL_NAME||"").trim(), up=String(a.UPPER_TIER_MUNICIPALITY||"").trim(); if(lo&&!out.some(x=>x.lo===lo)) out.push({lo,up}); }); return out; });
   _pblWho[key]=p; p.catch(()=>{ delete _pblWho[key]; }); return p; }
 function pblOf_(m){ return Object.keys(PBL_WHO_).find(w=>{ const W=PBL_WHO_[w]; return W.up?W.up.test(m.up):W.lo.test(m.lo); }); }
-async function pblPart_(w,bbox){ const W=PBL_WHO_[w], oid=W.oid||"OBJECTID", out=[], seen=new Set(), all=[-180,-90,180,90]; let off=0, cut=true;
+/* v679: the address points of the box and a little round it, [[lon, lat, "12 Test Rd"], …] */
+async function pblPts_(P,bbox){ const oid=P.oid||"OBJECTID", m=0.003, b=[bbox[0]-m,bbox[1]-m,bbox[2]+m,bbox[3]+m], out=[]; let off=0;
+  for(let i=0;i<LIO_MAX_PAGES;i++){
+    const j=await lioFetchJson_(P.url+"/query?"+["where="+encodeURIComponent(P.where||"1=1"),"geometry="+b.map(x=>+x.toFixed(6)).join(","),"geometryType=esriGeometryEnvelope","inSR=4326","spatialRel=esriSpatialRelIntersects","outFields="+oid+","+P.fields,
+      "returnGeometry=true","outSR=4326","geometryPrecision=6","orderByFields="+oid,"resultOffset="+off,"resultRecordCount="+PBL_PAGE,"f=json"].join("&"),CA_TIMEOUT_MS);
+    if(!j||!Array.isArray(j.features)) throw new Error("no addresses in the reply");
+    j.features.forEach(f=>{ const g=f.geometry||{}, t=pblAddr_(P.txt(f.attributes||{})); if(t&&isFinite(g.x)&&isFinite(g.y)) out.push([+g.x,+g.y,t]); });
+    off+=j.features.length; if(!j.features.length||(!j.exceededTransferLimit&&j.features.length<PBL_PAGE)) return out; }
+  throw new Error("too many addresses"); }      /* a part of them would leave lots looking as if they had none */
+function pblAddr_(t){ const x=String(t||"").replace(/\s+/g," ").trim(); return x&&x===x.toUpperCase()?lioTc_(x):x; }
+/* each address goes to the smallest lot it is in (a lot can lie inside another's outline); several on one lot: the first three, then how many more */
+function pblJoin_(feats,pts){ const B=feats.map(f=>{ let w=1/0,s=1/0,e=-1/0,n=-1/0; f.geometry.coordinates.forEach(pg=>pg[0].forEach(q=>{ if(q[0]<w)w=q[0]; if(q[0]>e)e=q[0]; if(q[1]<s)s=q[1]; if(q[1]>n)n=q[1]; })); return {f,w,s,e,n,a:f.properties.AREA_HA,l:[]}; });
+  pts.forEach(p=>{ let best=null; for(const b of B){ if(p[0]<b.w||p[0]>b.e||p[1]<b.s||p[1]>b.n||(best&&b.a>=best.a)) continue; if(b.f.geometry.coordinates.some(pg=>caIn_(p,pg[0])&&!pg.slice(1).some(h=>caIn_(p,h)))) best=b; } if(best&&best.l.indexOf(p[2])<0) best.l.push(p[2]); });
+  B.forEach(b=>{ if(!b.l.length) return; b.l.sort((x,y)=>x.localeCompare(y,"en",{numeric:true})); b.f.properties.ADDRESS=b.l.slice(0,3).join(", ")+(b.l.length>3?" and "+(b.l.length-3)+" more":""); }); }
+async function pblPart_(w,bbox){ const W=PBL_WHO_[w]; if(W.pic) return {feats:[],cut:false};
+  const pp=W.pts?pblPts_(W.pts,bbox).catch(()=>null):null, oid=W.oid||"OBJECTID", out=[], seen=new Set(), all=[-180,-90,180,90]; let off=0, cut=true;
   for(let i=0;i<LIO_MAX_PAGES;i++){
     const j=await lioFetchJson_(W.url+"/query?"+["where="+encodeURIComponent(W.where||"1=1"),"geometry="+bbox.join(","),"geometryType=esriGeometryEnvelope","inSR=4326","spatialRel=esriSpatialRelIntersects","outFields="+oid+(W.fields?","+W.fields:""),
       "returnGeometry=true","outSR=4326","geometryPrecision=6","maxAllowableOffset=0.000003","orderByFields="+oid,"resultOffset="+off,"resultRecordCount="+PBL_PAGE,"f=json"].join("&"),CA_TIMEOUT_MS);
@@ -16062,24 +16104,37 @@ async function pblPart_(w,bbox){ const W=PBL_WHO_[w], oid=W.oid||"OBJECTID", out
     j.features.forEach(f=>{ const a=f.attributes||{}, geo=caGeom_((f.geometry||{}).rings,j.transform,all); if(!geo) return;
       const sig=JSON.stringify(geo.coordinates); if(seen.has(sig)) return; seen.add(sig);      /* condominium units: the same outline many times over */
       let m2=0; geo.coordinates.forEach(pg=>pg.forEach((r,k)=>{ const x=Math.abs(caArea_(r))*111320*111132*Math.cos(r[0][1]*Math.PI/180); m2+=k?-x:x; }));
-      const pr={PARCEL:w+":"+a[oid], MUNICIPALITY:W.name}, ad=W.addr?String(W.addr(a)||"").replace(/\s+/g," ").trim():""; if(ad) pr.ADDRESS=ad; pr.AREA_HA=+(m2/1e4).toFixed(m2<1e4?3:2);
+      const pr={PARCEL:w+":"+a[oid], MUNICIPALITY:W.name}, ad=W.addr?pblAddr_(W.addr(a)):""; if(ad) pr.ADDRESS=ad; pr.AREA_HA=+(m2/1e4).toFixed(m2<1e4?3:2);
       out.push({type:"Feature",properties:pr,geometry:geo}); });
     off+=j.features.length; if(!j.features.length||(!j.exceededTransferLimit&&j.features.length<PBL_PAGE)){ cut=false; break; } }
-  return {feats:out,cut}; }
+  const pt=pp?await pp:[]; if(pt) pblJoin_(out,pt); else out.forEach(f=>{ f.properties.NO_ADDR=1; });      /* the lots are still worth showing; asked again next time */
+  return {feats:out,cut,adBad:!pt}; }
 async function pblFetch_(L_,bbox){ const ms=await pblWho_(bbox), cov={ok:[],no:[],none:!ms.length};
   ms.forEach(m=>{ const w=pblOf_(m), to=w?cov.ok:cov.no, v=w||propLocName_(m.lo); if(to.indexOf(v)<0) to.push(v); });
   const got=await Promise.all(cov.ok.map(w=>pblPart_(w,bbox).catch(e=>{ throw new Error(PBL_WHO_[w].name+"'s map did not answer ("+String(e&&e.message||e).slice(0,40)+")"); })));
-  return {type:"FeatureCollection",features:[].concat(...got.map(g=>g.feats)),cut:got.some(g=>g.cut),cov}; }
+  return {type:"FeatureCollection",features:[].concat(...got.map(g=>g.feats)),cut:got.some(g=>g.cut),cov:Object.assign(cov,{v:got.some(g=>g.adBad)?0:PBL_V})}; }
 function pblCovTxt_(cov){ const a=[]; if(cov.none) return "No municipality covers this place, so there is no property map here.";
   if(cov.ok.length) a.push("From "+cov.ok.map(w=>PBL_WHO_[w]?PBL_WHO_[w].name:w).join(" and ")+".");
+  if(cov.ok.some(w=>(PBL_WHO_[w]||{}).pic)) a.push(cov.ok.filter(w=>(PBL_WHO_[w]||{}).pic).map(w=>PBL_WHO_[w].name).join(" and ")+": lines only, nothing to tap, and they need signal."+(_pblPicBad?" ⚠ They did not come just now.":""));
   if(cov.no.length) a.push("⚠ No property map the app may use for "+cov.no.join(" or ")+", so no lines there.");
   return a.join(" "); }
 function pblTxt_(L_,cov){ return L_.src==="pf"?(cov?pblCovTxt_(cov):""):caCovTxt_(L_,cov); }
-function pblToast_(L_,fc,t){ const n=fc.features.length, c=fc.cov||{ok:[],no:[]}; return L_.label+": "+(c.ok.length?n+" around "+t+(fc.cut?" (too many to fetch them all)":"")+(c.no.length?". No map for "+c.no.join(" or "):""):c.no.length?"no map the app may use for "+c.no.join(" or "):"no municipality here"); }
+function pblToast_(L_,fc,t){ const n=fc.features.length, c=fc.cov||{ok:[],no:[]}; return L_.label+": "+(c.ok.length?(n||!c.ok.some(w=>(PBL_WHO_[w]||{}).pic)?n+" around "+t:"lines only for "+c.ok.map(w=>PBL_WHO_[w].name).join(" and "))+(fc.features.some(f=>f.properties.NO_ADDR)?" (their addresses did not come, turn it off and on to try again)":"")+(fc.cut?" (too many to fetch them all)":"")+(c.no.length?". No map for "+c.no.join(" or "):""):c.no.length?"no map the app may use for "+c.no.join(" or "):"no municipality here"); }
 /* under the switch while it is on: what it is, whose it is */
 function pblNote_(S){ const d=S&&S.layers&&S.layers.parcel, ok=(d&&d.cov&&d.cov.ok)||[]; if(!lioVis.parcel) return "";
   return `<div class="ls-muted" id="pfNote" style="font-size:12px;line-height:1.45;padding:2px 2px 8px 14px">${pblShown_()?"":`<b style="color:#ffd24a">Zoom in to see the lines.</b> `}${esc(PBL_GUIDE_)}`+
     ok.map(w=>PBL_WHO_[w]?`<br>${esc(PBL_WHO_[w].credit)}. <a href="${esc(PBL_WHO_[w].terms)}" target="_blank" rel="noopener" style="color:#9fd0a8">Terms</a>`:"").join("")+`</div>`; }
+/* v679: a municipality shown as a picture (Oshawa, London): lines in the layer's own colour, drawn by its server, over its own box only */
+let _pblPic={}, _pblPicBad=false, PblPicLayer_=null;
+function pblPic_(S){ const d=S&&S.layers&&S.layers.parcel, on=lioVis.parcel&&pblShown_()?((d&&d.cov&&d.cov.ok)||[]).filter(w=>(PBL_WHO_[w]||{}).pic):[];
+  Object.keys(_pblPic).forEach(w=>{ if(on.indexOf(w)<0){ try{ fmap.removeLayer(_pblPic[w]); }catch(e){} delete _pblPic[w]; _pblPicBad=false; } });
+  on.forEach(w=>{ if(_pblPic[w]) return; const W=PBL_WHO_[w], c=LIO_STYLE.parcel.color, rgb=[1,3,5].map(i=>parseInt(c.substr(i,2),16)).concat(255);
+    if(!PblPicLayer_) PblPicLayer_=L.TileLayer.extend({ getTileUrl:function(q){ const z=this._getZoomForUrl(), m=20037508.342789244, k=2*m/Math.pow(2,z), x=-m+q.x*k, y=m-q.y*k;
+      return this.options.pic+"?"+["bbox="+[x,y-k,x+k,y].map(v=>v.toFixed(3)).join(","),"bboxSR=3857","imageSR=3857","size=512,512","dpi=192","format=png32","transparent=true","f=image","dynamicLayers="+encodeURIComponent(this.options.dyn)].join("&"); } });
+    const lyr=_pblPic[w]=new PblPicLayer_("",{pane:"lioPane",pic:W.pic,minZoom:PBL_Z,maxZoom:22,maxNativeZoom:19,updateWhenIdle:true,keepBuffer:1,opacity:LIO_STYLE.parcel.opacity,bounds:[[W.box[1],W.box[0]],[W.box[3],W.box[2]]],
+      dyn:JSON.stringify([{id:W.lyr,source:{type:"mapLayer",mapLayerId:W.lyr},drawingInfo:{renderer:{type:"simple",symbol:{type:"esriSFS",style:"esriSFSNull",outline:{type:"esriSLS",style:"esriSLSSolid",color:rgb,width:1.1}}}}}])});
+    const say=b=>{ if(_pblPicBad===b) return; _pblPicBad=b; if(b) toast(W.name+"'s property lines did not come"+(isOffline()?": no signal":""),true); };
+    lyr.on("tileerror",()=>say(true)); lyr.on("tileload",()=>say(false)); lyr.addTo(fmap); }); }
 let _lioCaOpen=false;
 function caSectionHtml_(row){ const ls=LIO_LAYERS.filter(L_=>L_.src==="ca"), on=ls.some(L_=>lioVis[L_.k]), hd={careg:"Conservation authority", wellhead:"Drinking water"};
   return `<details id="lioCa" class="lgroup" style="margin:12px 0 4px"${(_lioCaOpen||on)?" open":""} ontoggle="_lioCaOpen=this.open"><summary>➕ Conservation authority maps: regulated areas, floodplains, drinking water</summary><div class="lgroup-body"><div style="font-size:13px;line-height:1.4;color:#f3e2c8;padding:4px 2px">${esc(CA_GUIDE_)}</div>`+
@@ -16127,7 +16182,7 @@ function twNearest_(fc, lat, lon){ let best=null; ((fc&&fc.features)||[]).forEac
     if(!best||score<best.score) best={name:(f.properties||{}).NAME, kind:(f.properties||{}).KIND, lat:q[1], lon:q[0], km:d, bearing:Math.atan2(dx,dy), score}; }); return best; }
 function lioToggle_(k){ lioVis[k]=!lioVis[k]; try{ STORE&&STORE.setItem("fi_liovis",JSON.stringify(lioVis)); }catch(e){} lioRender_();
   if(lioViewOn){ if(lioVis[k]) lioViewSoon_(0); return; }      /* v553: following the map — fetched for the view */
-  const L_=LIO_LAYERS.find(x=>x.k===k); if(L_&&L_.lazy&&lioVis[k]&&!(lioCache&&lioCache.layers&&lioCache.layers[k]&&lioCache.layers[k].fc)) lioFetchOne_(L_); }
+  const L_=LIO_LAYERS.find(x=>x.k===k); if(L_&&L_.lazy&&lioVis[k]&&!(lioCache&&lioCache.layers&&lioCache.layers[k]&&lioCache.layers[k].fc&&!pblOld_(L_,lioCache.layers[k]))) lioFetchOne_(L_); }
 /* v552 — a layer fetched only when it is turned on (soils, physiography): this property's box, added to its saved layers */
 async function lioFetchOne_(L_){ const t=propActiveTract_(); if(!t){ toast("Choose the property first (Layers → Property)",true); return; } const ext=propExtent_(t); if(!ext){ toast("The property needs an outline or compartments first",true); return; }
   if(isOffline()){ toast("No signal — "+L_.label+" is fetched when there is",true); return; }
@@ -16168,7 +16223,7 @@ async function lioViewRun_(){ if(!lioViewOn||typeof fmap==="undefined"||!fmap) r
     for(const T of tiles){ let rec=_lioViewMem[T.key]; if(!rec){ try{ rec=await Promise.race([ldbGet(T.key), new Promise(r=>setTimeout(()=>r(null),1500))]); }catch(e){ rec=null; } }
       rec=rec||{v:1, bbox:T.bbox, layers:{}}; rec.layers=rec.layers||{}; _lioViewMem[T.key]=rec; recs.push(rec); }
     lioViewData=lioViewMerge_(recs); lioRender_();
-    if(!isOffline()) for(let i=0;i<tiles.length;i++){ const T=tiles[i], rec=recs[i]; const miss=want.filter(L_=>!rec.layers[L_.k]); if(!miss.length) continue;
+    if(!isOffline()) for(let i=0;i<tiles.length;i++){ const T=tiles[i], rec=recs[i]; const miss=want.filter(L_=>!rec.layers[L_.k]||pblOld_(L_,rec.layers[L_.k])); if(!miss.length) continue;
       lioStatus_(`🌐 Fetching the provincial layers here… (${i+1} of ${tiles.length})`);
       for(const L_ of miss){ try{ const fc=await lioFetchLayer_(L_, T.bbox); rec.layers[L_.k]={fc:{type:"FeatureCollection",features:fc.features}, n:fc.features.length, at:new Date().toISOString(), cov:fc.cov}; fetched++; }catch(e){ failed++; } }
       try{ Promise.resolve(ldbPut(T.key,rec)).catch(()=>{}); }catch(e){}
@@ -16187,7 +16242,7 @@ function lioTogglesHtml_(){
     /* v565 (Chris, 2026-12-13: "The additional provincial layers should be accessible without needing to go to menu, show more tools"):
        never behind Show all tools now — they sit in "➕ More provincial layers", folded, one tap away */
     const adv="";
-    return (L_.grp||LIO_HD_[L_.k]?`<div class="lvsec">${esc(L_.grp||LIO_HD_[L_.k])}</div>`:"")+`<div class="visrow"${adv}><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)}${n?` <small>(${n})</small>`:got&&on&&!(pblCovSrc_(L_)&&!(SRC.layers[L_.k].cov&&SRC.layers[L_.k].cov.ok.length&&!SRC.layers[L_.k].cov.no.length))?` <small>(none${pblCovSrc_(L_)?" mapped":""} here)</small>`:""}${pblCovSrc_(L_)&&on&&got&&SRC.layers[L_.k].cov?`<small class="cacov" style="display:block;white-space:normal;color:${SRC.layers[L_.k].cov.ok.length&&!SRC.layers[L_.k].cov.no.length?"#8fae95":"#ffd24a"}">${esc(pblTxt_(L_,SRC.layers[L_.k].cov))}</small>`:""}</span>`+lb+
+    return (L_.grp||LIO_HD_[L_.k]?`<div class="lvsec">${esc(L_.grp||LIO_HD_[L_.k])}</div>`:"")+`<div class="visrow"${adv}><span onclick="lioToggle_('${L_.k}')" style="flex:1;cursor:pointer">${esc(L_.label)}${n?` <small>(${n})</small>`:got&&on&&!(L_.src==="pf"&&SRC.layers[L_.k].cov&&SRC.layers[L_.k].cov.ok.some(w=>(PBL_WHO_[w]||{}).pic))&&!(pblCovSrc_(L_)&&!(SRC.layers[L_.k].cov&&SRC.layers[L_.k].cov.ok.length&&!SRC.layers[L_.k].cov.no.length))?` <small>(none${pblCovSrc_(L_)?" mapped":""} here)</small>`:""}${pblCovSrc_(L_)&&on&&got&&SRC.layers[L_.k].cov?`<small class="cacov" style="display:block;white-space:normal;color:${SRC.layers[L_.k].cov.ok.length&&!SRC.layers[L_.k].cov.no.length?"#8fae95":"#ffd24a"}">${esc(pblTxt_(L_,SRC.layers[L_.k].cov))}</small>`:""}</span>`+lb+
       `<span class="visdot ${on?"on":""}" onclick="lioToggle_('${L_.k}')" style="cursor:pointer">${on?"ON":"OFF"}</span>`+(L_.shared?`<span class="visdot" role="button" title="Rename or remove" aria-label="Rename or remove ${esc(L_.label)}" onclick="wlEdit_('${L_.shared}')" style="cursor:pointer;background:#16271a;color:#e8f0e6;border-color:#33623a">⋯</span>`:"")+`</div>`+
       /* v545: how many contour heights on the screen (the printed maps have their own choice in the map options) */
       (L_.k==="contour"&&on&&lioLbl.contour!==false?`<div class="visrow" style="padding-left:14px"><span style="flex:1;font-size:12px">Contour height labels</span><select id="lioCtSel" onchange="lioCtSet_(this.value)" style="width:auto;flex:none;font-size:13px;padding:3px 6px;border-radius:6px;border:1px solid #33623a;background:#16271a;color:#e8f0e6">`+
@@ -16402,7 +16457,7 @@ function lioRender_(){
     fmap.on("zoomend",()=>{ if(lioVis.parcel&&_pblWas!==null&&pblShown_()!==_pblWas) lioRender_(); }); }      /* v678: the property lines come and go with the zoom */
   lioLayer.clearLayers(); propLineLayer.clearLayers();
   const t=propActiveTract_(), SRC=lioSrc_();      /* v553: the property's copy, or the map view's */
-  let any=false; _pblWas=pblShown_();
+  let any=false; _pblWas=pblShown_(); try{ pblPic_(SRC); }catch(e){}
   if(SRC) LIO_LAYERS.forEach(L_=>{ const d=SRC.layers[L_.k]; if(L_.src==="pf"&&!_pblWas) return; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc||!d.fc.features.length) return; if(!L_.shared&&!pblCovSrc_(L_)) any=true;      /* v442: towns are names on the zoomed-out map now (twMapRender_), gone when zoomed in */
     const st=Object.assign({pane:"lioPane",renderer:lioRenderer,interactive:false}, LIO_STYLE[L_.k]);
     if(L_.src==="ca"){      /* v665: filled shapes, then their outer edges only */
@@ -16494,7 +16549,7 @@ function lioPlainRows_(k, pr){ const v=f=>{ const x=pr[f]; return (x==null||Stri
     case "cres": add("Name",v("PROTECTED_AREA_NAME_ENG")&&lioTc_(v("PROTECTED_AREA_NAME_ENG"))); return rows;
     case "ca": add("Name",v("COMMON_NAME")||v("LEGAL_NAME")); return rows;
     case "deer": { const t=v("WILDLIFE_ACTIVITY_TYPE"); add("Type",/Yard/i.test(t)?"Deer yard (core winter shelter)":/Wintering/i.test(t)?"Deer wintering area":t); add("Mapped",v("LOCATION_ACCURACY")); const d=+v("VERIFICATION_STATUS_DATE"); add("Checked",d>0?new Date(d).getUTCFullYear()+"":""); return rows; }
-    case "parcel": { add("Address",v("ADDRESS")); const h=+v("AREA_HA"); add("Area",h>0?(h<1?h.toFixed(3):h.toFixed(2))+" ha ("+(h*2.47105).toFixed(h<1?2:1)+" ac)":""); add("From",v("MUNICIPALITY")); return rows; }
+    case "parcel": { add("Address",v("ADDRESS")||(pr.NO_ADDR?"did not come, turn the layer off and on to try again":"")); const h=+v("AREA_HA"); add("Area",h>0?(h<1?h.toFixed(3):h.toFixed(2))+" ha ("+(h*2.47105).toFixed(h<1?2:1)+" ac)":""); add("From",v("MUNICIPALITY")); return rows; }
     case "careg": case "caflood": case "cawet": case "caslope": case "wellhead": case "hva": case "sgra": add("Authority",v("AUTHORITY")); add("Around",v("AROUND")); add("Zone",v("ZONE")); add("Score (10 = most at risk)",v("SCORE")); add("Because of",v("BECAUSE_OF")); add("Mapping",v("MAPPED")); return rows;
   }
   /* any other layer: its fields in words, without the bookkeeping */
@@ -17208,7 +17263,7 @@ function wlLayersHtml_(row){ const ls=LIO_LAYERS.filter(L_=>L_.shared);
     `<button type="button" data-adv="1" onclick="wlAddLayer_()">➕ Add a map layer from a web address</button>`; }
 /* a layer that is on, but not in the copy this property's layers came from: fetched once */
 function wlFill_(tract,cache){ if(isOffline()||lioViewOn||propK_(propActiveTract_())!==propK_(tract)) return;
-  LIO_LAYERS.filter(L_=>(L_.shared||L_.src==="pf")&&lioVis[L_.k]&&!(cache.layers[L_.k]&&cache.layers[L_.k].fc)).forEach(L_=>{ const k=L_.k+"|"+propK_(tract); if(_wlAsked[k]) return; _wlAsked[k]=1; setTimeout(()=>lioFetchOne_(L_),0); }); }
+  LIO_LAYERS.filter(L_=>(L_.shared||L_.src==="pf")&&lioVis[L_.k]&&!(cache.layers[L_.k]&&cache.layers[L_.k].fc&&!pblOld_(L_,cache.layers[L_.k]))).forEach(L_=>{ const k=L_.k+"|"+propK_(tract); if(_wlAsked[k]) return; _wlAsked[k]=1; setTimeout(()=>lioFetchOne_(L_),0); }); }
 /* on loading: this device's copy of the list, and the one pasted photo service kept here before v602 (it joins the list) */
 (function(){ const l=imgLs_("fi_weblayers"); if(Array.isArray(l)) WL_LIST=l.map(wlClean_).filter(Boolean);
   const c=imgLs_("fi_imgcustom"); if(c&&c.url){ const off=(imgLs_("fi_imgoff")||{}).custom; let host=""; try{ host=new URL(c.url.replace(/[{}]/g,"")).hostname; }catch(e){}
@@ -20192,7 +20247,7 @@ function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{
       else if(g.type==="MultiPolygon") G={t:"MULTIPOLYGON",c:g.coordinates.map(p=>p.map(r=>r.map(ll)))};
       if(!G) return; if(!gt) gt=G.t; if(G.t!==gt) return;
       const v=gxScalar_(f.properties||{}); if(k==="roads"&&v.STREET_NAME===undefined) v.STREET_NAME=""; if(def.src==="ca"){ v.NOTE=CA_GUIDE_; v.CREDIT=(Object.values(CA_WHO_).find(w=>w.name===v.AUTHORITY)||{}).credit||""; }
-      if(def.src==="pf"){ const w=Object.values(PBL_WHO_).find(w=>w.name===v.MUNICIPALITY)||{}; v.NOTE=PBL_GUIDE_; v.CREDIT=w.credit||""; v.TERMS=w.terms||""; }      /* v545: always there, for the label */
+      if(def.src==="pf"){ const w=Object.values(PBL_WHO_).find(w=>w.name===v.MUNICIPALITY)||{}; v.NOTE=PBL_GUIDE_; v.CREDIT=w.credit||""; v.TERMS=w.terms||""; delete v.NO_ADDR; }      /* v545: always there, for the label */
       Object.keys(v).forEach(c=>{ if(cols.indexOf(c)<0) cols.push(c); }); rows.push({g:G, v}); });
     if(rows.length) L.push({name:"prov_"+k, title:def.label, gtype:gt, cols, rows, desc:def.label+" — "+(def.shared?"map layer added in the app":def.src==="pc"?"Statistics Canada":def.src==="pf"?"the municipalities' open data; credit and terms are in the CREDIT and TERMS fields":"Ontario GeoHub (LIO)")}); });
   return L; }
