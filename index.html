@@ -1,11 +1,25 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="fi-locked">
 <head>
 <!--
   FRI Plot Card — © 2026 Silv-Econ Ltd. All rights reserved.
   Proprietary and confidential. No license is granted; not for redistribution, reuse, or derivative works.
 -->
 <meta charset="UTF-8">
+<style id="fiLockCss">
+/* v682 (Chris, 2026-12-31: "i would rather they see nothing except the login box"): the page starts locked, and nothing but the
+   login box is drawn until the script below, or a log in, opens it. The start-up guard's own panel still shows. */
+html.fi-locked, html.fi-locked body{ background:#0e1311!important; overflow:hidden!important; }
+html.fi-locked body>*:not(#loginSheet):not(#friBootPanel){ visibility:hidden!important; pointer-events:none!important; }
+html.fi-locked #loginSheet{ display:flex!important; background:#0e1311!important; }
+html.fi-locked #loginNotNow{ display:none!important; }
+html:not(.fi-locked) #loginAway{ display:none!important; }
+</style>
+<script id="fiLockBoot">
+/* Same rule as fiMayOpen_() in the app, run before anything is drawn. Any doubt leaves it locked. */
+try{ (function(){ var g=function(k){ return localStorage.getItem(k)||""; };
+  if(g("fi_token") || (g("fi_opened")==="Y" && g("fi_authreq")!=="Y" && g("fi_limited")!=="Y")) document.documentElement.classList.remove("fi-locked"); })(); }catch(e){}
+</script>
 <script id="friBootGuard">
 /* v448 — a start-up guard (Juniper Archer, 2026-11-01: Chrome showed a blank screen; the iPhone was fine). Written in old
    JavaScript on purpose, so it runs on any browser. It notes any error while the app loads; if the app has not finished
@@ -1653,7 +1667,9 @@ try{ (function(){
       <button type="button" class="lkey" onclick="loginKey_('0')" style="height:60px;border-radius:12px;border:1px solid #33623a;background:#16301a;color:#eafae8;font:600 24px system-ui;">0</button>
       <button type="button" class="lkey" onclick="loginKey_('go')" style="height:60px;border-radius:12px;border:1px solid #33623a;background:#16301a;color:#eafae8;font:600 24px system-ui;font-size:15px;background:#2f7d46;border-color:#3f9a59">Log in</button>
     </div>
-    <button type="button" onclick="loginClose_()" style="display:block;width:100%;margin-top:12px;padding:10px;border-radius:10px;border:1px solid #33623a;background:transparent;color:#a9c9b0;font:13px system-ui">Not now — keep working, sync later</button>
+    <div id="loginAway" style="display:none;margin-top:12px;font:13px/1.45 system-ui;color:#e8d3a0"><span id="loginAwayMsg"></span>
+      <button type="button" id="loginAwayBtn" onclick="fiAway_()" style="display:none;width:100%;margin-top:8px;padding:12px;border-radius:10px;border:1px solid #33623a;background:transparent;color:#eafae8;font:600 14px system-ui">Work without a signal</button></div>
+    <button type="button" id="loginNotNow" onclick="loginClose_()" style="display:block;width:100%;margin-top:12px;padding:10px;border-radius:10px;border:1px solid #33623a;background:transparent;color:#a9c9b0;font:13px system-ui">Not now — keep working, sync later</button>
   </div>
 </div>
 
@@ -1689,7 +1705,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-31 · v680";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-31 · v682";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -1930,8 +1946,9 @@ const connected = SCRIPT_URL && !SCRIPT_URL.startsWith("PASTE_");
    changes a single request: tokQ_() is "" and postBody_() is plain JSON.stringify.
 
    Rules this is written to:
-     · Collecting plots never depends on being logged in. With login required and no token the device
-       cannot SYNC — it can still record, and everything stays on the device until it does log in.
+     · Collecting plots never depends on a signal. A device that has logged in opens and records without
+       one, and everything stays on the device until it can sync. (v682: a device that has not logged in
+       sees only the login box — see fiMayOpen_.)
      · A refusal is its own state, not a failure to retry: the senders stand down (authBlocked) rather
        than re-post every minute into a closed door, and start again the moment a login succeeds.
      · Nothing local is cleared by logging in, logging out, or being refused.
@@ -1949,6 +1966,42 @@ function limitedPhone_(){ return _ls("fi_limited")==="Y"; }
 function authMust_(){ return authNeeded || limitedPhone_(); }
 let authBlocked=authMust_() && !authToken;    // login is required and this device is not logged in
 let authWhy="";
+/* ---------- v682: nothing but the login box until this device has logged in ----------
+   fi_opened: "Y" this device has been let in (a log in, or the Sheet said that no login is needed);
+              "N" someone signed it out, or its login was switched off; "" never.
+     · A device holding a login opens at once, signal or not. It is never locked for want of an answer.
+     · Only an answer from the Sheet, or Sign out, locks it. The app stays as it was under the box, so
+       a plot being typed is still there after the log in.
+     · A device that was let in before and has lost its login (its PIN was changed, 90 days unused) can still
+       be worked with where the Sheet cannot be reached: "Work without a signal". So can a phone from
+       before this version that holds plots. The first answer from the Sheet puts the box back.
+   This hides the page. What protects the plots in the Sheet is the Sheet's own check of every request. */
+function fiMayOpen_(){ return !!authToken || (_ls("fi_opened")==="Y" && !authMust_()); }
+let fiLocked=!fiMayOpen_(), fiAwayOn=false, fiNoAnswer=false, fiWaiting=[];
+if(authToken) _lsSet("fi_opened","Y");
+function fiKnown_(){ const o=_ls("fi_opened"); return o==="Y" || (o!=="N" && typeof saved!=="undefined" && !!saved && saved.length>0); }
+function fiClass_(){ try{ document.documentElement.classList.toggle("fi-locked", fiLocked); }catch(e){} }
+fiClass_();
+/* What would open a map or ask for the location waits until the app is open. */
+function whenOpen_(f){ if(fiLocked) fiWaiting.push(f); else f(); }
+function fiUnlock_(){ if(!fiLocked) return; fiLocked=false; fiClass_();
+  const m=document.getElementById("loginSheet"); if(m) m.style.display="none"; _loginPin="";
+  const w=fiWaiting; fiWaiting=[]; w.forEach(f=>{ try{ f(); }catch(e){} }); }
+function fiLock_(msg){ if(fiLocked) return; fiLocked=true; fiAwayOn=false; fiClass_();
+  try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(e){}
+  loginOpen_(msg); }
+/* The line under the keypad: plots waiting on this device, and the way on when the Sheet cannot be reached. */
+function fiLockDraw_(){
+  const e=document.getElementById("loginAway"), t=document.getElementById("loginAwayMsg"), b=document.getElementById("loginAwayBtn"); if(!e||!t||!b||!fiLocked) return;
+  const cut=connected && (isOffline() || fiNoAnswer), known=fiKnown_(), n=(typeof saved!=="undefined"&&saved)?saved.filter(p=>!p._sent).length:0;
+  const L=[]; if(n) L.push((n===1?"1 plot on this device is":n+" plots on this device are")+" waiting to be sent. "+(n===1?"It is":"They are")+" safe, and will go to the Sheet after you log in.");
+  if(cut) L.push(known ? "No signal? You can keep working. Everything stays on this device until you log in." : "There is no answer from the Sheet. Logging in needs a signal.");
+  t.textContent=L.join(" "); b.style.display=(cut&&known)?"block":"none"; e.style.display=L.length?"block":"none";
+}
+function fiAway_(){ if(!fiKnown_() || !(isOffline() || fiNoAnswer)) return; fiAwayOn=true; fiUnlock_(); authBanner_(); }
+/* After a log in: the lists that were refused at the start, when nobody was logged in yet. */
+function fiFetchAgain_(){ [()=>fetchSpecies(), ()=>fetchTracts(), ()=>sharedFieldsFetch_(), ()=>wlFetch_(true), ()=>csetFetch_(true), ()=>msFetch_(true), ()=>propSync_(), ()=>autoRestore_()]
+  .forEach((f,i)=>setTimeout(()=>{ try{ f(); }catch(e){} }, 300+i*400)); }
 /* v375: a device that belongs to another account and has no working login never asks as "nobody" —
    with login switched off, nobody means the office account. It sends a marker the Sheet refuses. */
 function tokenOut_(){ return authToken || (limitedPhone_() ? "signed-out" : ""); }
@@ -2133,6 +2186,7 @@ function apiGet_(query, ms){
 let authBackendOk=false;     // the backend has answered authstatus properly, so it knows `login`
 function authSetBlocked_(b, why){
   const was=authBlocked; authBlocked=!!b; authWhy=why||"";
+  if(!authBlocked){ if(!authToken || _ls("fi_opened")!=="Y") _lsSet("fi_opened","Y"); fiAwayOn=false; fiUnlock_(); }
   authBanner_();
   if(was && !authBlocked){ try{ flushQueue(); flushEditBatch_(); flushDeletes_(); flushTracts(); flushSpecies(); flushPhotos(); }catch(e){} }
 }
@@ -2140,11 +2194,11 @@ function authForget_(){ authToken=""; _lsSet("fi_token",""); }
 /* Ask the backend where this device stands. No answer (no signal, old backend) changes nothing. */
 let _authChecking=false, _authWaiters=[];
 function authCheck_(then){
-  if(!connected || isOffline()){ if(then) then(false); return; }
+  if(!connected || isOffline()){ fiLockDraw_(); if(then) then(false); return; }
   if(then) _authWaiters.push(then);
   if(_authChecking) return;                       // one question in the air; everyone waiting hears the answer
   _authChecking=true;
-  const done=ok=>{ _authChecking=false; const w=_authWaiters; _authWaiters=[]; w.forEach(f=>{ try{ f(ok); }catch(e){} }); };
+  const done=ok=>{ _authChecking=false; fiNoAnswer=!ok; fiLockDraw_(); const w=_authWaiters; _authWaiters=[]; w.forEach(f=>{ try{ f(ok); }catch(e){} }); };
   apiGet_("action=authstatus").then(r=>{
     if(!r || r.ok!==true || typeof r.authRequired!=="boolean"){ done(false); return; }   // a backend older than v365
     authBackendOk=true;
@@ -2158,9 +2212,9 @@ function authCheck_(then){
     } else {
       /* A token the backend no longer knows is dead: keep the username for the login screen, drop the token. */
       if(authToken && r.reason && r.reason!=="notoken") authForget_();
-      const wasBlocked=authBlocked;
-      authSetBlocked_(authMust_(), r.reason||"");
-      if(authBlocked && !wasBlocked) loginOpen_(authMsg_(r.reason));
+      if(r.reason==="inactive") _lsSet("fi_opened","N");       // switched off by the administrator: not even without a signal
+      const away=fiAwayOn; authSetBlocked_(authMust_(), r.reason||"");
+      if(authBlocked) fiLock_(away ? "There is a signal again. Log in to carry on. Your work is still here." : authMsg_(r.reason));
     }
     done(true);
   }).catch(()=>done(false));
@@ -2168,8 +2222,8 @@ function authCheck_(then){
 function authMsg_(reason){
   return reason==="expired" ? "This account has expired. Contact the administrator to renew it."
        : reason==="inactive" ? "This login has been switched off. Contact the administrator."
-       : reason==="badtoken" ? "This device has been signed out. Log in again to keep syncing."
-       : "Log in to sync your plots.";
+       : reason==="badtoken" ? "This device has been signed out. Log in again to carry on."
+       : "Enter your username and PIN to open the app.";
 }
 /* The strip that says so, on every screen, for as long as it is true. */
 function authBanner_(){
@@ -2186,7 +2240,7 @@ function loginOpen_(msg){
   _loginPin=""; loginDraw_();
   const u=document.getElementById("loginUser"); if(u && !u.value) u.value=authUser||(typeof cruiser!=="undefined"?cruiser:"")||"";
   loginSay_(msg||(authBlocked?authMsg_(authWhy):"Enter your username and PIN."));
-  m.style.display="flex";
+  m.style.display="flex"; fiLockDraw_();
 }
 function loginClose_(){ const m=document.getElementById("loginSheet"); if(m) m.style.display="none"; _loginPin=""; authBanner_(); }
 function loginDraw_(){ const d=document.getElementById("loginDots"); if(d) d.textContent="●".repeat(_loginPin.length)+"○".repeat(Math.max(0,4-_loginPin.length)); }
@@ -2204,14 +2258,14 @@ function loginSubmit_(){
   const user=String((document.getElementById("loginUser")||{}).value||"").trim(), pin=_loginPin;
   if(!user){ loginSay_("Type your username first.",true); return; }
   if(pin.length!==4){ loginSay_("The PIN is four digits.",true); return; }
-  if(!connected || isOffline()){ loginSay_("No signal. You can keep working and log in when you are back in range.",true); return; }
+  if(!connected || isOffline()){ loginSay_(fiLocked?"No signal. Log in when you are back in range.":"No signal. You can keep working and log in when you are back in range.",true); fiLockDraw_(); return; }
   /* Never post a PIN to a backend that has not said it understands `login` — an older one would file
      the request as a plot. Ask first; this is one extra second, once. */
   if(!authBackendOk){
     _loginBusy=true; loginSay_("Checking…");
     authCheck_(()=>{ _loginBusy=false;
       if(authBackendOk) loginSubmit_();
-      else { _loginPin=""; loginDraw_(); loginSay_("The Sheet did not answer. Check your signal and try again; if it keeps happening, tell the office (☰ Menu → Settings & help → Report a problem).",true); } });
+      else { _loginPin=""; loginDraw_(); loginSay_("The Sheet did not answer. Check your signal and try again; if it keeps happening, tell the office"+(fiLocked?".":" (☰ Menu → Settings & help → Report a problem)."),true); } });
     return;
   }
   _loginBusy=true; loginSay_("Checking…");
@@ -2223,12 +2277,12 @@ function loginSubmit_(){
       authToken=String(r.token); authUser=r.username||user; authAccountName=r.accountName||""; authFresh_(r.limited); _lsSet("fi_limited",r.limited?"Y":"");
       _lsSet("fi_token",authToken); _lsSet("fi_authuser",authUser); _lsSet("fi_authacct",authAccountName);
       if(typeof r.authRequired==="boolean"){ authNeeded=r.authRequired; _lsSet("fi_authreq",authNeeded?"Y":""); }
-      loginClose_(); authSetBlocked_(false);
+      const fresh=fiLocked; loginClose_(); authSetBlocked_(false); if(fresh) fiFetchAgain_();
       toast("Logged in as "+authUser+(authAccountName?" · "+authAccountName:""));
       return;
     }
     loginSay_((r && r.message) || "That did not work. Try again.", true);
-  }).catch(()=>{ _loginBusy=false; _loginPin=""; loginDraw_();
+  }).catch(()=>{ _loginBusy=false; _loginPin=""; loginDraw_(); fiNoAnswer=true; fiLockDraw_();
     loginSay_("Could not reach the Sheet. Check your signal and try again — nothing on this device has changed.",true); });
 }
 function authFresh_(limited){ Object.keys(POST_REFUSED).forEach(k=>{ delete POST_REFUSED[k]; }); authLimited=!!limited;
@@ -2236,8 +2290,8 @@ function authFresh_(limited){ Object.keys(POST_REFUSED).forEach(k=>{ delete POST
   try{ sharedFields={}; fieldsToSend={}; _lsSet("fi_sharedfields",""); _lsSet("fi_fieldstosend",""); }catch(e){} }   // a different user may be a different account
 function logout_(){
   if(!authToken) return;
-  if(!confirm("Sign this device out?\n\nYour plots stay on the device."+(authMust_()?" They will not sync until someone logs in again.":""))) return;
-  const done=()=>{ authForget_(); authFresh_(false); closeInfoSheet_(); authSetBlocked_(authMust_(),"notoken"); toast("Signed out"); };
+  if(!confirm("Sign this device out?\n\nYour plots stay on the device."+(authMust_()?" The app closes, and opens again when someone logs in. That needs a signal.":""))) return;
+  const done=()=>{ authForget_(); authFresh_(false); closeInfoSheet_(); if(authMust_()) _lsSet("fi_opened","N"); authSetBlocked_(authMust_(),"notoken"); if(authBlocked) fiLock_("Signed out. Enter your username and PIN to open the app."); else toast("Signed out"); };
   if(!connected || isOffline()){ done(); return; }
   apiGet_("action=logout", 12000).then(done).catch(done);
 }
@@ -2245,7 +2299,7 @@ function accountPanel_(){
   const row=(k,v)=>`<tr><td style="color:#8fae95;padding:3px 12px 3px 0;white-space:nowrap">${k}</td><td style="color:#e8f0e6">${v}</td></tr>`;
   const draw=()=>showInfoSheet_("Account",
     `<table style="border-collapse:collapse;font-size:13px">`+
-    row("Login", authNeeded?`<span style="color:#e8a33a">required to sync</span>`:`<span style="color:#8fae95">not required yet</span>`)+
+    row("Login", authNeeded?`<span style="color:#e8a33a">required</span>`:`<span style="color:#8fae95">not required yet</span>`)+
     row("This device", authToken?`<span style="color:#7fd0a0">logged in as ${esc(authUser||"—")}</span>`:`<span style="color:${authNeeded?"#e8a33a":"#8fae95"}">not logged in</span>`)+
     (authToken&&authAccountName?row("Account", esc(authAccountName)):"")+
     `</table>`+
@@ -4795,7 +4849,7 @@ function flushQueue(manual){
   step(0);
 }
 window.addEventListener("online", ()=>{ toast("Back online — sending queued plots"); netDot(); renderSaved(); authCheck_(); try{ setTimeout(sharedFieldsFetch_, 4000); }catch(e){} flushQueue(); flushEditBatch_(); flushSpecies(); fetchSpecies(); flushTracts(); fetchTracts(); flushPhotos(); flushDeletes_(); try{ if(propHasWaiting_()) setTimeout(()=>propSync_(),6000); }catch(e){} });
-window.addEventListener("offline", ()=>{ netDot(); renderSaved(); });
+window.addEventListener("offline", ()=>{ netDot(); renderSaved(); fiLockDraw_(); });
 /* Species and tracts were missing from this. An addition that failed to confirm only got another
    chance on the next "online" event or the next time somebody added a plant — which on a device
    that never goes properly offline is never. */
@@ -8987,14 +9041,14 @@ $("STANDID").addEventListener("change", ()=>{
 });
 $("PLOTNUM").addEventListener("change", updateHdrAt_);
 $("PLOTNUM").addEventListener("input", updateHdrAt_);
-setNow(); renderGround([]); renderSaved(); updateTally(); netDot(); autoGPS(); updateHdrAt_(); try{ setTimeout(secInit_,0); }catch(e){}   // no auto first tree — the "＋ Add new tree" button starts the tally (matches the map-capture flow)
+setNow(); renderGround([]); renderSaved(); updateTally(); netDot(); whenOpen_(autoGPS); updateHdrAt_(); try{ setTimeout(secInit_,0); }catch(e){}   // no auto first tree — the "＋ Add new tree" button starts the tally (matches the map-capture flow)
 /* Restore anything the durable backup holds that localStorage has lost — a full quota, a cleared
    site, or a device that died before the write landed. Runs after the first render so the list is
    already on screen, then refreshes it if plots come back. */
 /* (v454: the larger store is read from the start — plotsLoad_, beside the plot list.) */
 setField($("PLOTNUM"), nextPlotFor($("STANDID").value));
 // On a fresh open, go straight to the map (before first paint, so the form doesn't flash) — the user taps "＋ New plot" when ready.
-try{ requestAnimationFrame(()=>{ try{ openMap(); }catch(e){ setTimeout(()=>{ try{ openMap(); }catch(e2){} }, 200); } }); }catch(e){ setTimeout(()=>{ try{ openMap(); }catch(e2){} }, 200); }
+whenOpen_(()=>{ try{ requestAnimationFrame(()=>{ try{ openMap(); }catch(e){ setTimeout(()=>{ try{ openMap(); }catch(e2){} }, 200); } }); }catch(e){ setTimeout(()=>{ try{ openMap(); }catch(e2){} }, 200); } });      /* v682: not behind the login box */
 // Opening a category slides it up so its header sits just under the top bar.
 document.querySelectorAll("details.sec").forEach(sec=>{
   sec.addEventListener("toggle", ()=>{ if(sec.open) setTimeout(()=>scrollRowIntoView(sec),0); });
@@ -9056,6 +9110,7 @@ document.addEventListener("change",e=>{
 $("addModalInput").addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); confirmAddSpecies(); } });
 flushQueue(); // push anything left queued from a previous offline session
 flushSpecies(); fetchSpecies(); seedShrubsToSheet_(); // sync the shared species list; seed shrubs once
+if(fiLocked){ loginOpen_(); [1500,5000].forEach(ms=>setTimeout(fiLockDraw_,ms)); }      // v682: again once the plots kept on the device are read
 authBanner_(); authCheck_();   // is login required, and is this device logged in?
 flushTracts(); fetchTracts(); // sync the shared tract list
 flushPhotos(); updateArchiveBadge(); // upload any photos queued before the app was last closed, and show the on-device count
