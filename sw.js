@@ -2,12 +2,15 @@
    © 2026 Silv-Econ Ltd. All rights reserved. Proprietary — no license granted.
    Caches the app shell + map libraries so the form (and map shell) open with no signal
    after the first online visit. Bump CACHE when you change index.html so devices update. */
-const CACHE = "fi-plotcard-v684";
+const CACHE = "fi-plotcard-v685";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 // v571: the written protocols (☰ Menu → Settings & help → Protocols), kept so they open with no signal. Fetched one by one so a
 // missing file can never stop the app itself from installing.
-const PROTOCOLS = ["all-protocols.pdf", "01-plot-measurement.pdf", "02-regeneration-stocking.pdf", "03-stand-age.pdf", "04-stand-figures.pdf",
-  "05-forest-type-elc.pdf", "06-plonski-stocking.pdf", "07-sampling-error.pdf", "08-invasives-sar-wildlife.pdf"].map(f => "./protocols/" + f);
+const PROTOCOLS = ["how-to-use-the-app.pdf", "01-plot-measurement.pdf", "all-protocols.pdf", "04-stand-figures.pdf",
+  "09-volume.pdf", "07-sampling-error.pdf", "03-stand-age.pdf", "06-plonski-stocking.pdf",
+  "02-regeneration-stocking.pdf", "08-invasives-sar-wildlife.pdf", "10-heights-check.pdf", "11-past-inventory.pdf",
+  "12-property-description.pdf", "13-nursery-stock.pdf", "05-forest-type-york.pdf", "05-forest-type-mississauga.pdf",
+  "05-elc-type.pdf", "how-the-tree-canopy-map-is-made.pdf", "14-lidar-estimates.pdf", "15-ground-and-water-flow.pdf"].map(f => "./protocols/" + f);
 // Aerial imagery tiles, kept in their own cache so an app update never wipes them: whatever
 // ground the crew panned over while in signal stays viewable back in the bush. Imagery doesn't
 // change, so tiles are served cache-first and only fetched when they're missing.

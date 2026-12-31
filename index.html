@@ -1453,7 +1453,7 @@ try{ (function(){
 
       <details class="mgroup" id="mgSettings"><summary>⚙️ Settings &amp; help</summary>
         <button type="button" onclick="closeMore();mapToolHelp_()">❓ How to use the map<span class="msub">What each button on the map does, in plain words</span></button>
-        <button type="button" id="protoBtn" onclick="closeMore();protocolsPanel_()">📘 Protocols — how plots are measured and worked out<span class="msub">Regeneration stocking, stand age, sampling error and more — PDFs to open, save or print</span><span class="muse">For: the crew before field work, and anyone who asks how a figure was worked out.</span></button>
+        <button type="button" id="protoBtn" onclick="closeMore();protocolsPanel_()">📘 Guides and protocols<span class="msub">How to use the app, and how each figure is measured and worked out: volume, statistics, forest type, lidar and more — PDFs to open, save or print</span><span class="muse">For: anyone new to the app, the crew before field work, and anyone who asks how a figure was worked out.</span></button>
         <button type="button" onclick="closeMore();openCruiser()">👤 Your name &amp; email<span class="msub">Set this first — it goes on every plot, and reports are emailed to it</span></button>
         <button type="button" id="signInBtn" onclick="closeMore();accountPanel_()">🔐 Sign in or sign out<span class="msub">Only needed once the office switches sign-in on</span></button>
         <button type="button" id="sunBtn" onclick="sunToggle_()">☀ Sunlight mode<span class="msub">Black and white, bigger text — for bright days or easier reading</span></button>
@@ -1709,7 +1709,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-31 · v684";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-31 · v685";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -12948,31 +12948,46 @@ function closeInfoSheet_(){ const m=$("infoSheet"); if(m) m.style.display="none"
 /* v571 (Chris, 2026-12-13: "Ensure the protocol for regeneration stocking and protocol for age estimation and other protocols are prepared
    and available as a download from the app"): the written protocols, as PDFs beside index.html in protocols/ (made by
    analysis/protocols/make.py from what Code.gs and this file do). The service worker keeps a copy, so they open with no signal once the
-   app has been opened online. Open = the phone's PDF viewer (print or share from there); Save = a copy in Downloads. */
+   app has been opened online. Open = the phone's PDF viewer (print or share from there); Save = a copy in Downloads.
+   v685 (Chris, 2026-12-31: "upload this pdf to github and include a link to it in the app. Same with any other supporting documents such
+   as how volumes are calculated, how to use the app"): "forest typing (york, mississauga), elc typing method pdf too. Any others.. to help
+   answer how calculations are done?"; "and statistics.. method and math behind it"). A fourth entry in a line starts a group under that heading. */
 const PROTOCOLS_ = [
-  ["all-protocols.pdf", "All the protocols in one PDF", "Everything below, with a contents page (23 pages)"],
+  ["how-to-use-the-app.pdf", "How to use the app", "Step by step with pictures, from logging in to making a report", "Start here"],
   ["01-plot-measurement.pdf", "Plot measurement — field protocol", "Laying out and recording a plot, section by section"],
-  ["02-regeneration-stocking.pdf", "Regeneration stocking", "Counting young trees, and how the stocking class is worked out"],
+  ["all-protocols.pdf", "All the methods in one PDF", "Everything below but the canopy map, with a contents page (43 pages)"],
+  ["04-stand-figures.pdf", "Stand figures", "Basal area, stems, average diameter, composition and averages", "How results are worked out"],
+  ["09-volume.pdf", "How volume is worked out", "From the tree tally to cubic metres and cords, with an example"],
+  ["07-sampling-error.pdf", "Statistics: sampling error and number of plots", "How sure the averages are, how many plots, and the math behind it"],
   ["03-stand-age.pdf", "Stand age", "Coring the sample tree, where the age comes from, and the estimate"],
-  ["04-stand-figures.pdf", "Stand figures", "Basal area, stems, average diameter, volume, cords and composition"],
-  ["05-forest-type-elc.pdf", "Forest type and ELC type", "How each compartment is typed from its species"],
   ["06-plonski-stocking.pdf", "Plonski stocking and yield", "Stocking, volume ratio and yield gap"],
-  ["07-sampling-error.pdf", "Sampling error and number of plots", "How sure the averages are, and how many more plots"],
-  ["08-invasives-sar-wildlife.pdf", "Invasive species, species at risk and wildlife", "What is recorded and how it is summed up"]];
+  ["02-regeneration-stocking.pdf", "Regeneration stocking", "Counting young trees, and how the stocking class is worked out"],
+  ["08-invasives-sar-wildlife.pdf", "Invasive species, species at risk and wildlife", "What is recorded and how it is summed up"],
+  ["10-heights-check.pdf", "Checking recorded heights", "How unusual heights are found, and what each answer does"],
+  ["11-past-inventory.pdf", "Comparing with a past inventory", "How change since the last inventory is worked out"],
+  ["12-property-description.pdf", "How the written description is made", "Facts from the figures, and the AI summary of crew comments"],
+  ["13-nursery-stock.pdf", "Counting nursery stock", "From nursery plots to trees by species, size and grade"],
+  ["05-forest-type-york.pdf", "Forest type (York Region)", "The rules, in order, with an example", "Forest type and ELC"],
+  ["05-forest-type-mississauga.pdf", "Forest type (Mississauga)", "The City's names, worked out from the trees"],
+  ["05-elc-type.pdf", "ELC vegetation type", "The 1998 classification, with a table of every choice"],
+  ["how-the-tree-canopy-map-is-made.pdf", "How the tree canopy map is made", "How trees, roofs, wires and ground are told apart, and how trees become points", "Lidar and maps"],
+  ["14-lidar-estimates.pdf", "Lidar: tree height, cover and volume estimates", "How they are worked out and how well they do"],
+  ["15-ground-and-water-flow.pdf", "Lidar: ground elevation, slope and water flow", "How the shape of the ground is measured and the water line drawn"]];
 function protoUrl_(f){ return "protocols/"+f; }
 function protocolsPanel_(){
   const b="flex:none;min-width:64px;min-height:40px;padding:8px 10px;border-radius:9px;font:600 13px system-ui;cursor:pointer;border:1px solid #33623a;background:#16271a;color:#cdebcf";
-  const rows=PROTOCOLS_.map(([f,t,d],i)=>`<div style="display:flex;gap:8px;align-items:center;padding:9px 0;border-top:${i?"1px solid #24402a":"0"}">`+
-    `<div style="flex:1;min-width:0"><div style="font-weight:700;color:#eafae8;font-size:14px">${i?"":"📚 "}${t}</div><div style="color:#a9c9ae;font-size:12px;line-height:1.3">${d}</div></div>`+
+  const hd=t=>`<div style="font:700 13px system-ui;color:#8fe6a0;letter-spacing:.04em;text-transform:uppercase;margin:14px 0 2px">${t}</div>`;
+  const rows=PROTOCOLS_.map(([f,t,d,g],i)=>(g?hd(g):"")+`<div style="display:flex;gap:8px;align-items:center;padding:9px 0;border-top:${!g?"1px solid #24402a":"0"}">`+
+    `<div style="flex:1;min-width:0"><div style="font-weight:700;color:#eafae8;font-size:14px">${f==="all-protocols.pdf"?"📚 ":""}${t}</div><div style="color:#a9c9ae;font-size:12px;line-height:1.3">${d}</div></div>`+
     `<button type="button" style="${b}" onclick="protoOpen_(${i})">Open</button><button type="button" style="${b}" onclick="protoSave_(${i})">⬇ Save</button></div>`).join("");
-  showInfoSheet_("📘 Protocols", `<div style="color:#cdebcf;font-size:12.5px;line-height:1.4;margin-bottom:6px">How the plots are measured and how the app works out each result, in plain words. <b>Open</b> shows it (print or share from there); <b>⬇ Save</b> keeps a copy on this device.</div>`+rows);
+  showInfoSheet_("📘 Guides and protocols", `<div style="color:#cdebcf;font-size:12.5px;line-height:1.4;margin-bottom:6px">How to use the app, how the plots are measured and how each result is worked out, in plain words. <b>Open</b> shows it (print or share from there); <b>⬇ Save</b> keeps a copy on this device.</div>`+rows);
 }
 function protoOpen_(i){ const p=PROTOCOLS_[i]; if(!p) return; const w=window.open(protoUrl_(p[0]),"_blank"); if(!w) location.href=protoUrl_(p[0]); }
 async function protoSave_(i){ const p=PROTOCOLS_[i]; if(!p) return; const name="FRI Plot Card - "+p[1].replace(/ — /g," - ")+".pdf";
   try{ const r=await fetch(protoUrl_(p[0])); if(!r.ok) throw new Error("HTTP "+r.status); const blob=await r.blob();
     const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000); toast("Saved: "+name); }
-  catch(e){ toast("Couldn't get the protocol — it needs a connection the first time. Try again with signal.",true); } }
+  catch(e){ toast("Couldn't get the document — it needs a connection the first time. Try again with signal.",true); } }
 // Form help — explains the top bar, every section, the red-cell prompts, and the shortcuts.
 function showFormHelp(){
   const row=(ic,t)=>`<div style="display:flex;gap:10px;align-items:flex-start;margin:7px 0"><div style="flex:none;width:42px;text-align:center;font-size:15px;color:#8fe6a0;font-weight:700">${ic}</div><div style="flex:1;color:#dcefe0;font-size:14px;line-height:1.35">${t}</div></div>`;
