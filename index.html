@@ -15648,6 +15648,8 @@ function propCopySummary_(){ if(!_ppLastSummary) return; const t=propSummaryText
 const LIO_BASE="https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/";
 const LIO_ATTRIB="Contains information licensed under the Open Government Licence – Ontario.";
 const LIO_MARGIN_M=500;
+const GE_BASE_="https://services2.arcgis.com/zVN3OC2fz0Sgv7ip/arcgis/rest/services/", GE_CREDIT_="Geology: Ontario Geological Survey, © King's Printer for Ontario.";      /* v680 */
+function geIs_(k){ return ["surf","bedrock","karst","cave","physio","landform"].indexOf(k)>=0; }
 const LIO_LAYERS=[
   {k:"lots",      label:"Lots & concessions", svc:"LIO_Open06", id:2,  name:"Lot Fabric Improved",       fields:"OGF_ID,LOT_IDENT,CONCESSION_IDENT,GEOGRAPHIC_TOWNSHIP_NAME", on:true},
   /* v678 (Chris, 2026-12-30: "can we have property fabric/boundaries from York region and other municipalities if available as layers to
@@ -15686,8 +15688,8 @@ const LIO_LAYERS=[
      "Everything on the list"): deer wintering areas from the province, then the conservation authorities' own maps (CA_PARTS_ below) */
   {k:"deer",      sec:"fw", label:"Deer wintering areas",     svc:"LIO_Open10", id:10, name:"Wildlife Values Area", where:"HABITAT_CLASS='Overwintering' AND WILDLIFE_ACTIVITY_TYPE LIKE 'White-tailed%'", fields:"OGF_ID,WILDLIFE_ACTIVITY_TYPE,HABITAT_QUALIFICATION,HABITAT_RANK,GENERAL_COMMENTS,LOCATION_ACCURACY,VERIFICATION_STATUS_FLG,VERIFICATION_STATUS_DATE", off:0.00005, on:false, opt:true, lazy:true},
   /* v680 (Chris, 2026-12-31: "what other provincial layers are available that I can select from to add to the app?" — "Everything on the
-     list"). sec = its fold in ◫ Layers (PV_SEC_). The three geology maps on the list are not here: the province's terms for them need its
-     written permission for any commercial use. All fields and types read from the live service that day. */
+     list"). sec = its fold in ◫ Layers (PV_SEC_). All fields and types read from the live services
+     that day. The geology ones (sec "ge") are the Ontario Geological Survey's own services, not LIO: its credit, not the open licence's (geIs_). */
   {k:"insect",    sec:"fw", many:1, label:"Insect damage, by year",  svc:"LIO_Open07", id:19, name:"Forest Insect Damage Event", fields:"OGF_ID,FOREST_INSECT_NAME,YEAR_OF_EVENT,FOREST_DAMAGE_RANKING,LOCATION_ACCURACY", off:0.0001, on:false, opt:true, lazy:true},
   {k:"disease",   sec:"fw", many:1, label:"Disease damage, by year", svc:"LIO_Open07", id:17, name:"Forest Disease Damage Event", fields:"OGF_ID,FOREST_DISEASE_NAME,YEAR_OF_EVENT,FOREST_DAMAGE_RANKING,LOCATION_ACCURACY", off:0.0001, on:false, opt:true, lazy:true},
   {k:"colony",    sec:"fw", label:"Heron and other colonies, waterfowl areas", svc:"LIO_Open10", id:10, name:"Wildlife Values Area", where:"WILDLIFE_ACTIVITY_TYPE LIKE '%Colony%' OR WILDLIFE_ACTIVITY_TYPE LIKE 'Waterfowl%'", fields:"OGF_ID,WILDLIFE_ACTIVITY_TYPE,HABITAT_QUALIFICATION,LOCATION_ACCURACY,VERIFICATION_STATUS_FLG,VERIFICATION_STATUS_DATE", off:0.00005, on:false, opt:true, lazy:true},
@@ -15705,6 +15707,10 @@ const LIO_LAYERS=[
   {k:"muni",      sec:"la", label:"Municipal boundaries", svc:"LIO_Open03", id:14, name:"Municipal Bnd Lower And Single", fields:"OGF_ID,MUNICIPAL_NAME,UPPER_TIER_MUNICIPALITY", off:0.0002, on:false, opt:true, lazy:true, lbl:["MUNICIPAL_NAME"]},
   {k:"wmu",       sec:"la", label:"Wildlife management units", svc:"LIO_Open05", id:5, name:"Wildlife Management Unit", fields:"OGF_ID,OFFICIAL_NAME", off:0.0002, on:false, opt:true, lazy:true, lbl:["OFFICIAL_NAME"]},
   {k:"mpark",     sec:"la", label:"Municipal parks", svc:"LIO_Open03", id:3, name:"Municipal Park", fields:"OGF_ID,OFFICIAL_NAME", off:0.00005, on:false, opt:true, lazy:true, lbl:["OFFICIAL_NAME"]},
+  {k:"surf",      sec:"ge", label:"Ground deposits (surficial geology)", url:GE_BASE_+"SurficialGeologyMRD128REV/FeatureServer/3", fields:"OBJECTID,Deposit,Material,Description", off:0.00005, on:false, opt:true, lazy:true},
+  {k:"bedrock",   sec:"ge", label:"Bedrock", url:GE_BASE_+"Bedrock_Geology_Dodge__WFL1/FeatureServer/0", fields:"FID,ROCKTYPE_P,STRAT_P,PERIOD_P,EPOCH_P,ERA_P,EON_P", off:0.0002, on:false, opt:true, lazy:true},
+  {k:"karst",     sec:"ge", label:"Karst areas", url:GE_BASE_+"Karst_Of_Southern_Ontario/FeatureServer/5", where:"KARST IN ('known','inferred','potential')", fields:"OBJECTID,KARST,EVIDENCE,DESCRIPTION,FORMATION,PRIMARY_LITHO,DRIFT", off:0.00005, on:false, opt:true, lazy:true},
+  {k:"cave",      sec:"ge", label:"Caves, sinkholes and disappearing streams", url:GE_BASE_+"Karst_Of_Southern_Ontario/FeatureServer/2", fields:"OBJECTID,FEATURE,DESCRIPTION,SOURCE", on:false, opt:true, lazy:true},
   {k:"careg",     label:"Regulated areas (a permit may be needed)", src:"ca", on:false, opt:true, lazy:true},
   {k:"caflood",   label:"Floodplains",                              src:"ca", on:false, opt:true, lazy:true},
   {k:"cawet",     label:"Regulated wetlands, with their setback",   src:"ca", on:false, opt:true, lazy:true},
@@ -15927,6 +15933,10 @@ const LIO_STYLE={
   muni:     {color:"#fff", weight:3, opacity:0.95, fill:false, dashArray:"12 5 3 5"},
   wmu:      {color:"#ff9100", weight:3, opacity:0.95, fill:false, dashArray:"16 6"},
   mpark:    {color:"#33691e", weight:2, opacity:0.9, fillColor:"#aed581", fillOpacity:0.25},
+  surf:     {color:"#5d4037", weight:1, opacity:0.85, fillColor:"#b0bec5", fillOpacity:0.35},
+  bedrock:  {color:"#6a1b9a", weight:2, opacity:0.9, fillColor:"#ce93d8", fillOpacity:0.12},
+  karst:    {color:"#e65100", weight:2, opacity:0.95, fillColor:"#ffb74d", fillOpacity:0.35},
+  cave:     {color:"#fff", weight:2, opacity:1, fillColor:"#d50000", fillOpacity:1},
   careg:    {color:"#e65100", weight:2, opacity:0.95, fillColor:"#ffb74d", fillOpacity:0.2},
   caflood:  {color:"#1565c0", weight:2, opacity:0.95, fillColor:"#64b5f6", fillOpacity:0.28},
   cawet:    {color:"#00695c", weight:2, opacity:0.9, fillColor:"#4db6ac", fillOpacity:0.22},
@@ -16485,13 +16495,19 @@ function twMapRender_(fromFetch){
 /* ============ v680: the province's other layers, in three folds ============ */
 const PV_SEC_=[["fw","Forest and wildlife: deer, insects, nests, species at risk","Not every nest, colony, tracked species or damaged stand has been found and mapped, so an empty map does not mean there are none."],
   ["wa","Water and drainage: cold streams, fish, tile and drains",""],
-  ["la","Land and access: trails, hydro lines, pits, Crown land, boundaries","A guide only. These lines do not show who owns the land or whether a trail is open; check before you go in or work near a line."]];
+  ["la","Land and access: trails, hydro lines, pits, Crown land, boundaries","A guide only. These lines do not show who owns the land or whether a trail is open; check before you go in or work near a line."],
+  ["ge","Geology: ground deposits, bedrock, karst","From regional mapping by the Ontario Geological Survey, so edges are approximate. Karst is mapped for southern Ontario only, and a blank map does not mean there are no caves or sinkholes. © King's Printer for Ontario."]];
+/* v680: the survey's 19 kinds of deposit in seven colours */
+const GE_SURF_=[["#66bb6a","Till",/till/i],["#ffd54f","Sand (lake, sea or wind)",/coarse|eolian/i],["#5c6bc0","Silt and clay (lake or sea)",/fine-textured/i],["#ff8a65","Sand and gravel (meltwater)",/glaciofluvial|ice-contact/i],["#26c6da","River deposits",/alluvial/i],["#6d4c41","Peat and muck",/organic/i],["#e53935","Bedrock at or near the surface",/bedrock/i],["#b0bec5","Other",/./]];
+const GE_KARST_=[["#d50000","Known",/^known/i],["#ff6d00","Inferred",/^inferred/i],["#ffd600","Potential",/./]];
+function geCol_(k,pr){ const v=String((pr||{})[k==="surf"?"Deposit":"KARST"]||""), T=k==="surf"?GE_SURF_:GE_KARST_; return T.find(x=>x[2].test(v))||T[T.length-1]; }
 let _pvOpen={};
 const PV_TEMP_=[["#2979ff","Cold"],["#1de9b6","Cool"],["#ff5252","Warm"],["#90a4ae","Not known"]];
 function pvStream_(pr){ const t=String((pr||{}).THERMAL_REGIME||"").toLowerCase(); return PV_TEMP_.find(x=>x[1].toLowerCase()===t)||PV_TEMP_[3]; }
 function pvSecHtml_(row){ return PV_SEC_.map(([s,title,note])=>{ const ls=LIO_LAYERS.filter(L_=>L_.sec===s), n=ls.filter(L_=>lioVis[L_.k]).length;
   return `<details id="lioSec_${s}" class="lgroup" style="margin:12px 0 4px"${(_pvOpen[s]||n)?" open":""} ontoggle="_pvOpen['${s}']=this.open"><summary>➕ ${esc(title)}</summary><div class="lgroup-body">${note?`<div style="font-size:13px;line-height:1.4;color:#f3e2c8;padding:4px 2px">${esc(note)}</div>`:""}`+ls.map(row).join("")+`</div></details>`; }).join(""); }
-function pvNote_(k){ if(k==="stream") return `<div style="padding:2px 4px 8px 14px;font-size:12px;line-height:1.6;color:#cfe3d2">`+PV_TEMP_.map(([c,t])=>`<span style="display:inline-block;margin-right:10px;white-space:nowrap"><span style="display:inline-block;width:16px;height:4px;margin-right:5px;vertical-align:middle;background:${c}"></span>${t}</span>`).join("")+`</div>`;
+function pvNote_(k){ if(k==="surf"||k==="karst") return `<div style="padding:2px 4px 8px 14px;font-size:12px;line-height:1.7;color:#cfe3d2">`+(k==="surf"?GE_SURF_:GE_KARST_).map(([c,t])=>`<span style="display:inline-block;margin-right:10px;white-space:nowrap"><span style="display:inline-block;width:14px;height:12px;margin-right:5px;vertical-align:middle;background:${c}"></span>${t}</span>`).join("")+`</div>`;
+  if(k==="stream") return `<div style="padding:2px 4px 8px 14px;font-size:12px;line-height:1.6;color:#cfe3d2">`+PV_TEMP_.map(([c,t])=>`<span style="display:inline-block;margin-right:10px;white-space:nowrap"><span style="display:inline-block;width:16px;height:4px;margin-right:5px;vertical-align:middle;background:${c}"></span>${t}</span>`).join("")+`</div>`;
   if(k==="sar") return `<div style="padding:2px 4px 8px 14px;font-size:12px;line-height:1.5;color:#cfe3d2">A square means a plant or animal the province tracks was recorded in it. The province does not name it here. <a href="https://www.ontario.ca/page/make-natural-heritage-area-map" target="_blank" rel="noopener" style="color:#9fd0a8">Look up the species</a></div>`; return ""; }
 /* everything at the tap, one line a year (insects, diseases and fires come back to the same place) */
 function pvMany_(k, fs){ const seen={}, o=[]; fs.forEach(f=>{ const p=f.properties||{}, y=+(p.YEAR_OF_EVENT||p.FIRE_YEAR)||0; let t;
@@ -16557,17 +16573,18 @@ function lioRender_(){
   lioLayer.clearLayers(); propLineLayer.clearLayers();
   const t=propActiveTract_(), SRC=lioSrc_();      /* v553: the property's copy, or the map view's */
   let any=false; if(lioVis.deer){ dwEnsure_(); if(_dw) any=true; } dwDraw_(); _pblWas=pblShown_(); try{ pblPic_(SRC); }catch(e){}
-  if(SRC) LIO_LAYERS.forEach(L_=>{ const d=SRC.layers[L_.k]; if(L_.src==="pf"&&!_pblWas) return; if(L_.k==="deer"&&_dw) return; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc||!d.fc.features.length) return; if(!L_.shared&&!pblCovSrc_(L_)) any=true;      /* v442: towns are names on the zoomed-out map now (twMapRender_), gone when zoomed in */
+  if(SRC) LIO_LAYERS.forEach(L_=>{ const d=SRC.layers[L_.k]; if(L_.src==="pf"&&!_pblWas) return; if(L_.k==="deer"&&_dw) return; if(L_.k==="towns"||!lioVis[L_.k]||!d||!d.fc||!d.fc.features.length) return; if(!L_.shared&&!pblCovSrc_(L_)&&!geIs_(L_.k)) any=true;      /* v442: towns are names on the zoomed-out map now (twMapRender_), gone when zoomed in */
     const st=Object.assign({pane:"lioPane",renderer:lioRenderer,interactive:false}, LIO_STYLE[L_.k]);
     if(L_.src==="ca"){      /* v665: filled shapes, then their outer edges only */
       L.geoJSON(d.fc,{renderer:lioRenderer, style:()=>Object.assign({},st,{stroke:false}), interactive:false, pane:"lioPane"}).addTo(lioLayer);
       const ed=caEdges_(d.fc.features); if(ed.length) L.polyline(ed,Object.assign({},st,{fill:false})).addTo(lioLayer); return; }
-    L.geoJSON(d.fc,{renderer:lioRenderer, filter:L_.k==="building"?lioBldgShown_:undefined, style:f=>{ if(L_.k==="deer") return Object.assign({},st,dwStyle_(f)); if(L_.k==="stream") return Object.assign({},st,{color:pvStream_(f.properties)[0]}); if(L_.k==="water"&&/intermit/i.test(String(f.properties&&f.properties.PERMANENCY||""))) return Object.assign({},st,{dashArray:"5 4"}); return st; },
-      pointToLayer:(f,ll)=>{ if(L_.k==="towns"){ const m=L.circleMarker(ll,Object.assign({radius:6},st)); try{ m.bindTooltip(String((f.properties||{}).NAME||""),{permanent:true,direction:"right",offset:[6,0],className:"town-tip"}); }catch(e){} return m; } return L.circleMarker(ll,L_.shared?Object.assign({},st,{radius:5,fillOpacity:0.9}):Object.assign({radius:L_.k==="raptor"?7:3},st)); }, interactive:false, pane:"lioPane"}).addTo(lioLayer); });
+    L.geoJSON(d.fc,{renderer:lioRenderer, filter:L_.k==="building"?lioBldgShown_:undefined, style:f=>{ if(L_.k==="deer") return Object.assign({},st,dwStyle_(f)); if(L_.k==="stream") return Object.assign({},st,{color:pvStream_(f.properties)[0]}); if(L_.k==="surf"||L_.k==="karst"){ const c=geCol_(L_.k,f.properties)[0]; return Object.assign({},st,{fillColor:c},L_.k==="karst"?{color:c}:{}); } if(L_.k==="water"&&/intermit/i.test(String(f.properties&&f.properties.PERMANENCY||""))) return Object.assign({},st,{dashArray:"5 4"}); return st; },
+      pointToLayer:(f,ll)=>{ if(L_.k==="towns"){ const m=L.circleMarker(ll,Object.assign({radius:6},st)); try{ m.bindTooltip(String((f.properties||{}).NAME||""),{permanent:true,direction:"right",offset:[6,0],className:"town-tip"}); }catch(e){} return m; } return L.circleMarker(ll,L_.shared?Object.assign({},st,{radius:5,fillOpacity:0.9}):Object.assign({radius:L_.k==="raptor"||L_.k==="cave"?7:3},st)); }, interactive:false, pane:"lioPane"}).addTo(lioLayer); });
   const p=propGet_(t);
   if(p&&Array.isArray(p.boundary)&&p.boundary.length) bndShow_(p.tract||propActiveTract_(),p.boundary).forEach(r=>L.polygon(r,{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,fill:false,interactive:false}).addTo(propLineLayer));
   else if(t) ovAutoOutline_(t).forEach(r=>L.polygon(r,{color:MAP_STYLE.propColor,weight:MAP_STYLE.propWidth,fill:false,interactive:false}).addTo(propLineLayer));      // v432
-  const cred=caCredits_(SRC), at=mapCred_("lioAttrib"); if(at){ at.textContent=(cred.length?(any?"Ontario (Open Government Licence), ":"")+cred.join(", ")+" · credits in ◫ Layers.":LIO_ATTRIB)+" "; at.style.display=any||cred.length?"inline":"none"; mapFootPlace_(); }      /* v665: + the authorities' */
+  const cred=caCredits_(SRC); if(SRC&&LIO_LAYERS.some(L_=>geIs_(L_.k)&&lioVis[L_.k]&&SRC.layers[L_.k]&&SRC.layers[L_.k].fc&&SRC.layers[L_.k].fc.features.length)) cred.push("Ontario Geological Survey");
+  const at=mapCred_("lioAttrib"); if(at){ at.textContent=(cred.length?(any?"Ontario (Open Government Licence), ":"")+cred.join(", ")+" · credits in ◫ Layers.":LIO_ATTRIB)+" "; at.style.display=any||cred.length?"inline":"none"; mapFootPlace_(); }      /* v665: + the authorities' */
   lioLabels_(); lioLayerVis_(); try{ namesBtn_(); }catch(e){} try{ mapOnlyChip_(); }catch(e){}
   try{ ovRender_(); }catch(e){}
   try{ mnRender_(); }catch(e){}
@@ -16659,6 +16676,10 @@ function lioPlainRows_(k, pr){ const v=f=>{ const x=pr[f]; return (x==null||Stri
     case "crown": add("Kind",v("KIND")); add("Held by",v("TITLE_HOLDER")); return rows;
     case "muni": add("Municipality",lioTc_(v("MUNICIPAL_NAME"))); add("In",v("UPPER_TIER_MUNICIPALITY")&&lioTc_(v("UPPER_TIER_MUNICIPALITY"))); return rows;
     case "wmu": add("Unit",v("OFFICIAL_NAME")); return rows;
+    case "surf": { const d=v("Deposit").replace(/^(.+)\1$/,"$1"); add("Deposit",d); add("Made of",v("Material")); if(v("Description").toLowerCase()!==v("Material").toLowerCase()) add("Details",v("Description")); return rows; }
+    case "bedrock": add("Rock",v("ROCKTYPE_P")); add("Unit",v("STRAT_P")); add("Age",lioTc_(v("EPOCH_P")||v("PERIOD_P")||v("ERA_P")||v("EON_P"))); return rows;
+    case "karst": add("Karst",geCol_("karst",pr)[1]); add("Rock",v("FORMATION")||v("PRIMARY_LITHO")); add("Evidence",v("EVIDENCE")); add("Details",v("DESCRIPTION")); add("Soil cover",v("DRIFT")); return rows;
+    case "cave": { const t=v("FEATURE"); add("What",t&&t.charAt(0).toUpperCase()+t.slice(1)); add("Details",v("DESCRIPTION")); add("Source",v("SOURCE")); return rows; }
     case "mpark": add("Name",v("OFFICIAL_NAME")); return rows;
     case "deer": { const t=v("WILDLIFE_ACTIVITY_TYPE"), W2="Deer wintering area (Stratum 2), the wider winter range"; add("Designation",/Yard/i.test(t)?"Deer yard (Stratum 1), the core winter shelter":/Wintering/i.test(t)?W2:t); if(pr.ALSO2) add("Also inside",W2);
       add("Suitable today",/unsuitable/i.test(v("HABITAT_QUALIFICATION"))?"No":/^presently suitable/i.test(v("HABITAT_QUALIFICATION"))?"Yes":""); add("Habitat rating",v("HABITAT_RANK")); add("Deer density",/^(high|low|medium|moderate) density area$/i.test(v("GENERAL_COMMENTS"))?v("GENERAL_COMMENTS").split(" ")[0]:"");
@@ -16679,11 +16700,11 @@ function lioHits_(ll){ const out=[]; const SRC=dwHitSrc_(lioSrc_(),ll); if(!SRC|
       lioLines_(f).forEach(l=>{ for(let i=1;i<l.length;i++){ const dd=segD(tp,fmap.latLngToContainerPoint(l[i-1]),fmap.latLngToContainerPoint(l[i])); if(dd<=TOL&&(!best||dd<best.dist)) best={f,dist:dd}; } }); });
     if(best){ const pr=best.f.properties||{}, rows=L_.many?pvMany_(L_.k,d.fc.features.filter(f=>featPolys_(f).some(pg=>lioInPoly_(ll.lat,ll.lng,pg)))):lioPlainRows_(L_.k, pr);
       if(L_.k==="roads"){ const nm=rnNameAt_(tp,TOL+8); if(nm) rows.unshift(["Name",nm]); else if(nm===null && !isOffline()) rows.unshift(["Name","looking it up — tap again in a moment"]); }      /* v568 */
-      out.push({label:L_.label, rows, shared:!!L_.shared, ca:L_.src==="ca"?pr.AUTHORITY||"?":"", pf:L_.src==="pf"?pr.MUNICIPALITY||"?":""}); } });
+      out.push({label:L_.label, rows, ge:geIs_(L_.k), shared:!!L_.shared, ca:L_.src==="ca"?pr.AUTHORITY||"?":"", pf:L_.src==="pf"?pr.MUNICIPALITY||"?":""}); } });
   return out; }
 let _lioHere={prov:true, own:false};      /* v602: whose layers the last tap found — the heading and the province's credit follow it */
-function lioHereHtml_(ll, folded){ const hits=lioHits_(ll); if(!hits.length) return ""; const pf=(hits.find(h=>h.pf)||{}).pf||""; _lioHere={prov:hits.some(h=>!h.shared&&!h.ca&&!h.pf), own:hits.some(h=>h.shared||h.ca||h.pf), ca:hits.map(h=>h.ca).filter((x,i,a)=>x&&a.indexOf(x)===i)};
-  const body=hits.map(h=>`<div style="margin-top:6px"><b style="font-size:11px">${esc(h.label)}</b>`+(h.rows.length?`<table style="border-collapse:collapse;font-size:11px;width:100%">`+h.rows.map(([k,v])=>`<tr><td style="color:#5a7a62;padding:0 8px 0 0;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="vertical-align:top">${esc(v)}</td></tr>`).join("")+`</table>`:`<div style="font-size:11px;color:#5a7a62">no details</div>`)+`</div>`).join("")+(_lioHere.ca.length?`<div style="font-size:11px;color:#7a4a00;margin-top:6px">${esc(CA_GUIDE_)}</div><div style="font-size:9px;color:#7a8a7e;margin-top:4px">${Object.values(CA_WHO_).filter(w=>_lioHere.ca.indexOf(w.name)>=0).map(w=>esc(w.credit)).join("<br>")}</div>`:"")+(pf?`<div style="font-size:11px;color:#7a4a00;margin-top:6px">Property boundaries: ${esc(PBL_GUIDE_.charAt(0).toLowerCase()+PBL_GUIDE_.slice(1))}</div><div style="font-size:9px;color:#7a8a7e;margin-top:4px">${esc((Object.values(PBL_WHO_).find(w=>w.name===pf)||{}).credit||"")}</div>`:"");
+function lioHereHtml_(ll, folded){ const hits=lioHits_(ll); if(!hits.length) return ""; const pf=(hits.find(h=>h.pf)||{}).pf||""; _lioHere={prov:hits.some(h=>!h.shared&&!h.ca&&!h.pf&&!h.ge), own:hits.some(h=>h.shared||h.ca||h.pf), ca:hits.map(h=>h.ca).filter((x,i,a)=>x&&a.indexOf(x)===i)};
+  const body=hits.map(h=>`<div style="margin-top:6px"><b style="font-size:11px">${esc(h.label)}</b>`+(h.rows.length?`<table style="border-collapse:collapse;font-size:11px;width:100%">`+h.rows.map(([k,v])=>`<tr><td style="color:#5a7a62;padding:0 8px 0 0;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="vertical-align:top">${esc(v)}</td></tr>`).join("")+`</table>`:`<div style="font-size:11px;color:#5a7a62">no details</div>`)+`</div>`).join("")+(hits.some(h=>h.ge)?`<div style="font-size:9px;color:#7a8a7e;margin-top:6px">${esc(GE_CREDIT_)}</div>`:"")+(_lioHere.ca.length?`<div style="font-size:11px;color:#7a4a00;margin-top:6px">${esc(CA_GUIDE_)}</div><div style="font-size:9px;color:#7a8a7e;margin-top:4px">${Object.values(CA_WHO_).filter(w=>_lioHere.ca.indexOf(w.name)>=0).map(w=>esc(w.credit)).join("<br>")}</div>`:"")+(pf?`<div style="font-size:11px;color:#7a4a00;margin-top:6px">Property boundaries: ${esc(PBL_GUIDE_.charAt(0).toLowerCase()+PBL_GUIDE_.slice(1))}</div><div style="font-size:9px;color:#7a8a7e;margin-top:4px">${esc((Object.values(PBL_WHO_).find(w=>w.name===pf)||{}).credit||"")}</div>`:"");
   return folded?`<details style="margin-top:10px;border-top:1px solid #cfe0d2;padding-top:4px"><summary style="cursor:pointer;font-size:11px;color:#5a7a62">${_lioHere.own?"Map layers":"Provincial layers"} here (${hits.length})</summary>${body}</details>`:body; }
 /* a tap that only closes the popup open at the time does not open the provincial one (lots cover all the land) */
 let _lioPopOpenAt=0;
@@ -20361,9 +20382,10 @@ function gxLayers_(plots, tracts, lio, SA, CSX){ const K={}; tracts.forEach(t=>{
       else if(g.type==="MultiPolygon") G={t:"MULTIPOLYGON",c:g.coordinates.map(p=>p.map(r=>r.map(ll)))};
       if(!G) return; if(!gt) gt=G.t; if(G.t!==gt) return;
       const v=gxScalar_(f.properties||{}); if(k==="roads"&&v.STREET_NAME===undefined) v.STREET_NAME=""; if(def.src==="ca"){ v.NOTE=CA_GUIDE_; v.CREDIT=(Object.values(CA_WHO_).find(w=>w.name===v.AUTHORITY)||{}).credit||""; }
+      if(geIs_(k)) v.CREDIT=GE_CREDIT_;
       if(def.src==="pf"){ const w=Object.values(PBL_WHO_).find(w=>w.name===v.MUNICIPALITY)||{}; v.NOTE=PBL_GUIDE_; v.CREDIT=w.credit||""; v.TERMS=w.terms||""; delete v.NO_ADDR; }      /* v545: always there, for the label */
       Object.keys(v).forEach(c=>{ if(cols.indexOf(c)<0) cols.push(c); }); rows.push({g:G, v}); });
-    if(rows.length) L.push({name:"prov_"+k, title:def.label, gtype:gt, cols, rows, desc:def.label+" — "+(def.shared?"map layer added in the app":def.src==="pc"?"Statistics Canada":def.src==="pf"?"the municipalities' open data; credit and terms are in the CREDIT and TERMS fields":"Ontario GeoHub (LIO)")}); });
+    if(rows.length) L.push({name:"prov_"+k, title:def.label, gtype:gt, cols, rows, desc:def.label+" — "+(def.shared?"map layer added in the app":def.src==="pc"?"Statistics Canada":def.src==="pf"?"the municipalities' open data; credit and terms are in the CREDIT and TERMS fields":geIs_(k)?"Ontario Geological Survey; the credit is in the CREDIT field":"Ontario GeoHub (LIO)")}); });
   return L; }
 /* v510 — what ArcGIS Pro needs to draw the map (fri_map.json, read by FRI_to_Geodatabase.pyt).
    v511 — it is the property's MFTIP Map 6 as the app prints it (Chris, 2026-11-26: asked which differences to close — dashes and
