@@ -1709,7 +1709,7 @@ try{ (function(){
    1) PASTE YOUR APPS SCRIPT WEB APP URL HERE  (same pattern as timesheet)
    ==================================================================== */
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbynnvaKwRSHo1sEoWjpy2odXU63HehCXwQFNjqr8b2x5rBRpI4lTDL3eRrPOWajY4TR/exec";
-const APP_BUILD = "2026-12-31 · v685";   // bump alongside the service-worker cache version on every front-end change
+const APP_BUILD = "2026-12-31 · v686";   // bump alongside the service-worker cache version on every front-end change
 
 /* ---------- Ontario species codes (confirm Bn/Wn & rare codes) ---------- */
 const SPECIES = [
@@ -25125,7 +25125,7 @@ function nurStats_(dens){ var n=dens.length, T=[12.706,4.303,3.182,2.776,2.571,2
   var ss=0; dens.forEach(function(x){ ss+=(x-m)*(x-m); }); var sd=Math.sqrt(ss/(n-1));
   out.sd=sd; out.se=sd/Math.sqrt(n); out.t=t(n-1);
   if(m>0){ out.cv=100*sd/m; out.pm=100*out.t*out.se/m;
-    var k=Math.max(2,Math.ceil(Math.pow(1.96*out.cv/15,2))); for(var i=0;i<20;i++){ var k2=Math.max(2,Math.ceil(Math.pow(t(k-1)*out.cv/15,2))); if(k2===k) break; k=k2; } out.need=k; }
+    var k=2; while(t(k-1)*out.cv/Math.sqrt(k)>15) k++; out.need=k; }   // v686: the smallest n that meets ±15 %, as sePlotsNeeded_; it used to stop 1 to 3 short when the plots are alike
   return out; }
 const nurSigOf_=p=>nurSig_((p.trees||[]).map(t=>[t.id, t.sp, nurNum_(t.cal)==null?"":nurNum_(t.cal), nurNum_(t.ht)==null?"":nurNum_(t.ht), t.grade||"", t.health||""]));
 const nurArea_=p=>{ const r=nurNum_(p.radius); return r>0?Math.PI*r*r/10000:0; };      // ha
